@@ -96,3 +96,6 @@
   程式乾淨判定忽略 `stock-data-downloader` 子模組指標（前瞻紀錄不執行子模組程式）；`forward-log/` 已不在 checkout 內；
   不乾淨時寫一行 `refused` 後結束。紀錄寫到
   `D:/StockData/stock-research/logs/momentum-forward.log`。
+  2026-12-02 起排程改以 `wscript.exe` 經 checkout 外的 `D:/StockData/stock-research/scheduled/run_hidden.vbs` 隱藏執行同目錄的
+  `momentum_forward_log.cmd`，不再跳出主控台視窗；執行的指令、工作目錄與 log 位置都不變，結束碼照常回傳給工作排程器
+  （啟動器說明見[共用衍生資料的每日自動更新](../../docs/en/research-derived-data.md#維護中的共用衍生資料)）。
