@@ -306,6 +306,9 @@ verify-*.png
 !tasks/20261024-strength-weakening-flags/results/
 !tasks/20261024-strength-weakening-flags/results/*.parquet
 !tasks/20261024-strength-weakening-flags/results/*.json
+!tasks/20261024-strength-weakening-flags/appendix/
+!tasks/20261024-strength-weakening-flags/appendix/*.csv
+!tasks/20261024-strength-weakening-flags/appendix/index.md
 !tasks/20261021-momentum-only-doubling/pr17-universe-v1.json
 # The forward log lives under the research-data root since 2026-10-31 (amendments/2026-10-31-forward-log-location.md).
 !tasks/20261021-momentum-only-doubling/amendments/
@@ -338,3 +341,6 @@ verify-*.png
 /tasks/20261013-annual-winner-rotation/publications/*/admission-audit.json
 /tasks/20261013-annual-winner-rotation/publications/*/run-receipt.json
 !tasks/20261013-annual-winner-rotation/publications/*/publication.zip
+
+!tasks/20261013-pattern-scan/evidence/publish_d_results_20261031.py
+!tasks/20261013-pattern-scan/evidence/summarize_d_results_20261031.py

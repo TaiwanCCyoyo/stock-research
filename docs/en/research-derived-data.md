@@ -78,11 +78,31 @@
         | 2015-12-31 | 世代日曆                                  | 1,529  | 2,272,094     | 256,853          | 1,250,698 / 1,961,415                           |
 
         較早的截止日各有 6,707–8,534 列在最新世代裡因子已是 NaN、但在截止日其實可知：依 `prepare_prices` 的規則離線核對 `actions.parquet`，這來自截止日後 1 筆未知種類事件，以及 4（2023-06-30）、5（2020-12-31）、10（2015-12-31）檔股票的不可用因子事件（方向不符或值不一致）。PR17 的截止日離 asof 只有三天，之後只有 6 筆可用事件，所以它單獨相等證明不了多少，較早截止日才是主要證據。真實資料裡沒有截止日後同日多種事件、截止日當天沒有可用因子，或日曆與世代不同的例子；這些由 `scripts/tests/test_maintained_adjusted_daily.py` 的合成資料覆蓋。
-- **每日自動更新（擁有者 2026-10-19 同意）**：Windows 排程 `StockResearch-SharedDerivedUpdate`，週一至週五 20:30 在 primary checkout（`main`）執行 `update`，排在 producer 18:00 的每日下載之後；producer 還在跑（例如每月 1 日的長補檔）時 `update` 會拒絕，排程每 30 分鐘重試、最多 3 次。名稱刻意不用 `StockProject-*`，因為 `update` 會拒絕任何執行中的 `StockProject-*` 工作，包括它自己。紀錄寫到 `D:/StockData/stock-research/logs/adjusted-daily-update.log`。一次約 13 分鐘、每天寫一份新世代（約 1.8 GB）並刪掉最舊且未被標記使用中的一份。註冊指令（先建立 logs 目錄）：
+- **每日自動更新（擁有者 2026-10-19 同意）**：Windows 排程 `StockResearch-SharedDerivedUpdate`，週一至週五 20:30 在 primary checkout（`main`）執行 `update`，排在 producer 18:00 的每日下載之後；producer 還在跑（例如每月 1 日的長補檔）時 `update` 會拒絕，排程每 30 分鐘重試、最多 3 次。名稱刻意不用 `StockProject-*`，因為 `update` 會拒絕任何執行中的 `StockProject-*` 工作，包括它自己。紀錄寫到 `D:/StockData/stock-research/logs/adjusted-daily-update.log`。一次約 13 分鐘、每天寫一份新世代（約 1.8 GB）並刪掉最舊且未被標記使用中的一份。
+
+    2026-12-02 起排程以 `wscript.exe` 執行隱藏啟動器 `D:\StockData\stock-research\scheduled\run_hidden.vbs`（與 `StockResearch-MomentumForwardLog` 共用）：它用 `WScript.Shell.Run` 視窗模式 0 執行指定的 `.cmd`、等它結束並回傳結束碼，所以登入中不會跳出主控台視窗，工作排程器仍看得到成敗，重試設定照常運作。啟動器與 `.cmd` 刻意放在 checkout 外，因為前瞻紀錄在 primary checkout 不乾淨（有未追蹤檔案）時會拒絕執行。`shared_derived_update.cmd` 執行的指令與原本直接用 `cmd.exe /c` 時相同：
+
+    ```bat
+    @echo off
+    cd /d D:\Project\stock-research || exit /b 1
+    C:\Users\xjp01\.local\bin\uv.exe run python -m scripts.maintain_adjusted_daily update >> D:\StockData\stock-research\logs\adjusted-daily-update.log 2>&1
+    exit /b %ERRORLEVEL%
+    ```
+
+    `run_hidden.vbs` 的核心：
+
+    ```vb
+    If WScript.Arguments.Count < 1 Then WScript.Quit 2
+    Set objShell = CreateObject("WScript.Shell")
+    exitCode = objShell.Run("cmd.exe /c """ & WScript.Arguments(0) & """", 0, True)
+    WScript.Quit exitCode
+    ```
+
+    註冊指令（先建立 logs 目錄）：
 
     ```powershell
     New-Item -ItemType Directory -Force D:\StockData\stock-research\logs | Out-Null
-    $action = New-ScheduledTaskAction -Execute 'cmd.exe' -Argument '/c cd /d D:\Project\stock-research && C:\Users\xjp01\.local\bin\uv.exe run python -m scripts.maintain_adjusted_daily update >> D:\StockData\stock-research\logs\adjusted-daily-update.log 2>&1'
+    $action = New-ScheduledTaskAction -Execute 'wscript.exe' -Argument '"D:\StockData\stock-research\scheduled\run_hidden.vbs" "D:\StockData\stock-research\scheduled\shared_derived_update.cmd"' -WorkingDirectory 'D:\Project\stock-research'
     $trigger = New-ScheduledTaskTrigger -Weekly -DaysOfWeek Monday,Tuesday,Wednesday,Thursday,Friday -At 20:30
     $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 30) -ExecutionTimeLimit (New-TimeSpan -Hours 2) -MultipleInstances IgnoreNew
     Register-ScheduledTask -TaskName 'StockResearch-SharedDerivedUpdate' -Action $action -Trigger $trigger -Settings $settings
