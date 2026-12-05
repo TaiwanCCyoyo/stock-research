@@ -104,9 +104,59 @@
     New-Item -ItemType Directory -Force D:\StockData\stock-research\logs | Out-Null
     $action = New-ScheduledTaskAction -Execute 'wscript.exe' -Argument '"D:\StockData\stock-research\scheduled\run_hidden.vbs" "D:\StockData\stock-research\scheduled\shared_derived_update.cmd"' -WorkingDirectory 'D:\Project\stock-research'
     $trigger = New-ScheduledTaskTrigger -Weekly -DaysOfWeek Monday,Tuesday,Wednesday,Thursday,Friday -At 20:30
-    $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 30) -ExecutionTimeLimit (New-TimeSpan -Hours 2) -MultipleInstances IgnoreNew
+    $settings = New-ScheduledTaskSettingsSet -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 30) -ExecutionTimeLimit (New-TimeSpan -Hours 2) -MultipleInstances IgnoreNew
     Register-ScheduledTask -TaskName 'StockResearch-SharedDerivedUpdate' -Action $action -Trigger $trigger -Settings $settings
     ```
+
+    **開機後依序補跑（擁有者 2026-12-05 同意）。** 原本四個夜間工作都開著 `StartWhenAvailable`，電腦關機錯過時間後，Windows 會在開機後同一瞬間把四個一起啟動。實測 2026-11-25 21:40、2026-12-02 21:02、2026-12-03 21:26 四個工作都在同一秒開始；11-25 與 12-02 共用資料更新因 producer 還在跑，等到 22:00 期限放棄，所以當天沒有共用世代，前瞻紀錄也沒有那天的資料。開機後立刻同時負載也很重。
+
+    改成只由一個新工作 `StockResearch-CatchUp` 處理：登入後 10 分鐘、以及從睡眠恢復後 10 分鐘各觸發一次，依下列順序**一次一個**補跑錯過的工作；四個原工作的 `StartWhenAvailable` 全部關閉。名稱刻意不用 `StockProject-*`，因為 `live_producer` 把執行中的 `StockProject-*` 視為 producer 寫入者。
+
+    | 順序 | 工作                                | 等它結束的上限                 |
+    | ---- | ----------------------------------- | ------------------------------ |
+    | 1    | `StockProject-DailyUpdate`          | 3 小時，之後再等 producer 閒置 |
+    | 2    | `StockProject-OfficialBackfill`     | 3 小時，之後再等 producer 閒置 |
+    | 3    | `StockResearch-SharedDerivedUpdate` | 3 小時                         |
+    | 4    | `StockResearch-MomentumForwardLog`  | 不等，啟動後即結束             |
+
+    程式是 `research_core/scheduled_catch_up.py`（`scripts/scheduled_catch_up.py` 是入口，`--dry-run` 只印計畫）。排程時間不寫死：每個工作從自己的觸發條件（每日或每週、星期幾、開始時間）算出「現在以前最近一次應執行時間」，上次執行時間早於它就算錯過，只補最近一次；工作不存在或已停用就記錄後略過；正在執行的工作會先等它結束。第 1、2 個工作結束後還會用 `live_producer` 的檢查等到沒有 producer 寫入程序（工作排程器逾時終止工作後 python 可能仍在跑，2026-12-04 就是 22:30 工作被終止、python 跑到 22:56）。逾時只記錄並繼續，後面的工作自己會等 producer。沒有錯過任何工作就立刻以 0 結束；只有意外錯誤才非 0。紀錄附時間戳寫到 `D:\StockData\stock-research\logs\scheduled-catch-up.log`。
+
+    啟動器 `D:\StockData\stock-research\scheduled\scheduled_catch_up.cmd`（與其他 `.cmd` 同形狀，放在 checkout 外）：
+
+    ```bat
+    @echo off
+    cd /d D:\Project\stock-research || exit /b 1
+    C:\Users\xjp01\.local\bin\uv.exe run python -m scripts.scheduled_catch_up >> D:\StockData\stock-research\logs\scheduled-catch-up.log 2>&1
+    exit /b %ERRORLEVEL%
+    ```
+
+    註冊指令：
+
+    ```powershell
+    New-Item -ItemType Directory -Force D:\StockData\stock-research\logs | Out-Null
+    $action = New-ScheduledTaskAction -Execute 'wscript.exe' -Argument '"D:\StockData\stock-research\scheduled\run_hidden.vbs" "D:\StockData\stock-research\scheduled\scheduled_catch_up.cmd"' -WorkingDirectory 'D:\Project\stock-research'
+    $logon = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME
+    $logon.Delay = 'PT10M'
+    $eventClass = Get-CimClass -Namespace Root/Microsoft/Windows/TaskScheduler -ClassName MSFT_TaskEventTrigger
+    $resume = New-CimInstance -CimClass $eventClass -ClientOnly
+    $resume.Enabled = $true
+    $resume.Delay = 'PT10M'
+    $resume.Subscription = '<QueryList><Query Id="0" Path="System"><Select Path="System">*[System[Provider[@Name=''Microsoft-Windows-Power-Troubleshooter''] and EventID=1]]</Select></Query></QueryList>'
+    $settings = New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Hours 10) -DontStopOnIdleEnd -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
+    Register-ScheduledTask -TaskName 'StockResearch-CatchUp' -Action $action -Trigger @($logon, $resume) -Settings $settings
+    ```
+
+    關閉四個原工作的 `StartWhenAvailable`（保留其他設定與觸發時間）：
+
+    ```powershell
+    foreach ($name in 'StockProject-DailyUpdate','StockProject-OfficialBackfill','StockResearch-SharedDerivedUpdate','StockResearch-MomentumForwardLog') {
+        $t = Get-ScheduledTask -TaskName $name
+        $t.Settings.StartWhenAvailable = $false
+        Set-ScheduledTask -InputObject $t | Out-Null
+    }
+    ```
+
+    `MultipleInstances IgnoreNew` 讓登入與恢復兩個觸發重疊時只跑一份；補跑途中若某個工作恰好到了正常時間被排程器啟動，程式輪到它時會看到它已執行過（或正在執行）而不再重複啟動。
 
 - **定義變更**：開新家族 `adjusted-daily-v2`，不在原家族裡改寫。
 
