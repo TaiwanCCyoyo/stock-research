@@ -219,7 +219,41 @@ def test_producer_still_busy_defers_downstream() -> None:
     outcomes = dict(cu.run_catch_up(fake.runtime()))
     assert outcomes["StockProject-DailyUpdate"] == "producer-busy"
     assert all(outcomes[s.name] == "deferred" for s in cu.SEQUENCE[1:])
-    assert [e for e in fake.events if e.startswith("start")] == ["start StockProject-DailyUpdate"]
+    assert not [e for e in fake.events if e.startswith("start")]  # nothing starts over a live writer
+
+
+def test_orphan_writer_keeps_deferring_across_runs_until_it_exits() -> None:
+    """Run 1 defers; run 2 sees the producer task Ready but its writer alive and defers again; run 3 starts."""
+    fake = all_missed({
+        "StockProject-DailyUpdate": 4 * 3600,
+        "StockProject-OfficialBackfill": 60,
+        "StockResearch-SharedDerivedUpdate": 60,
+        "StockResearch-MomentumForwardLog": 60,
+    })
+    # Backfill already ran for its latest occurrence, so later runs skip both producer tasks.
+    backfill = fake.tasks["StockProject-OfficialBackfill"]
+    assert backfill is not None
+    fake.tasks["StockProject-OfficialBackfill"] = cu.TaskInfo(backfill.name, "Ready", True, at("2026-12-04T18:25:05"), backfill.triggers)
+    downstream = ["StockResearch-SharedDerivedUpdate", "StockResearch-MomentumForwardLog"]
+
+    first = dict(cu.run_catch_up(fake.runtime()))
+    assert first["StockProject-DailyUpdate"] == "timeout"
+    assert all(first[name] == "deferred" for name in downstream)
+
+    # The Windows task has ended (Ready, LastRunTime updated) but its python writer lives on.
+    fake.sleep(2 * 3600)
+    fake.producer_busy_until = fake.now + timedelta(hours=5)
+    second = dict(cu.run_catch_up(fake.runtime()))
+    assert second["StockProject-DailyUpdate"] == "skip-not-missed"
+    assert second["StockProject-OfficialBackfill"] == "skip-not-missed"
+    assert second["StockResearch-SharedDerivedUpdate"] == "producer-busy"
+    assert second["StockResearch-MomentumForwardLog"] == "deferred"
+    assert not [e for e in fake.events if e.startswith("start StockResearch")]
+
+    fake.sleep(3 * 3600)  # the writer has exited; it is now past 18:25, so the backfill is due again
+    third = dict(cu.run_catch_up(fake.runtime()))
+    assert all(third[name] == "started" for name in downstream)
+    assert [e for e in fake.events if e.startswith("start")] == [f"start {s.name}" for s in cu.SEQUENCE]
 
 
 def test_query_command_rejects_quotes() -> None:

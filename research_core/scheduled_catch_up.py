@@ -283,6 +283,11 @@ def run_catch_up(rt: Runtime | None = None, sequence: tuple[Step, ...] = SEQUENC
     `deferred`: it is not started, so it keeps its missed occurrence and the next catch-up
     (next logon or resume) or its own next scheduled time runs it. Starting it anyway would
     repeat the collision this module exists to prevent.
+
+    Every start is also preceded by a producer-idle wait, whatever happened earlier in this
+    run: Task Scheduler can mark a producer task Ready (with a fresh LastRunTime) while its
+    python writer is still alive, so a later run that skips both producer tasks as not
+    missed must still not start a deferred downstream task over that writer.
     """
     rt = rt or Runtime()
     outcomes: list[tuple[str, str]] = []
@@ -296,7 +301,13 @@ def run_catch_up(rt: Runtime | None = None, sequence: tuple[Step, ...] = SEQUENC
         action, occurrence = describe(info, rt.clock())
         outcome = action
         if action == "start":
-            LOGGER.info("%s missed the %s occurrence; starting it", step.name, _stamp(occurrence))
+            LOGGER.info("%s missed the %s occurrence; checking the producer is idle first", step.name, _stamp(occurrence))
+            if not _wait_producer_idle(step, rt):
+                LOGGER.warning("%s not started: the producer is still writing; deferring it and later tasks", step.name)
+                outcomes.append((step.name, "producer-busy"))
+                blocked_by = "the producer"
+                continue
+            LOGGER.info("%s: producer idle; starting it", step.name)
             started_at = rt.clock()
             rt.start(step.name)
             outcome = "started"

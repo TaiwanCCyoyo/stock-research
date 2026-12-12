@@ -119,7 +119,7 @@
     | 3    | `StockResearch-SharedDerivedUpdate` | 3 小時                         |
     | 4    | `StockResearch-MomentumForwardLog`  | 不等，啟動後即結束             |
 
-    程式是 `research_core/scheduled_catch_up.py`（`scripts/scheduled_catch_up.py` 是入口，`--dry-run` 只印計畫）。排程時間不寫死：每個工作從自己的觸發條件（每日或每週、星期幾、開始時間）算出「現在以前最近一次應執行時間」，上次執行時間早於它就算錯過，只補最近一次；工作不存在或已停用就記錄後略過；正在執行的工作會先等它結束。第 1、2 個工作結束後還會用 `live_producer` 的檢查等到沒有 producer 寫入程序（工作排程器逾時終止工作後 python 可能仍在跑，2026-12-04 就是 22:30 工作被終止、python 跑到 22:56）。某個工作等到上限仍在跑，或結束後 producer 仍在寫入，後面的工作一律**延後**（記為 `deferred`，不啟動）：它們的上次執行時間不變，仍算錯過，所以下一次登入或睡眠恢復觸發的補跑、或它們自己的下一次正常排程時間會再處理。照樣啟動只會重現原本要避免的碰撞（例如共用更新被 2 小時上限終止而沒有新世代）。沒有錯過任何工作就立刻以 0 結束；只有意外錯誤才非 0。紀錄附時間戳寫到 `D:\StockData\stock-research\logs\scheduled-catch-up.log`。
+    程式是 `research_core/scheduled_catch_up.py`（`scripts/scheduled_catch_up.py` 是入口，`--dry-run` 只印計畫）。排程時間不寫死：每個工作從自己的觸發條件（每日或每週、星期幾、開始時間）算出「現在以前最近一次應執行時間」，上次執行時間早於它就算錯過，只補最近一次；工作不存在或已停用就記錄後略過；正在執行的工作會先等它結束。第 1、2 個工作結束後還會用 `live_producer` 的檢查等到沒有 producer 寫入程序（工作排程器逾時終止工作後 python 可能仍在跑，2026-12-04 就是 22:30 工作被終止、python 跑到 22:56）。某個工作等到上限仍在跑，或結束後 producer 仍在寫入，後面的工作一律**延後**（記為 `deferred`，不啟動）：它們的上次執行時間不變，仍算錯過，所以下一次登入或睡眠恢復觸發的補跑、或它們自己的下一次正常排程時間會再處理。照樣啟動只會重現原本要避免的碰撞（例如共用更新被 2 小時上限終止而沒有新世代）。此外，**每次啟動任何工作之前**都會先等 producer 閒置（上限同該工作的等待上限），不論這一輪前面發生什麼：工作排程器可能已把下載工作標為 Ready、更新了上次執行時間，但它的 python 寫入程序還活著；這時下一輪補跑會把兩個下載工作判為沒錯過，若不先檢查就會把先前延後的共用更新直接啟動。producer 仍在寫就記為 `producer-busy`，它和後面的工作都延後到下一輪。沒有錯過任何工作就立刻以 0 結束；只有意外錯誤才非 0。紀錄附時間戳寫到 `D:\StockData\stock-research\logs\scheduled-catch-up.log`。
 
     啟動器 `D:\StockData\stock-research\scheduled\scheduled_catch_up.cmd`（與其他 `.cmd` 同形狀，放在 checkout 外）：
 
