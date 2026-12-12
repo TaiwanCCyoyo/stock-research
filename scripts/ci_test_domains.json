@@ -98,6 +98,13 @@
                 "momentum_forward_v3"
             ]
         },
+        "scheduled_catch_up": {
+            "paths": [
+                "research_core/scheduled_catch_up.py",
+                "scripts/scheduled_catch_up.py"
+            ],
+            "tests": ["scripts/tests/test_scheduled_catch_up.py"]
+        },
         "owner_hhhl_labels": {
             "paths": [
                 "research_core/owner_hhhl_labels.py",
@@ -990,6 +997,7 @@
         "scripts/tests/test_run_receipt.py",
         "scripts/tests/test_run_task_backtest.py",
         "scripts/tests/test_saved_research_studio.py",
+        "scripts/tests/test_scheduled_catch_up.py",
         "scripts/tests/test_score_wave_growth.py",
         "scripts/tests/test_scratch_runs.py",
         "scripts/tests/test_secret_checksum_baseline.py",
