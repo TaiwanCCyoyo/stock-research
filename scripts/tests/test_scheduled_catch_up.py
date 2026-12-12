@@ -83,7 +83,6 @@ class Fake:
         self.running_until: dict[str, datetime] = {}
         self.events: list[str] = []
         self.producer_busy_until: datetime | None = None
-        self.allow_overlap = False
 
     def query(self, name: str) -> cu.TaskInfo | None:
         task = self.tasks[name]
@@ -99,7 +98,7 @@ class Fake:
         self.events.append(f"start {name}")
         task = self.tasks[name]
         assert task is not None
-        for other in [] if self.allow_overlap else self.running_until:
+        for other in self.running_until:
             raise AssertionError(f"{name} started while {other} running")
         self.running_until[name] = self.now + timedelta(seconds=self.run_seconds[name])
         self.tasks[name] = cu.TaskInfo(name, "Running", task.enabled, task.last_run, task.triggers)
@@ -195,17 +194,32 @@ def test_orphan_producer_is_waited_out() -> None:
     assert fake.now >= at("2026-12-05T10:50:00")
 
 
-def test_wait_cap_timeout_continues() -> None:
+def test_wait_cap_timeout_defers_downstream_and_next_run_catches_up() -> None:
     fake = all_missed({
         "StockProject-DailyUpdate": 10 * 3600,
         "StockProject-OfficialBackfill": 60,
         "StockResearch-SharedDerivedUpdate": 60,
         "StockResearch-MomentumForwardLog": 60,
     })
-    fake.allow_overlap = True  # after the cap the run moves on although DailyUpdate still runs
-    runtime = fake.runtime()
-    outcomes = dict(cu.run_catch_up(runtime))
+    outcomes = dict(cu.run_catch_up(fake.runtime()))
     assert outcomes["StockProject-DailyUpdate"] == "timeout"
+    later = [s.name for s in cu.SEQUENCE[1:]]
+    assert all(outcomes[name] == "deferred" for name in later)
+    assert [e for e in fake.events if e.startswith("start")] == ["start StockProject-DailyUpdate"]
+    # Deferred tasks keep their missed occurrence: the next catch-up, once the upstream is done, starts them.
+    fake.sleep(8 * 3600)
+    second = dict(cu.run_catch_up(fake.runtime()))
+    assert second["StockProject-DailyUpdate"] == "skip-not-missed"
+    assert all(second[name] == "started" for name in later)
+
+
+def test_producer_still_busy_defers_downstream() -> None:
+    fake = all_missed()
+    fake.producer_busy_until = fake.now + timedelta(hours=20)  # e.g. a long backfill writer
+    outcomes = dict(cu.run_catch_up(fake.runtime()))
+    assert outcomes["StockProject-DailyUpdate"] == "producer-busy"
+    assert all(outcomes[s.name] == "deferred" for s in cu.SEQUENCE[1:])
+    assert [e for e in fake.events if e.startswith("start")] == ["start StockProject-DailyUpdate"]
 
 
 def test_query_command_rejects_quotes() -> None:

@@ -119,7 +119,7 @@
     | 3    | `StockResearch-SharedDerivedUpdate` | 3 小時                         |
     | 4    | `StockResearch-MomentumForwardLog`  | 不等，啟動後即結束             |
 
-    程式是 `research_core/scheduled_catch_up.py`（`scripts/scheduled_catch_up.py` 是入口，`--dry-run` 只印計畫）。排程時間不寫死：每個工作從自己的觸發條件（每日或每週、星期幾、開始時間）算出「現在以前最近一次應執行時間」，上次執行時間早於它就算錯過，只補最近一次；工作不存在或已停用就記錄後略過；正在執行的工作會先等它結束。第 1、2 個工作結束後還會用 `live_producer` 的檢查等到沒有 producer 寫入程序（工作排程器逾時終止工作後 python 可能仍在跑，2026-12-04 就是 22:30 工作被終止、python 跑到 22:56）。逾時只記錄並繼續，後面的工作自己會等 producer。沒有錯過任何工作就立刻以 0 結束；只有意外錯誤才非 0。紀錄附時間戳寫到 `D:\StockData\stock-research\logs\scheduled-catch-up.log`。
+    程式是 `research_core/scheduled_catch_up.py`（`scripts/scheduled_catch_up.py` 是入口，`--dry-run` 只印計畫）。排程時間不寫死：每個工作從自己的觸發條件（每日或每週、星期幾、開始時間）算出「現在以前最近一次應執行時間」，上次執行時間早於它就算錯過，只補最近一次；工作不存在或已停用就記錄後略過；正在執行的工作會先等它結束。第 1、2 個工作結束後還會用 `live_producer` 的檢查等到沒有 producer 寫入程序（工作排程器逾時終止工作後 python 可能仍在跑，2026-12-04 就是 22:30 工作被終止、python 跑到 22:56）。某個工作等到上限仍在跑，或結束後 producer 仍在寫入，後面的工作一律**延後**（記為 `deferred`，不啟動）：它們的上次執行時間不變，仍算錯過，所以下一次登入或睡眠恢復觸發的補跑、或它們自己的下一次正常排程時間會再處理。照樣啟動只會重現原本要避免的碰撞（例如共用更新被 2 小時上限終止而沒有新世代）。沒有錯過任何工作就立刻以 0 結束；只有意外錯誤才非 0。紀錄附時間戳寫到 `D:\StockData\stock-research\logs\scheduled-catch-up.log`。
 
     啟動器 `D:\StockData\stock-research\scheduled\scheduled_catch_up.cmd`（與其他 `.cmd` 同形狀，放在 checkout 外）：
 
@@ -146,7 +146,7 @@
     Register-ScheduledTask -TaskName 'StockResearch-CatchUp' -Action $action -Trigger @($logon, $resume) -Settings $settings
     ```
 
-    關閉四個原工作的 `StartWhenAvailable`（保留其他設定與觸發時間）：
+    切換順序（不可顛倒）：先放好 `scheduled_catch_up.cmd`、註冊 `StockResearch-CatchUp`，確認它有兩個觸發條件、各延遲 10 分鐘，並用 `--dry-run` 看到正確的計畫；**確認接手工作可用之後**，才關閉四個原工作的 `StartWhenAvailable`（保留其他設定與觸發時間）。producer 的 `setup_scheduled_tasks.ps1` 預設仍保留 `StartWhenAvailable`，切換後若要重新註冊 producer 工作，須加 `-CatchUpManagedExternally`，否則舊的自動補跑會被開回來：
 
     ```powershell
     foreach ($name in 'StockProject-DailyUpdate','StockProject-OfficialBackfill','StockResearch-SharedDerivedUpdate','StockResearch-MomentumForwardLog') {

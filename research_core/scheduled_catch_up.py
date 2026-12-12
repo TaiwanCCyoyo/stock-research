@@ -226,7 +226,8 @@ def _wait_until_not_running(step: Step, started_at: datetime | None, rt: Runtime
         rt.sleep(rt.poll_seconds)
 
 
-def _wait_producer_idle(step: Step, rt: Runtime) -> None:
+def _wait_producer_idle(step: Step, rt: Runtime) -> bool:
+    """True once the producer is idle; False when it is still busy at the step's cap."""
     deadline = rt.clock() + timedelta(seconds=step.wait_cap_seconds)
     try:
         wait_for_producer_idle(
@@ -237,7 +238,9 @@ def _wait_producer_idle(step: Step, rt: Runtime) -> None:
             sleep=rt.sleep,
         )
     except ProducerBusyError as error:
-        LOGGER.warning("producer still busy after %.0fh wait (%s); continuing", step.wait_cap_seconds / 3600, error)
+        LOGGER.warning("producer still busy after %.0fh wait (%s)", step.wait_cap_seconds / 3600, error)
+        return False
+    return True
 
 
 def describe(info: TaskInfo | None, now: datetime) -> tuple[str, datetime | None]:
@@ -273,10 +276,22 @@ def plan(rt: Runtime | None = None, sequence: tuple[Step, ...] = SEQUENCE) -> li
 
 
 def run_catch_up(rt: Runtime | None = None, sequence: tuple[Step, ...] = SEQUENCE) -> list[tuple[str, str]]:
-    """Run the sequence; returns (task, outcome) rows. Outcomes: started, waited, timeout, skip-*."""
+    """Run the sequence; returns (task, outcome) rows.
+
+    Outcomes: started, waited, timeout, producer-busy, deferred, skip-*. When a task is still
+    running at its cap, or the producer is still writing after it, every later task is
+    `deferred`: it is not started, so it keeps its missed occurrence and the next catch-up
+    (next logon or resume) or its own next scheduled time runs it. Starting it anyway would
+    repeat the collision this module exists to prevent.
+    """
     rt = rt or Runtime()
     outcomes: list[tuple[str, str]] = []
+    blocked_by: str | None = None
     for step in sequence:
+        if blocked_by is not None:
+            LOGGER.warning("%s deferred: %s is not finished; it stays missed for the next catch-up", step.name, blocked_by)
+            outcomes.append((step.name, "deferred"))
+            continue
         info = rt.query(step.name)
         action, occurrence = describe(info, rt.clock())
         outcome = action
@@ -286,19 +301,23 @@ def run_catch_up(rt: Runtime | None = None, sequence: tuple[Step, ...] = SEQUENC
             rt.start(step.name)
             outcome = "started"
             if step.wait_for_finish and not _wait_until_not_running(step, started_at, rt):
-                LOGGER.warning("%s still running after %.0fh; continuing", step.name, step.wait_cap_seconds / 3600)
+                LOGGER.warning("%s still running after %.0fh; deferring later tasks", step.name, step.wait_cap_seconds / 3600)
                 outcome = "timeout"
         elif action == "wait":
             LOGGER.info("%s is already running; waiting for it", step.name)
             outcome = "waited"
             if not _wait_until_not_running(step, None, rt):
-                LOGGER.warning("%s still running after %.0fh; continuing", step.name, step.wait_cap_seconds / 3600)
+                LOGGER.warning("%s still running after %.0fh; deferring later tasks", step.name, step.wait_cap_seconds / 3600)
                 outcome = "timeout"
         else:
             LOGGER.info("%s: %s", step.name, action)
-        if outcome in ("started", "waited") and step.wait_producer:
+        if outcome == "timeout":
+            blocked_by = step.name
+        elif outcome in ("started", "waited") and step.wait_producer:
             LOGGER.info("waiting for the producer to be idle after %s", step.name)
-            _wait_producer_idle(step, rt)
+            if not _wait_producer_idle(step, rt):
+                outcome = "producer-busy"
+                blocked_by = f"the producer (after {step.name})"
         outcomes.append((step.name, outcome))
     LOGGER.info("catch-up done: %s", ", ".join(f"{n}={o}" for n, o in outcomes))
     return outcomes
