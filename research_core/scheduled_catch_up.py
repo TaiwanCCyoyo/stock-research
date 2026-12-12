@@ -307,6 +307,14 @@ def run_catch_up(rt: Runtime | None = None, sequence: tuple[Step, ...] = SEQUENC
                 outcomes.append((step.name, "producer-busy"))
                 blocked_by = "the producer"
                 continue
+            # The wait can be long (the weekday 18:00-18:45 window, a backfill writer), and the
+            # task's own trigger may have run it meanwhile: re-read it before starting a second copy.
+            info = rt.query(step.name)
+            action, occurrence = describe(info, rt.clock())
+            outcome = action
+            if action != "start":
+                LOGGER.info("%s changed while waiting for the producer (%s); not starting it", step.name, action)
+        if action == "start":
             LOGGER.info("%s: producer idle; starting it", step.name)
             started_at = rt.clock()
             rt.start(step.name)

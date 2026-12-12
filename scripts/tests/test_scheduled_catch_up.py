@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from datetime import datetime, timedelta
 
 import pytest
@@ -83,6 +84,7 @@ class Fake:
         self.running_until: dict[str, datetime] = {}
         self.events: list[str] = []
         self.producer_busy_until: datetime | None = None
+        self.on_sleep: list[Callable[[], None]] = []
 
     def query(self, name: str) -> cu.TaskInfo | None:
         task = self.tasks[name]
@@ -105,6 +107,8 @@ class Fake:
 
     def sleep(self, seconds: float) -> None:
         self.now += timedelta(seconds=seconds)
+        for hook in list(self.on_sleep):
+            hook()
 
     def producer_check(self) -> None:
         self.events.append("producer-check")
@@ -254,6 +258,28 @@ def test_orphan_writer_keeps_deferring_across_runs_until_it_exits() -> None:
     third = dict(cu.run_catch_up(fake.runtime()))
     assert all(third[name] == "started" for name in downstream)
     assert [e for e in fake.events if e.startswith("start")] == [f"start {s.name}" for s in cu.SEQUENCE]
+
+
+def test_task_run_by_its_own_trigger_while_waiting_is_not_started_again() -> None:
+    fake = all_missed()
+    daily = fake.tasks["StockProject-DailyUpdate"]
+    assert daily is not None
+    fake.tasks["StockProject-DailyUpdate"] = cu.TaskInfo(daily.name, "Ready", True, at("2026-12-04T18:00:05"), daily.triggers)
+    fake.producer_busy_until = fake.now + timedelta(minutes=40)
+    regular_run = fake.now + timedelta(minutes=10)
+
+    def regular_trigger() -> None:
+        # The backfill's own trigger runs and finishes it while the catch-up waits for the producer.
+        backfill = fake.tasks["StockProject-OfficialBackfill"]
+        assert backfill is not None
+        if fake.now >= regular_run and backfill.last_run is not None and backfill.last_run < regular_run:
+            fake.tasks[backfill.name] = cu.TaskInfo(backfill.name, "Ready", True, regular_run, backfill.triggers)
+
+    fake.on_sleep.append(regular_trigger)
+    outcomes = dict(cu.run_catch_up(fake.runtime()))
+    assert outcomes["StockProject-OfficialBackfill"] == "skip-not-missed"
+    assert "start StockProject-OfficialBackfill" not in fake.events
+    assert outcomes["StockResearch-SharedDerivedUpdate"] == "started"
 
 
 def test_query_command_rejects_quotes() -> None:
