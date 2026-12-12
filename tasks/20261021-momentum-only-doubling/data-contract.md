@@ -99,3 +99,4 @@
   2026-12-02 起排程改以 `wscript.exe` 經 checkout 外的 `D:/StockData/stock-research/scheduled/run_hidden.vbs` 隱藏執行同目錄的
   `momentum_forward_log.cmd`，不再跳出主控台視窗；執行的指令、工作目錄與 log 位置都不變，結束碼照常回傳給工作排程器
   （啟動器說明見[共用衍生資料的每日自動更新](../../docs/en/research-derived-data.md#維護中的共用衍生資料)）。
+  2026-12-05 起此工作的 `StartWhenAvailable` 關閉，關機錯過時改由 `StockResearch-CatchUp` 在登入或睡眠恢復後 10 分鐘，依序（DailyUpdate、OfficialBackfill、SharedDerivedUpdate、本工作）補跑，本工作排最後且不被等待。
