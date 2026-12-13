@@ -1,0 +1,25 @@
+{
+    "schema": "study-card.v2",
+    "task_id": "20261105-pattern-stops-high-multiples",
+    "kind": "study",
+    "question": "哪些型態組合與停損，能多抓到 2／3／5 倍股又少賠？",
+    "answer": "規劃中：已固定要比較的型態、組合、停損與買回，以及判讀方式；先做型態資料與定義卡，再算單一條件與組合，最後才看停損與買回。",
+    "verdict": "not_evaluated",
+    "data_period": null,
+    "key_numbers": [],
+    "limitation": "尚未執行研究；使用的歷史期間都已看過，結果只能描述，不等於實際投資報酬，也不批准任何策略或停損規則。",
+    "report": {
+        "web_report": null,
+        "markdown": null
+    },
+    "account_run": null,
+    "delivery_state": null,
+    "scratch_run": null,
+    "provenance": {
+        "answer_source": null,
+        "report_sha256": null,
+        "publication": null,
+        "shared_data": [],
+        "legacy_history_id": null
+    }
+}
