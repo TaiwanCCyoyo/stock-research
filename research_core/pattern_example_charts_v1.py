@@ -35,6 +35,7 @@ MAX_WINDOW = 240
 
 # (type id, title, positive-set title)
 TYPES: tuple[tuple[str, str], ...] = (
+    ("LS_bottom", "老雷底部構造 LS（#172，不分前面走勢）"),
     (entry_rows.LS_ID, "老雷底部構造（先跌過）LS"),
     (entry_rows.LP_ID, "上升中繼底 LP（代理）"),
     ("LS_top", "老雷頂部構造 LS（頂）"),
@@ -48,6 +49,7 @@ TYPES: tuple[tuple[str, str], ...] = (
     ("S13", "確認的前低（1.5 倍 ATR 轉折低點）S13"),
 )
 TYPE_IDS = tuple(t for t, _ in TYPES)
+PROPOSAL_TYPES = frozenset({entry_rows.LS_ID, entry_rows.LP_ID})  # not in the merged #172 mission; pending its amendment
 LINE_COLORS = {
     "SMA5": "#e07b00", "SMA10": "#b8860b", "SMA20": "#2f6fdb", "SMA60": "#7a3fc8", "SMA120": "#555555",
     "EMA20": "#3aa0c8", "EMA60": "#b04fa8", "EMA120": "#8a8a8a",
@@ -320,11 +322,10 @@ def collect_cases(code: str, frame: pd.DataFrame) -> list[Case]:
     bars = Bars.from_frame(frame)
     ss: StructureSet = find_structures(bars)
     cases: list[Case] = []
-    for s in ss.tops:
+    for s in (*ss.bottoms, *ss.tops):
         cases.append(_structure_case(bars, code, s))
     for miss in ss.near_misses:
-        if miss.subtype_id == "LS_top":
-            cases.append(_structure_miss_case(bars, code, "top", dict(miss.details), miss.decision_day))
+        cases.append(_structure_miss_case(bars, code, miss.subtype_id.removeprefix("LS_"), dict(miss.details), miss.decision_day))
     structure_at = {s.z: s for s in ss.bottoms}
     for event in entry_rows.scan(bars, ss).events:
         cases.append(_entry_row_case(bars, code, structure_at[event.t0], dict(event.details), event.subtype_id))
@@ -534,12 +535,19 @@ def render_html(
     summary: dict[str, object],
     seen: dict[tuple[str, str], int],
     rates: dict[str, float] | None = None,
+    meta: dict[str, str] | None = None,
 ) -> str:
     """One self-contained HTML page: overview table first, then each type with its charts."""
     parts = [
         f"<!doctype html><html lang='zh-Hant'><head><meta charset='utf-8'><title>定義卡例圖：老雷構造、W 底、2B、糾結突破、前低</title><style>{STYLE}</style></head><body>"  # noqa: E501
     ]
     parts.append("<h1>定義卡例圖（代理預設版）</h1>")
+    stamp = "".join(f"<li>{html.escape(k)}：{html.escape(v)}</li>" for k, v in (meta or {}).items())
+    follow = "、".join(html.escape(title) for t, title in TYPES if t not in PROPOSAL_TYPES)
+    proposal = "、".join(html.escape(title) for t, title in TYPES if t in PROPOSAL_TYPES)
+    parts.append(
+        f"<div class='note'><ul>{stamp}<li>依已合併 #172 的定義：{follow}</li><li>提案（待 mission 修訂，尚未是已合併的定義）：{proposal}</li></ul></div>"
+    )
     parts.append(
         "<p class='note'>怎麼看：每種型態有「系統認為成立」和「差一點、系統認為不成立」各 5 張。請只告訴我哪幾張<b>看起來不對</b>。"
         "每張圖都只畫到判斷當天（藍色虛線），不畫之後的走勢，也沒有看任何之後的漲跌結果。紅 K 是上漲、綠 K 是下跌。</p>"
@@ -551,10 +559,11 @@ def render_html(
     parts.append(f"<table><tr><th>型態</th><th>成立圖</th><th>不成立圖</th><th>掃過的股票中成立筆數</th><th>掃過的股票中差一點筆數</th></tr>{rows}</table>")
     cache: dict[str, pd.DataFrame] = {}
     for type_id, title in TYPES:
-        parts.append(f"<h2 id='{type_id}'>{html.escape(title)}</h2>")
+        tag = "（提案，待 mission 修訂）" if type_id in PROPOSAL_TYPES else ""
+        parts.append(f"<h2 id='{type_id}'>{html.escape(title)}{tag}</h2>")
         if rates is not None:
             parts.append(
-                f"<p class='note'>出現頻率：掃過的股票裡，平均每檔每年約 {rates[type_id]:.1f} 次（取各檔的中位數，只算偵測器的成立事件、不含冷卻）。</p>"
+                f"<p class='note'>出現頻率：本次掃描股票的每檔每年中位數約 {rates[type_id]:.1f} 次（只算偵測器的成立事件、不含冷卻；不外推到全體股票）。</p>"
             )
         for polarity, heading in (("pos", "系統認為成立"), ("neg", "系統認為不成立（差一點）")):
             cases = chosen.get((type_id, polarity), [])

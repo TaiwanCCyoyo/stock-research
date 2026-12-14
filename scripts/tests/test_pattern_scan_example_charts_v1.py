@@ -84,7 +84,15 @@ def test_sampling_is_seeded_prefers_distinct_stocks_and_pages_are_self_contained
         if len({c.code for c in pools[(type_id, polarity)]}) >= 5:
             assert len({c.code for c in chosen}) == len(chosen) == 5
     subset = {key: value[:1] for key, value in first.items()}
-    page = charts.render_html(subset, lambda code: detector_frame(code, walk(int(code))), {"種子": charts.SEED}, seen, rates)
+    page = charts.render_html(
+        subset, lambda code: detector_frame(code, walk(int(code))), {"種子": charts.SEED}, seen, rates, {"程式版本（commit）": "abc12345"}
+    )
     assert "<svg" in page and "http" not in page and "src=" not in page and "<script" not in page
-    assert all(f"id='{t}'" in page for t in charts.TYPE_IDS) and page.count("平均每檔每年約") == len(charts.TYPE_IDS)
+    assert (
+        all(f"id='{t}'" in page for t in charts.TYPE_IDS)
+        and page.count("每檔每年中位數約") == len(charts.TYPE_IDS)
+        and "平均每檔" not in page
+        and "提案（待 mission 修訂" in page
+        and "id='LS_bottom'" in page
+    )
     assert set(rates) == set(charts.TYPE_IDS) and all(r >= 0 for r in rates.values())

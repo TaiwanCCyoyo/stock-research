@@ -7,6 +7,11 @@ The event is the first close above the neckline (that close is also what invalid
 day after L2's confirmation and at most 60 sessions after it. Most recent T, then L2, then L1
 are tried first. Near misses (`second_bottom_lower`, `leg_too_short`, `no_breakout_in_60`) are
 chains where exactly that rule fails.
+
+Every bar from L1's low X to the breakout (or to the 60-session deadline of a no-breakout near
+miss) must be valid: each structure is internally gap-free, but the stretches between them are
+not, so a chain that would complete only by stitching over a missing bar is unknown (state -1,
+reason `missing_or_invalid_bar_in_pattern`), never an event and never a near miss.
 """
 
 from __future__ import annotations
@@ -42,9 +47,10 @@ def _event(l1: Structure, t: Structure, l2: Structure, day: int) -> DetectorEven
     return DetectorEvent(PATTERN_ID, "LW", day, l1.x, t.level, l2.level, l1.level, details)
 
 
-def _candidates(bars: Bars, ss: StructureSet) -> tuple[list[DetectorEvent], list[NearMiss]]:
+def _candidates(bars: Bars, ss: StructureSet) -> tuple[list[DetectorEvent], list[NearMiss], list[int]]:
     events: list[DetectorEvent] = []
     misses: list[NearMiss] = []
+    unknown: list[int] = []
     used: set[int] = set()
     n = len(bars)
     for t in sorted(ss.tops, key=lambda s: -s.z):
@@ -53,16 +59,22 @@ def _candidates(bars: Bars, ss: StructureSet) -> tuple[list[DetectorEvent], list
         if tb is not None and tb not in used:
             l2s = [s for s in ss.bottoms if s.x > t.z and s.z < tb and tb - s.z <= WAIT_SESSIONS]
             chosen = None
+            gapped = False
             for l2 in sorted(l2s, key=lambda s: -s.z):
                 for l1 in sorted((s for s in ss.bottoms if s.z < t.x), key=lambda s: -s.z):
                     if all(_chain_flags(ss, l1, t, l2, tb)):
-                        chosen = (l1, l2)
-                        break
+                        if bars.complete(l1.x, tb):
+                            chosen = (l1, l2)
+                            break
+                        gapped = True
                 if chosen:
                     break
             if chosen:
                 used.add(tb)
                 events.append(_event(chosen[0], t, chosen[1], tb))
+                continue
+            if gapped:
+                unknown.append(tb)
                 continue
             # Near miss: most recent L2 and L1 with exactly one failed rule, decided at the breakout.
             if l2s:
@@ -71,7 +83,7 @@ def _candidates(bars: Bars, ss: StructureSet) -> tuple[list[DetectorEvent], list
                 if l1s:
                     l1 = max(l1s, key=lambda s: s.z)
                     flags = _chain_flags(ss, l1, t, l2, tb)
-                    if sum(not f for f in flags) == 1:
+                    if sum(not f for f in flags) == 1 and bars.complete(l1.x, tb):
                         rule = ("leg_too_short", "leg_too_short", "second_bottom_lower")[flags.index(False)]
                         misses.append(NearMiss(PATTERN_ID, "LW", tb, rule, l1.x, _event(l1, t, l2, tb).details))
         # Near miss: valid chain, but no close above the neckline in the 60 sessions after L2
@@ -82,19 +94,24 @@ def _candidates(bars: Bars, ss: StructureSet) -> tuple[list[DetectorEvent], list
             if deadline >= n or (tb is not None and tb <= deadline):
                 continue
             hit = next((l1 for l1 in l1s if all(_chain_flags(ss, l1, t, l2, deadline))), None)
-            if hit is not None:
+            if hit is not None and bars.complete(hit.x, deadline):
                 misses.append(NearMiss(PATTERN_ID, "LW", deadline, "no_breakout_in_60", hit.x, _event(hit, t, l2, deadline).details))
                 break
-    return events, misses
+    return events, misses, unknown
 
 
 def scan(bars: Bars, structures: StructureSet | None = None) -> DetectorScan:
     ss = find_structures(bars) if structures is None else structures
-    events, _ = _candidates(bars, ss)
+    events, _, unknown = _candidates(bars, ss)
     states = np.zeros((len(bars), 1), dtype=np.int8)
     for event in events:
         states[event.t0, 0] = 1
-    return finish_scan(PATTERN_ID, SUBTYPES, states, events, [])
+    reasons = []
+    for day in unknown:
+        if states[day, 0] == 0:
+            states[day, 0] = -1
+            reasons.append(("LW", day, "missing_or_invalid_bar_in_pattern"))
+    return finish_scan(PATTERN_ID, SUBTYPES, states, events, reasons)
 
 
 def near_misses(bars: Bars, structures: StructureSet | None = None) -> list[NearMiss]:

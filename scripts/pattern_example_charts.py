@@ -9,9 +9,11 @@ from __future__ import annotations
 
 import argparse
 import logging
+import subprocess
 import sys
 import time
 from collections.abc import Sequence
+from datetime import datetime
 
 import pandas as pd
 
@@ -24,6 +26,13 @@ from research_core.momentum_only_v1 import CUTOFF, pr17_calendar, pr17_codes
 LOGGER = logging.getLogger(__name__)
 TASK = "20261105-pattern-stops-high-multiples"
 RUN = "pattern-stops-examples"
+
+
+def code_commit() -> str:
+    """Short HEAD commit of this checkout, marked when it has uncommitted changes."""
+    head = subprocess.run(["git", "rev-parse", "--short=8", "HEAD"], capture_output=True, text=True, check=False).stdout.strip() or "unknown"
+    dirty = subprocess.run(["git", "status", "--porcelain", "--untracked-files=no"], capture_output=True, text=True, check=False).stdout.strip()
+    return head + ("（工作區有未提交修改）" if dirty else "")
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -73,7 +82,17 @@ def main(argv: Sequence[str] | None = None) -> int:
         for type_id, rate in rates.items():
             LOGGER.info("%s median raw events per stock per year = %.2f", type_id, rate)
         target = run.path / "examples.html"
-        target.write_text(charts.render_html(chosen, lambda code: charts.detector_frame(code, load([code])[code]), summary, seen, rates), encoding="utf-8")
+        target.write_text(
+            charts.render_html(
+                chosen,
+                lambda code: charts.detector_frame(code, load([code])[code]),
+                summary,
+                seen,
+                rates,
+                {"程式版本（commit）": code_commit(), "產生時間": datetime.now().astimezone().isoformat(timespec="seconds")},
+            ),
+            encoding="utf-8",
+        )
         if run.record["state"] == "running":  # a resumed, already complete run only gets its page replaced
             run.mark("complete")
     for (type_id, polarity), cases in sorted(chosen.items()):

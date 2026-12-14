@@ -7,7 +7,9 @@ Bottom view (the top 2B is the exact mirror, with highs and lows swapped):
   B = the bar with the highest High from A.z+1 to C-1 (after A's confirmation; latest on ties).
   Rules: rebound B.High - A >= 1.5 * ATR14 at A.x, measured only over those later bars (`rebound`); C within n_BC bars of B
   (`bc_window`, n_BC in 3/5/10); the first close above A within C+1..C+n_CA (`reclaim_window`,
-  n_CA in 2/3/5); B is not a structure: strict = no confirmed top structure inside A..C
+  n_CA in 2/3/5), where every bar from C+1 up to the reclaim (or up to the deadline when there is none)
+  must be valid: a missing or invalid bar there makes the case unknown (state -1), never stitched over;
+  B is not a structure: strict = no confirmed top structure inside A..C
   (`b_is_structure`), loose = the rebound A.x -> B spans at most 8 kept bars (`bounce_too_long`).
   Event day = the reclaim close. Bottom variants also have a deviation flavor: the close at C
   is at most 0.5 * SMA240 (`deviation`). When several A's give the same subtype/day the most
@@ -31,6 +33,7 @@ DEVIATION_MAX_RATIO = 0.5
 BC_GRID = (3, 5, 10)
 CA_GRID = (2, 3, 5)
 MODES = ("strict", "loose")
+_GAP = -3
 
 
 def subtype_id(side: str, mode: str, n_bc: int, n_ca: int, deviation: bool = False) -> str:
@@ -54,7 +57,7 @@ class _Base:
     rebound_atr: float
     top_inside: bool
     kept_bounce: int
-    recover: tuple[int, ...]  # reclaim close for n_CA = 2, 3, 5 (-1 when none within n_CA)
+    recover: tuple[int, ...]  # reclaim close for n_CA = 2, 3, 5 (-1 none within n_CA; -2 not decidable yet; -3 a bar is missing first)
     deviation: bool
 
 
@@ -87,7 +90,15 @@ def _bases(bars: Bars, ss: StructureSet, side: str) -> list[_Base]:
         for n_ca in CA_GRID:
             stop = min(c + n_ca, n - 1)
             hits = np.flatnonzero(cl[c + 1 : stop + 1] > level)
-            recover.append(c + 1 + int(hits[0]) if hits.size else (-1 if c + n_ca <= n - 1 else -2))  # -2: not decidable yet
+            reclaim = c + 1 + int(hits[0]) if hits.size else None
+            # every bar after C up to the reclaim (or the whole available deadline window) must be valid
+            last_needed = reclaim if reclaim is not None else stop
+            if last_needed > c and not bars.complete(c + 1, last_needed):
+                recover.append(_GAP)
+            elif reclaim is not None:
+                recover.append(reclaim)
+            else:
+                recover.append(-1 if c + n_ca <= n - 1 else -2)  # -2: not decidable yet
         top_inside = any(s.x > a.x and s.z < c for s in other)
         deviation = side == "bottom" and bool(np.isfinite(sma240[c]) and bars.values("Close")[c] <= DEVIATION_MAX_RATIO * sma240[c])
         result.append(_Base(a, c, b, (float(hi[b]) - level) / a.atr, top_inside, int(ss.kept_rank[b] - ss.kept_rank[a.x]), tuple(recover), deviation))
@@ -142,7 +153,24 @@ def scan(bars: Bars, side: str = "bottom", structures: StructureSet | None = Non
     for (sid, day), (_, event) in best.items():
         states[day, ids.index(sid)] = 1
         events.append(event)
-    return finish_scan(pattern_id(side), ids, states, events, [])
+    unknown: list[tuple[str, int, str]] = []
+    for base in _bases(bars, ss, side):
+        for i_ca, n_ca in enumerate(CA_GRID):
+            if base.recover[i_ca] != _GAP:
+                continue
+            day = min(base.c + n_ca, len(bars) - 1)
+            for mode in MODES:
+                for n_bc in BC_GRID:
+                    others = {k: v for k, v in _rules(base, mode, n_bc, i_ca).items() if k != "reclaim_window"}
+                    if not all(others.values()):
+                        continue  # already false whatever the missing bar was
+                    for dev in (False, True) if side == "bottom" else (False,):
+                        sid = subtype_id(side, mode, n_bc, n_ca, dev)
+                        if (dev and not base.deviation) or states[day, ids.index(sid)] != 0:
+                            continue
+                        states[day, ids.index(sid)] = -1
+                        unknown.append((sid, day, "missing_or_invalid_bar_between_c_and_reclaim"))
+    return finish_scan(pattern_id(side), ids, states, events, unknown)
 
 
 def near_misses(bars: Bars, side: str = "bottom", structures: StructureSet | None = None, *, n_bc: int = 5, n_ca: int = 3) -> list[NearMiss]:
@@ -151,7 +179,7 @@ def near_misses(bars: Bars, side: str = "bottom", structures: StructureSet | Non
     i_ca = CA_GRID.index(n_ca)
     out: list[NearMiss] = []
     for base in _bases(bars, ss, side):
-        if base.recover[i_ca] == -2:
+        if base.recover[i_ca] in (-2, _GAP):  # not decidable yet, or a missing bar: never a negative example
             continue
         for mode in MODES:
             rules = _rules(base, mode, n_bc, i_ca)
