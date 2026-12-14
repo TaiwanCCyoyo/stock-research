@@ -23,6 +23,7 @@ from typing import Any
 
 from research_core import maintained_adjusted_daily as maintained
 from research_core import pattern_state_check_v1 as check
+from research_core import pattern_state_reference_v1 as reference
 from research_core import pattern_state_v1 as state
 from research_core import scratch_runs
 from research_core.live_producer import assert_producer_idle
@@ -34,7 +35,6 @@ LOGGER = logging.getLogger(__name__)
 TASK = "20261105-pattern-stops-high-multiples"
 PINNED_GENERATION = "2026-10-15-20261015T161626Z"
 PINNED_ASOF = "2026-10-12"
-PR17_PARTS = Path("D:/Project/stock-research/.tmp/pattern-scan-execution/full-2010-20261016-retention-v3/parts")
 UNIVERSE = Path(__file__).resolve().parent.parent / "tasks" / "20261021-momentum-only-doubling" / "pr17-universe-v1.json"
 
 
@@ -70,9 +70,23 @@ def _compare_one(job: tuple[str, str, str]) -> check.Comparison:
         return check.Comparison(code, [f"comparison raised {type(error).__name__}: {error}"])
 
 
+def _describe_reference(path: Path) -> dict[str, Any]:
+    """Fingerprint and identity-check the reference parts; a mismatch raises `reference.ReferenceMismatch`."""
+    described = reference.describe(path)
+    if described["run_identity"] is None:
+        LOGGER.warning("no %s beside %s: only the fingerprint identifies this reference", reference.RUN_RESULT_NAME, path)
+    return described
+
+
 def cmd_compare(args: argparse.Namespace) -> int:
+    parts_root = Path(args.reference)
+    try:
+        described = _describe_reference(parts_root)
+    except reference.ReferenceMismatch as error:
+        LOGGER.error("reference refused: %s", error)
+        return 2
     codes = json.loads(UNIVERSE.read_text(encoding="utf-8"))["codes"] if args.all else (args.codes or probe_codes())
-    parts = check.part_directories(PR17_PARTS, codes)
+    parts = check.part_directories(parts_root, codes)
     root = shared_data_root()
     jobs = [(code, str(root), str(parts[code])) for code in codes]
     started = time.perf_counter()
@@ -84,17 +98,32 @@ def cmd_compare(args: argparse.Namespace) -> int:
     for comparison in comparisons:
         if not comparison.equal:
             LOGGER.warning("%s %s", comparison.code, comparison.problems)
-    summary = {**check.summarize(comparisons), "wall_seconds": time.perf_counter() - started, "generation": PINNED_GENERATION, "as_of": PINNED_ASOF}
+    summary = {
+        **check.summarize(comparisons),
+        "wall_seconds": time.perf_counter() - started,
+        "generation": PINNED_GENERATION,
+        "as_of": PINNED_ASOF,
+        "source_status_sha256": maintained.current_generation(root, generation=PINNED_GENERATION)["status_sha256"],
+        "reference": described,
+        "code": code_identity(),
+    }
     _emit(json.dumps(summary, indent=2, sort_keys=True))
     return 0 if summary["equal_stocks"] == summary["stocks"] else 1
 
 
 def cmd_measure(args: argparse.Namespace) -> int:
+    parts_root = Path(args.reference)
+    try:
+        described = _describe_reference(parts_root)
+    except reference.ReferenceMismatch as error:
+        LOGGER.error("reference refused: %s", error)
+        return 2
     codes = probe_codes()
     root = shared_data_root()
     status = maintained.current_generation(root, generation=PINNED_GENERATION)
     report: dict[str, Any] = {
         "codes": codes,
+        "reference": described,
         "host": host_resources(),
         "code": code_identity(),
         "source_generation": {"generation": PINNED_GENERATION, "as_of": PINNED_ASOF, "status_sha256": status["status_sha256"]},
@@ -105,9 +134,9 @@ def cmd_measure(args: argparse.Namespace) -> int:
         args.run,
         purpose="pattern-state.v1 20-stock probe: cost, workers equality, tail-window check (no outcome labels)",
         owner="pattern-state-shared",
-        depends_on=[str(PR17_PARTS)],
+        depends_on=[str(parts_root)],
     ) as run:
-        reference: Path | None = None
+        first_build: Path | None = None
         for workers in args.workers:
             assert_producer_idle()
             out = run.path / f"w{workers}"
@@ -115,15 +144,15 @@ def cmd_measure(args: argparse.Namespace) -> int:
             built = state.build_generation(out, root=root, generation=PINNED_GENERATION, asof=PINNED_ASOF, codes=codes, workers=workers, batch=args.batch)
             parent = phase_receipt(f"build_w{workers}", before, resource_sample())
             entry = {**{k: v for k, v in built.items() if k != "batch_receipts"}, "workers_summary": _worker_summary(built), "parent_process": parent}
-            if reference is None:
-                reference = out
+            if first_build is None:
+                first_build = out
             else:
-                entry["identical_to_workers_1"] = check.tables_equal(reference, out)
+                entry["identical_to_workers_1"] = check.tables_equal(first_build, out)
             report["runs"][f"workers_{workers}"] = entry
             run.heartbeat(progress={"step": len(report["runs"]), "total": len(args.workers), "label": f"workers={workers}"})
             LOGGER.info("workers=%d wall=%.1fs", workers, built["wall_seconds"])
         compared = []
-        parts = check.part_directories(PR17_PARTS, codes)
+        parts = check.part_directories(parts_root, codes)
         started = time.perf_counter()
         tails: list[dict[str, Any]] = []
         for code in codes:
@@ -168,10 +197,12 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)
     compare = sub.add_parser("compare")
+    compare.add_argument("--reference", required=True, help="PR17 parts directory (the run's phase-stock-result.json is expected beside it)")
     compare.add_argument("--codes", nargs="*")
     compare.add_argument("--all", action="store_true", help="every PR17 universe stock (1,942)")
     compare.add_argument("--workers", type=int, default=1)
     measure = sub.add_parser("measure")
+    measure.add_argument("--reference", required=True, help="PR17 parts directory")
     measure.add_argument("--run", required=True)
     measure.add_argument("--workers", type=int, nargs="+", default=[1, 2, 4])
     measure.add_argument("--batch", type=int, default=4)

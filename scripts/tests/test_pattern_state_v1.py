@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -173,3 +174,139 @@ def test_stock_without_any_event_keeps_empty_audit_columns() -> None:
     assert result.detail is not None and len(result.detail) == 0
     assert {"pattern_id", "subtype_id", "t0_index", "window_start_index", "details_json"} <= set(result.detail.columns)
     assert list(result.events.columns) == state.EVENT_SCHEMA.names
+
+
+# --- PR17 reference identity and fingerprint -------------------------------------------------
+
+
+def _make_reference(tmp_path: Path, *, with_result: bool = True) -> Path:
+    """A synthetic PR17 run: two stocks, a parts directory, the run result and a price retirement."""
+    import hashlib
+    import json
+
+    run = tmp_path / "run"
+    parts = run / "parts"
+    entries, plan = [], {}
+    for code, request in (("1101", "aa" * 32), ("2330", "bb" * 32)):
+        directory = parts / request
+        directory.mkdir(parents=True)
+        artifacts = []
+        for name in ("prices.parquet", "pattern_states.parquet", "raw_events.parquet"):
+            payload = f"{code}:{name}".encode()
+            (directory / name).write_bytes(payload)
+            artifacts.append({"path": name, "bytes": len(payload), "sha256": hashlib.sha256(payload).hexdigest()})
+        receipt = {"request_id": request, "input_id": "in", "source_id": "src", "code": code}
+        (directory / "receipt.json").write_text(json.dumps(receipt), encoding="utf-8")
+        entries.append({**receipt, "artifacts": artifacts})
+        plan[f"parts/{request}/prices.parquet"] = {"bytes": artifacts[0]["bytes"], "sha256": artifacts[0]["sha256"]}
+        (directory / "prices.parquet").unlink()  # retired after the shared-price handoff
+    if with_result:
+        result = {"phase": "full_stock_checkpoints", "pool": {"complete": True, "results": entries}}
+        (run / "phase-stock-result.json").write_text(json.dumps(result), encoding="utf-8")
+        (run / "own-price-retirement-plan.json").write_text(json.dumps({"price_files": plan}), encoding="utf-8")
+        retirement = {"complete": True, "original_input_id": "in", "original_source_id": "src"}
+        (run / "own-price-retirement-receipt.json").write_text(json.dumps(retirement), encoding="utf-8")
+    return parts
+
+
+def test_reference_fingerprint_is_stable_and_changes_with_a_part(tmp_path: Path) -> None:
+    from research_core import pattern_state_reference_v1 as reference
+
+    parts = _make_reference(tmp_path)
+    first = reference.describe(parts)
+    assert reference.describe(parts)["fingerprint"] == first["fingerprint"]
+    assert first["files"] == 6 and first["run_identity"]["stocks"] == 2 and first["run_identity"]["input_id"] == "in"
+    # A changed mtime does not matter; a changed byte or an added file does.
+    (parts / ("aa" * 32) / "receipt.json").touch()
+    assert reference.describe(parts)["fingerprint"] == first["fingerprint"]
+    target = parts / ("bb" * 32) / "pattern_states.parquet"
+    target.write_bytes(b"2330:pattern_states.parquet")  # same bytes: fingerprint unchanged
+    assert reference.describe(parts)["fingerprint"] == first["fingerprint"]
+    target.write_bytes(b"changed")
+    with pytest.raises(reference.ReferenceMismatch, match="differs from the run result"):
+        reference.describe(parts)
+    assert reference.fingerprint(reference.manifest(parts)) != first["fingerprint"]
+
+
+def test_reference_without_run_result_is_fingerprinted_but_has_no_identity(tmp_path: Path) -> None:
+    from research_core import pattern_state_reference_v1 as reference
+
+    described = reference.describe(_make_reference(tmp_path, with_result=False))
+    assert described["run_identity"] is None and len(described["fingerprint"]) == 64
+
+
+@pytest.mark.parametrize("damage", ["missing_part", "extra_part", "wrong_ids", "price_digest"])
+def test_reference_identity_mismatch_refuses(tmp_path: Path, damage: str) -> None:
+    import json
+    import shutil
+
+    from research_core import pattern_state_reference_v1 as reference
+
+    parts = _make_reference(tmp_path)
+    if damage == "missing_part":
+        shutil.rmtree(parts / ("bb" * 32))
+    elif damage == "extra_part":
+        (parts / ("cc" * 32)).mkdir()
+        (parts / ("cc" * 32) / "receipt.json").write_text("{}", encoding="utf-8")
+    elif damage == "wrong_ids":
+        path = parts / ("aa" * 32) / "receipt.json"
+        receipt = json.loads(path.read_text(encoding="utf-8"))
+        receipt["input_id"] = "other"
+        path.write_text(json.dumps(receipt), encoding="utf-8")
+    else:
+        plan_path = parts.parent / "own-price-retirement-plan.json"
+        plan = json.loads(plan_path.read_text(encoding="utf-8"))
+        next(iter(plan["price_files"].values()))["sha256"] = "0" * 64
+        plan_path.write_text(json.dumps(plan), encoding="utf-8")
+    with pytest.raises(reference.ReferenceMismatch):
+        reference.describe(parts)
+
+
+def _stub_compare(monkeypatch: pytest.MonkeyPatch, module: Any, parts: Path) -> None:
+    from research_core import pattern_state_check_v1 as check
+
+    monkeypatch.setattr(module, "UNIVERSE", parts.parent / "universe.json")
+    (parts.parent / "universe.json").write_text('{"codes": ["1101"]}', encoding="utf-8")
+    monkeypatch.setattr(module.check, "part_directories", lambda root, codes: {code: root / ("aa" * 32) for code in codes})
+    monkeypatch.setattr(module, "shared_data_root", lambda: parts.parent)
+    monkeypatch.setattr(module.maintained, "current_generation", lambda root, generation: {"status_sha256": "status-sha"})
+    monkeypatch.setattr(module, "_compare_one", lambda job: check.Comparison(job[0], states_compared=3))
+    monkeypatch.setattr(module, "code_identity", lambda: {"commit": "deadbeef", "dirty": False})
+
+
+def test_compare_outputs_reference_fingerprint_and_head(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    import argparse
+    import json
+
+    from scripts import pattern_state
+
+    parts = _make_reference(tmp_path)
+    _stub_compare(monkeypatch, pattern_state, parts)
+    args = argparse.Namespace(reference=str(parts), all=False, codes=["1101"], workers=1)
+    assert pattern_state.cmd_compare(args) == 0
+    output = json.loads(capsys.readouterr().out)
+    assert output["reference"]["fingerprint"] == pattern_state.reference.describe(parts)["fingerprint"]
+    assert output["reference"]["run_identity"]["stocks"] == 2
+    assert output["code"]["commit"] == "deadbeef" and output["source_status_sha256"] == "status-sha"
+    assert output["generation"] == pattern_state.PINNED_GENERATION and output["as_of"] == pattern_state.PINNED_ASOF
+
+
+def test_compare_refuses_a_reference_that_does_not_match_its_run(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    import argparse
+
+    from scripts import pattern_state
+
+    parts = _make_reference(tmp_path)
+    _stub_compare(monkeypatch, pattern_state, parts)
+    (parts / ("aa" * 32) / "pattern_states.parquet").write_bytes(b"swapped")
+    args = argparse.Namespace(reference=str(parts), all=False, codes=["1101"], workers=1)
+    assert pattern_state.cmd_compare(args) == 2
+    assert capsys.readouterr().out == ""
+
+
+def test_compare_has_no_default_reference_location() -> None:
+    from scripts import pattern_state
+
+    assert not hasattr(pattern_state, "PR17_PARTS")
+    with pytest.raises(SystemExit):
+        pattern_state.main(["compare"])

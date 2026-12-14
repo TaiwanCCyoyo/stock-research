@@ -468,6 +468,7 @@
             "paths": [
                 "research_core/pattern_state_v1.py",
                 "research_core/pattern_state_check_v1.py",
+                "research_core/pattern_state_reference_v1.py",
                 "scripts/pattern_state.py",
                 "research_core/pattern_scan*.py",
                 "research_core/patterns/*",
