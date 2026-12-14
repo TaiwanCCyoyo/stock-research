@@ -49,12 +49,6 @@ K1_VOLUME_DAYS = 20
 K2_LOOKBACK = 20
 DEFAULT_LIMIT_DOWN_RET = -0.095
 PIVOT_K = 1.5
-CONFIRMATION_IDS = ("T1", "T2", "T3", "T4", "T5")
-HOLD_MODES = ("BE", "W60")
-T3_ATR_MULTIPLE = 2.0
-T4_RISING_DAYS = 3
-T5_LOOKBACK = 20
-T5_VOLUME_MULTIPLE = 1.5
 INCLUDED_STATUSES = ("triggered", "not_triggered", "censored", "unknown")
 EXIT_CATEGORIES = ("before_2x", "after_2x", "exit_no_2x", "no_exit", "unknown")
 EXCLUDED_FROM_MAIN_FRONTIER = ("S07b",)
@@ -94,9 +88,6 @@ class StockSeries:
     top_structure_high: _FloatArray | None = None
     low_price: _FloatArray = field(default_factory=lambda: np.empty(0))
     low_confirmed: NDArray[np.int64] = field(default_factory=lambda: np.empty(0, dtype=np.int64))
-    high_price: _FloatArray = field(default_factory=lambda: np.empty(0))
-    high_confirmed: NDArray[np.int64] = field(default_factory=lambda: np.empty(0, dtype=np.int64))
-    atr14: _FloatArray | None = None
     limit_down_ret: float = DEFAULT_LIMIT_DOWN_RET
     n: int = field(init=False)
     locked_down: NDArray[np.bool_] = field(init=False)
@@ -104,7 +95,6 @@ class StockSeries:
     covered: NDArray[np.bool_] = field(init=False)
     bottom_ref: _FloatArray = field(init=False)
     top_ref: _FloatArray = field(init=False)
-    atr: _FloatArray = field(init=False)
 
     def __post_init__(self) -> None:
         n = len(np.asarray(self.close))
@@ -113,26 +103,20 @@ class StockSeries:
         for name in ("close", "open", "volume", "sma5", "sma10", "sma20", "sma60", "raw_open", "raw_high", "raw_low", "raw_close"):
             object.__setattr__(self, name, _float_array(getattr(self, name), n, name))
         nan = np.full(n, np.nan)
-        for target, name in (
-            ("trust", "trust_net"),
-            ("bottom_ref", "bottom_structure_low"),
-            ("top_ref", "top_structure_high"),
-            ("atr", "atr14"),
-        ):
+        for target, name in (("trust", "trust_net"), ("bottom_ref", "bottom_structure_low"), ("top_ref", "top_structure_high")):
             value = getattr(self, name)
             object.__setattr__(self, target, nan.copy() if value is None else _float_array(value, n, name))
         covered = np.zeros(n, dtype=bool) if self.institutional_covered is None else np.asarray(self.institutional_covered, dtype=bool)
         if covered.shape != (n,):
             raise ValueError("institutional_covered must be aligned with the calendar")
         object.__setattr__(self, "covered", covered)
-        for kind in ("low", "high"):
-            price = _float_array(getattr(self, f"{kind}_price"), None, f"{kind}_price")
-            confirmed = np.asarray(getattr(self, f"{kind}_confirmed"), dtype=np.int64)
-            if price.shape != confirmed.shape or (len(confirmed) and (confirmed.min() < 0 or confirmed.max() >= n)):
-                raise ValueError("pivots must be aligned with valid calendar positions")
-            order = np.argsort(confirmed, kind="stable")
-            object.__setattr__(self, f"{kind}_price", price[order])
-            object.__setattr__(self, f"{kind}_confirmed", confirmed[order])
+        price = _float_array(self.low_price, None, "low_price")
+        confirmed = np.asarray(self.low_confirmed, dtype=np.int64)
+        if price.shape != confirmed.shape or (len(confirmed) and (confirmed.min() < 0 or confirmed.max() >= n)):
+            raise ValueError("pivot lows must be aligned with valid calendar positions")
+        order = np.argsort(confirmed, kind="stable")
+        object.__setattr__(self, "low_price", price[order])
+        object.__setattr__(self, "low_confirmed", confirmed[order])
         object.__setattr__(self, "n", n)
         raw_ok = _valid(self.raw_open) & _valid(self.raw_high) & _valid(self.raw_low) & _valid(self.raw_close)
         flat = (self.raw_open == self.raw_high) & (self.raw_high == self.raw_low) & (self.raw_low == self.raw_close)
@@ -151,16 +135,15 @@ class StockSeries:
         limit_down_ret: float = DEFAULT_LIMIT_DOWN_RET,
     ) -> StockSeries:
         """Columns: Close, Open, Volume, SMA5/10/20/60, RawOpen/High/Low/Close; optional
-        TrustNet, InstitutionalCovered, BottomStructureLow, TopStructureHigh, ATR14.
+        TrustNet, InstitutionalCovered, BottomStructureLow, TopStructureHigh.
         Pivots need ``kind``, ``k``, ``price`` and ``confirmation_index``."""
 
         def optional(name: str) -> Any:
             return frame[name].to_numpy(dtype=float, na_value=np.nan) if name in frame.columns else None
 
-        lows = highs = pd.DataFrame({"price": [], "confirmation_index": []})
+        lows = pd.DataFrame({"price": [], "confirmation_index": []})
         if pivots is not None and len(pivots):
             lows = pivots.loc[(pivots["kind"] == "low") & (pivots["k"] == PIVOT_K)]
-            highs = pivots.loc[(pivots["kind"] == "high") & (pivots["k"] == PIVOT_K)]
         covered = frame["InstitutionalCovered"].to_numpy(dtype=bool) if "InstitutionalCovered" in frame.columns else None
         return cls(
             close=frame["Close"].to_numpy(dtype=float, na_value=np.nan),
@@ -180,9 +163,6 @@ class StockSeries:
             top_structure_high=optional("TopStructureHigh"),
             low_price=lows["price"].to_numpy(dtype=float),
             low_confirmed=lows["confirmation_index"].to_numpy(dtype=np.int64),
-            high_price=highs["price"].to_numpy(dtype=float),
-            high_confirmed=highs["confirmation_index"].to_numpy(dtype=np.int64),
-            atr14=optional("ATR14"),
             limit_down_ret=limit_down_ret,
         )
 
@@ -566,242 +546,6 @@ def evaluate_event(
     return EventEvaluation(t0, day_2, stops, buybacks)
 
 
-# --- confirmation lines and post-confirmation holding modes (M6b) ----------------------
-
-
-@dataclass(frozen=True)
-class ConfirmationOutcome:
-    """First confirmation of one line on one event (closes of t0+1.. only).
-
-    status: confirmed | not_confirmed | unknown | no_reference. ``day`` is the confirmation
-    day (confirmed); ``unknown_day`` is the earliest session with missing evidence."""
-
-    conf_id: str
-    status: str
-    reason: str | None = None
-    day: int | None = None
-    unknown_day: int | None = None
-
-
-@dataclass(frozen=True)
-class ConfirmedStop:
-    """One stop wrapped by one confirmation line and holding mode.
-
-    ``conf_status`` adds ``after_exit`` (confirmation came on or after the stop's own exit
-    signal, so the stop applied) and ``not_evaluated`` (the stop has no reference or does not
-    apply). ``conf_day`` is set only when the confirmation took effect. ``exit_source`` is
-    stop | anchor_break | sma60_exit | None. ``outcome`` is the effective exit."""
-
-    stop_id: str
-    conf_id: str
-    mode: str
-    conf_status: str
-    conf_day: int | None
-    exit_source: str | None
-    outcome: StopOutcome
-
-
-@dataclass(frozen=True)
-class ConfirmedEvaluation:
-    t0: int
-    day_2: int | None
-    stops: dict[str, StopOutcome]
-    confirmations: dict[str, ConfirmationOutcome]
-    combos: dict[tuple[str, str, str], ConfirmedStop]
-    buybacks: dict[tuple[str, str, str, str], BuybackOutcome]
-
-
-def _latest_confirmed(price: _FloatArray, confirmed: NDArray[np.int64], t0: int) -> float | None:
-    known = np.flatnonzero(confirmed <= t0)
-    return float(price[known[-1]]) if len(known) else None
-
-
-def _t2_day(series: StockSeries, t0: int, last: int) -> tuple[bool, int | None]:
-    """(has references, confirmation day or None). References are the latest pivot high and low
-    confirmed at t0; only pivots confirmed after t0 can confirm, each against its t0 reference."""
-    high_ref = _latest_confirmed(series.high_price, series.high_confirmed, t0)
-    low_ref = _latest_confirmed(series.low_price, series.low_confirmed, t0)
-    if high_ref is None or low_ref is None:
-        return False, None
-
-    def first_new(price: _FloatArray, confirmed: NDArray[np.int64], reference: float) -> int | None:
-        hits = confirmed[(confirmed > t0) & (confirmed <= last) & (price > reference)]
-        return int(hits.min()) if len(hits) else None
-
-    high_day = first_new(series.high_price, series.high_confirmed, high_ref)
-    low_day = first_new(series.low_price, series.low_confirmed, low_ref)
-    if high_day is None or low_day is None:
-        return True, None
-    return True, max(high_day, low_day)
-
-
-def _t4_condition(series: StockSeries, days: NDArray[np.int64]) -> NDArray[np.int8]:
-    out = np.zeros(len(days), dtype=np.int8)
-    for position, day in enumerate(days):
-        if day < T4_RISING_DAYS:
-            out[position] = -1
-            continue
-        line = series.sma20[day - T4_RISING_DAYS : day + 1]
-        parts = [_less(line[i : i + 1], line[i + 1 : i + 2]) for i in range(T4_RISING_DAYS)]
-        parts.append(_less(series.sma20[day : day + 1], series.close[day : day + 1]))
-        out[position] = _tri_and(*parts)[0]
-    return out
-
-
-def _t5_condition(series: StockSeries, days: NDArray[np.int64]) -> NDArray[np.int8]:
-    out = np.zeros(len(days), dtype=np.int8)
-    for position, day in enumerate(days):
-        close, volume = series.close[day], series.volume[day]
-        if day < T5_LOOKBACK:
-            out[position] = -1
-            continue
-        closes, volumes = series.close[day - T5_LOOKBACK : day], series.volume[day - T5_LOOKBACK : day]
-        if not (_valid(closes).all() and _valid(volumes).all() and _valid(np.array([close, volume])).all()):
-            out[position] = -1
-        else:
-            out[position] = int(close > closes.max() and volume >= T5_VOLUME_MULTIPLE * volumes.mean())
-    return out
-
-
-def evaluate_confirmation(series: StockSeries, t0: int, conf_id: str) -> ConfirmationOutcome:
-    """First confirmation of ``conf_id`` from t0+1 on closes (T2: on the pivot's confirmed_at day)."""
-    if conf_id not in CONFIRMATION_IDS:
-        raise ValueError(f"unknown confirmation id {conf_id!r}")
-    if not 0 <= t0 < series.n or not _valid(series.close[t0 : t0 + 1])[0]:
-        raise ValueError("t0 must be a calendar position with a valid anchor close")
-    anchor = float(series.close[t0])
-    last = min(t0 + WINDOW, series.n - 1)
-    days = np.arange(t0 + 1, last + 1)
-    if conf_id == "T2":
-        has_reference, day = _t2_day(series, t0, last)
-        if not has_reference:
-            return ConfirmationOutcome(conf_id, "no_reference", "no_confirmed_pivot_at_t0")
-        return ConfirmationOutcome(conf_id, "confirmed", day=day) if day is not None else ConfirmationOutcome(conf_id, "not_confirmed")
-    if last <= t0:
-        return ConfirmationOutcome(conf_id, "not_confirmed", "no_future_days")
-    close = series.close[days]
-    if conf_id == "T1":
-        reference = _latest_confirmed(series.high_price, series.high_confirmed, t0)
-        if reference is None:
-            return ConfirmationOutcome(conf_id, "no_reference", "no_confirmed_pivot_high_at_t0")
-        cond = _less(np.full(len(days), reference), close)
-    elif conf_id == "T3":
-        atr = float(series.atr[t0])
-        if not (np.isfinite(atr) and atr > 0):
-            return ConfirmationOutcome(conf_id, "no_reference", "no_atr14_at_t0")
-        cond = _tri(_valid(close), close >= anchor + T3_ATR_MULTIPLE * atr)
-    elif conf_id == "T4":
-        cond = _t4_condition(series, days)
-    else:
-        cond = _t5_condition(series, days)
-    kind, day = _resolve(cond, t0 + 1)
-    if kind == "trigger":
-        return ConfirmationOutcome(conf_id, "confirmed", day=day)
-    if kind == "unknown":
-        return ConfirmationOutcome(conf_id, "unknown", "missing_evidence", unknown_day=day)
-    return ConfirmationOutcome(conf_id, "not_confirmed")
-
-
-def _conf_event_day(conf: ConfirmationOutcome) -> int | None:
-    if conf.status == "confirmed":
-        return conf.day
-    return conf.unknown_day if conf.status == "unknown" else None
-
-
-def _post_confirmation_exit(series: StockSeries, t0: int, mode: str, first_day: int) -> tuple[str, int | None]:
-    """First post-confirmation exit signal from ``first_day`` (the day after confirmation):
-    BE = close < anchor, W60 = close < SMA60. Returns (trigger|unknown|none, day)."""
-    last = min(t0 + WINDOW, series.n - 1)
-    days = np.arange(first_day, last + 1)
-    if not len(days):
-        return "none", None
-    close = series.close[days]
-    level = np.full(len(days), series.close[t0]) if mode == "BE" else series.sma60[days]
-    return _resolve(_less(close, level), first_day)
-
-
-def _no_exit(series: StockSeries, t0: int, stop_id: str) -> StopOutcome:
-    complete = t0 + WINDOW <= series.n - 1
-    return StopOutcome(stop_id, "not_triggered" if complete else "censored")
-
-
-def _single_leg_exit(series: StockSeries, t0: int, stop_id: str, day: int) -> StopOutcome:
-    fill = fill_after(series, day)
-    if fill.day is None:
-        return StopOutcome(stop_id, "unknown", f"unfillable:{fill.reason}", signal_day=day, unknown_day=day)
-    fields = _fill_fields(series, fill, float(series.close[t0]), t0)
-    return StopOutcome(stop_id, "triggered", signal_day=day, exit_price=fill.price, **fields)
-
-
-def apply_confirmation(series: StockSeries, t0: int, base: StopOutcome, conf: ConfirmationOutcome, mode: str) -> ConfirmedStop:
-    """Wrap one stop outcome with a confirmation line and holding mode.
-
-    Before confirmation the original stop applies; a stop signal on the confirmation day (or
-    earlier) wins. After confirmation: BE keeps the stop and adds close < anchor; W60 disables
-    the stop and exits on close < SMA60. The stop's own exit signal day is ``signal_day``
-    (for S07a/S07b the second leg); legs are not split under a confirmation."""
-    if mode not in HOLD_MODES:
-        raise ValueError(f"unknown holding mode {mode!r}")
-    stop_id = base.stop_id
-    if base.status in ("no_reference", "not_applicable"):
-        return ConfirmedStop(stop_id, conf.conf_id, mode, "not_evaluated", None, None, base)
-    if conf.status == "no_reference":
-        outcome = StopOutcome(stop_id, "no_reference", conf.reason or "no_confirmation_reference")
-        return ConfirmedStop(stop_id, conf.conf_id, mode, "no_reference", None, None, outcome)
-    stop_day = base.signal_day if base.status == "triggered" else base.unknown_day if base.status == "unknown" else None
-    conf_day = _conf_event_day(conf)
-    if stop_day is not None and (conf_day is None or stop_day <= conf_day):
-        status = "after_exit" if conf.status == "confirmed" else "not_confirmed"
-        return ConfirmedStop(stop_id, conf.conf_id, mode, status, None, "stop" if base.status == "triggered" else None, base)
-    if conf_day is None:
-        return ConfirmedStop(stop_id, conf.conf_id, mode, "not_confirmed", None, None, base)
-    if conf.status == "unknown":
-        outcome = StopOutcome(stop_id, "unknown", "missing_confirmation_evidence", unknown_day=conf_day)
-        return ConfirmedStop(stop_id, conf.conf_id, mode, "unknown", None, None, outcome)
-    # confirmed on conf_day, strictly before any stop event
-    kind, day = _post_confirmation_exit(series, t0, mode, conf_day + 1)
-    source = "anchor_break" if mode == "BE" else "sma60_exit"
-    if mode == "BE" and stop_day is not None and (kind == "none" or day is None or stop_day <= day):
-        return ConfirmedStop(stop_id, conf.conf_id, mode, "confirmed", conf_day, "stop" if base.status == "triggered" else None, base)
-    if kind == "unknown":
-        outcome = StopOutcome(stop_id, "unknown", "missing_price_post_confirmation", unknown_day=day)
-        return ConfirmedStop(stop_id, conf.conf_id, mode, "confirmed", conf_day, None, outcome)
-    if kind == "none":
-        return ConfirmedStop(stop_id, conf.conf_id, mode, "confirmed", conf_day, None, _no_exit(series, t0, stop_id))
-    assert day is not None
-    outcome = _single_leg_exit(series, t0, stop_id, day)
-    return ConfirmedStop(stop_id, conf.conf_id, mode, "confirmed", conf_day, source if outcome.status == "triggered" else None, outcome)
-
-
-def evaluate_confirmed_event(
-    series: StockSeries,
-    t0: int,
-    day_2: int | None = None,
-    *,
-    stop_ids: Sequence[str] = STOP_IDS,
-    conf_ids: Sequence[str] = CONFIRMATION_IDS,
-    modes: Sequence[str] = HOLD_MODES,
-    buyback_ids: Sequence[str] = BUYBACK_IDS,
-    base: EventEvaluation | None = None,
-) -> ConfirmedEvaluation:
-    """All stop x confirmation x mode combinations (and their buy-backs) for one event.
-
-    Pass ``base`` (from ``evaluate_event``) to reuse the unwrapped stop outcomes."""
-    stops = base.stops if base is not None else {stop_id: evaluate_stop(series, t0, stop_id, day_2) for stop_id in stop_ids}
-    confirmations = {conf_id: evaluate_confirmation(series, t0, conf_id) for conf_id in conf_ids}
-    combos: dict[tuple[str, str, str], ConfirmedStop] = {}
-    buybacks: dict[tuple[str, str, str, str], BuybackOutcome] = {}
-    for stop_id in stop_ids:
-        for conf_id, conf in confirmations.items():
-            for mode in modes:
-                combo = apply_confirmation(series, t0, stops[stop_id], conf, mode)
-                combos[(stop_id, conf_id, mode)] = combo
-                if combo.outcome.status == "triggered" and combo.outcome.fill_day is not None:
-                    for buyback_id in buyback_ids:
-                        buybacks[(stop_id, conf_id, mode, buyback_id)] = evaluate_buyback(series, buyback_id, combo.outcome)
-    return ConfirmedEvaluation(t0, day_2, stops, confirmations, combos, buybacks)
-
-
 # --- fill-clock classification (M8) ---------------------------------------------------
 
 
@@ -875,93 +619,38 @@ ROW_COLUMNS = (
 )  # fmt: skip
 
 
-def _variant_rows(
-    event_id: Any,
-    stop_id: str,
-    outcome: StopOutcome,
-    t0: int,
-    day_2: int | None,
-    buyback_for: Any,
-    extra: dict[str, Any] | None = None,
-) -> list[dict[str, Any]]:
-    """One row per (no buy-back + each buy-back) for one effective stop outcome."""
-    stop_class = classify_stop(outcome, t0, day_2)
-    base = {
-        "event_id": event_id,
-        "stop_id": stop_id,
-        "stop_status": outcome.status,
-        "is_high": stop_class["is_high"],
-        "kill": stop_class["kill"],
-        "retained": stop_class["retained"],
-        "exit_cat": stop_class["exit_cat"],
-        "signal_before_2x": stop_class["signal_before_2x"],
-        "in_window": stop_class["in_window"],
-        "stop_ret": outcome.ret if stop_class["in_window"] else None,
-        "stop_ret_vs_open1": outcome.ret_vs_open1 if stop_class["in_window"] else None,
-        "stop_ret_unlocked": outcome.ret_unlocked if stop_class["in_window"] else None,
-        "delayed_fill": outcome.delayed_fill,
-        "possibly_locked": outcome.possibly_locked,
-    }
-    rows: list[dict[str, Any]] = []
-    variants: list[tuple[str, BuybackOutcome | None]] = [(NO_BUYBACK, None)]
-    variants += [(bb_id, buyback_for(bb_id)) for bb_id in BUYBACK_IDS]
-    for buyback_id, buyback in variants:
-        buyback_class = classify_buyback(buyback, stop_class, day_2)
-        if buyback_id == NO_BUYBACK:
-            bb_status = "none_requested"
-        elif outcome.status == "triggered":
-            bb_status = buyback.status if buyback is not None else "unknown"
-        else:
-            bb_status = "unknown" if outcome.status == "unknown" else "not_applicable"
-        rows.append({
-            **base,
-            "buyback_id": buyback_id,
-            "bb_status": bb_status,
-            **buyback_class,
-            "extra_cost": buyback.extra_cost if buyback is not None else None,
-            **(extra or {}),
-        })
-    return rows
-
-
 def event_rows(evaluation: EventEvaluation, event_id: Any = None) -> list[dict[str, Any]]:
     """Flatten one event to one row per stop x (no buy-back + each buy-back)."""
     rows: list[dict[str, Any]] = []
     for stop_id, outcome in evaluation.stops.items():
-        rows += _variant_rows(event_id, stop_id, outcome, evaluation.t0, evaluation.day_2, lambda bb_id, s=stop_id: evaluation.buybacks.get((s, bb_id)))
-    return rows
-
-
-CONFIRMED_ROW_COLUMNS = (*ROW_COLUMNS, "conf_id", "hold_mode", "conf_status", "conf_day", "exit_source", "signal_day", "fill_day", "fill_price")
-
-
-def confirmed_event_rows(evaluation: ConfirmedEvaluation, event_id: Any = None) -> list[dict[str, Any]]:
-    """One row per stop x confirmation x mode x (no buy-back + each buy-back).
-
-    Adds the confirmation day (None = no effective confirmation), the effective exit signal
-    day, fill day and fill price to the M8 columns of ``event_rows``."""
-    rows: list[dict[str, Any]] = []
-    for (stop_id, conf_id, mode), combo in evaluation.combos.items():
-        outcome = combo.outcome
-        extra = {
-            "conf_id": conf_id,
-            "hold_mode": mode,
-            "conf_status": combo.conf_status,
-            "conf_day": combo.conf_day,
-            "exit_source": combo.exit_source,
-            "signal_day": outcome.signal_day,
-            "fill_day": outcome.fill_day,
-            "fill_price": outcome.fill_price,
+        stop_class = classify_stop(outcome, evaluation.t0, evaluation.day_2)
+        base = {
+            "event_id": event_id,
+            "stop_id": stop_id,
+            "stop_status": outcome.status,
+            "is_high": stop_class["is_high"],
+            "kill": stop_class["kill"],
+            "retained": stop_class["retained"],
+            "exit_cat": stop_class["exit_cat"],
+            "signal_before_2x": stop_class["signal_before_2x"],
+            "in_window": stop_class["in_window"],
+            "stop_ret": outcome.ret if stop_class["in_window"] else None,
+            "stop_ret_vs_open1": outcome.ret_vs_open1 if stop_class["in_window"] else None,
+            "stop_ret_unlocked": outcome.ret_unlocked if stop_class["in_window"] else None,
+            "delayed_fill": outcome.delayed_fill,
+            "possibly_locked": outcome.possibly_locked,
         }
-        rows += _variant_rows(
-            event_id,
-            stop_id,
-            outcome,
-            evaluation.t0,
-            evaluation.day_2,
-            lambda bb_id, key=(stop_id, conf_id, mode): evaluation.buybacks.get((*key, bb_id)),
-            extra,
-        )
+        variants: list[tuple[str, BuybackOutcome | None]] = [(NO_BUYBACK, None)]
+        variants += [(bb_id, evaluation.buybacks.get((stop_id, bb_id))) for bb_id in BUYBACK_IDS]
+        for buyback_id, buyback in variants:
+            extra = classify_buyback(buyback, stop_class, evaluation.day_2)
+            if buyback_id == NO_BUYBACK:
+                bb_status = "none_requested"
+            elif outcome.status == "triggered":
+                bb_status = buyback.status if buyback is not None else "unknown"
+            else:
+                bb_status = "unknown" if outcome.status == "unknown" else "not_applicable"
+            rows.append({**base, "buyback_id": buyback_id, "bb_status": bb_status, **extra, "extra_cost": buyback.extra_cost if buyback is not None else None})
     return rows
 
 
@@ -1058,78 +747,24 @@ def summarize(rows: pd.DataFrame, by: Sequence[str] = ("stop_id", "buyback_id"))
     return pd.DataFrame(records)
 
 
-CONFIRMED_KEYS = ("stop_id", "conf_id", "hold_mode", "buyback_id")
-
-
-def summarize_confirmed(rows: pd.DataFrame, by: Sequence[str] = CONFIRMED_KEYS) -> pd.DataFrame:
-    """Aggregate ``confirmed_event_rows`` output per stop x confirmation x mode x buy-back.
-
-    Same M8 metrics as ``summarize``; adds ``n_confirmed`` and ``confirmed_rate`` (events whose
-    confirmation took effect before any stop signal, over included events)."""
-    records = []
-    for key, group in rows.groupby(list(by), sort=False):
-        keys = key if isinstance(key, tuple) else (key,)
-        metrics = summarize_group(group)
-        included = group.loc[group["stop_status"].isin(INCLUDED_STATUSES)]
-        confirmed = _count(included, conf_status="confirmed")
-        records.append({
-            **dict(zip(by, keys, strict=True)),
-            **metrics,
-            "n_confirmed": confirmed,
-            "confirmed_rate": confirmed / len(included) if len(included) else None,
-        })
-    return pd.DataFrame(records)
-
-
-def _delta(new: float | None, old: float | None) -> float | None:
-    return None if new is None or old is None or pd.isna(new) or pd.isna(old) else float(new - old)
-
-
-def confirmation_comparison(base_rows: pd.DataFrame, confirmed_rows: pd.DataFrame) -> pd.DataFrame:
-    """Each stop with vs without each confirmation x mode (x buy-back): net kill rate and mean
-    signed trigger return, and their differences (with minus without).
-
-    The unwrapped stop is re-summarized on exactly the events the confirmed combination includes
-    (``event_id`` must be set), so a confirmation line's ``no_reference`` events cannot change the
-    denominator of only one side. Bounds are reported for the deltas (lo/hi use each side's
-    worst/best case independently, so they are conservative)."""
-    records = []
-    base_groups = {key: group for key, group in base_rows.groupby(["stop_id", "buyback_id"], sort=False)}
-    for key, group in confirmed_rows.groupby(list(CONFIRMED_KEYS), sort=False):
-        stop_id, conf_id, mode, buyback_id = key  # type: ignore[misc]
-        ids = group.loc[group["stop_status"].isin(INCLUDED_STATUSES), "event_id"]
-        base_group = base_groups.get((stop_id, buyback_id))
-        paired = base_group.loc[base_group["event_id"].isin(ids)] if base_group is not None else group.iloc[0:0]
-        without, with_ = summarize_group(paired), summarize_group(group)
-        records.append({
-            "stop_id": stop_id,
-            "conf_id": conf_id,
-            "hold_mode": mode,
-            "buyback_id": buyback_id,
-            "n_events": with_["n_events"],
-            "n_high": with_["n_high"],
-            "net_kill_rate_without": without["net_kill_rate"],
-            "net_kill_rate_with": with_["net_kill_rate"],
-            "net_kill_rate_delta": _delta(with_["net_kill_rate"], without["net_kill_rate"]),
-            "net_kill_rate_delta_lo": _delta(with_["net_kill_rate_lo"], without["net_kill_rate_hi"]),
-            "net_kill_rate_delta_hi": _delta(with_["net_kill_rate_hi"], without["net_kill_rate_lo"]),
-            "ret_mean_without": without["ret_mean"],
-            "ret_mean_with": with_["ret_mean"],
-            "ret_mean_delta": _delta(with_["ret_mean"], without["ret_mean"]),
-            "n_no_reference": with_["n_no_reference"],
-        })
-    return pd.DataFrame(records)
-
-
 # --- frontier and selector (M9) ----------------------------------------------------------
 
 
-def _mark_frontier(table: pd.DataFrame, excluded: set[str]) -> pd.DataFrame:
-    table["eligible"] = table["net_kill_rate"].notna() & table["ret_mean"].notna() & ~table["stop_id"].isin(sorted(excluded))
+def frontier_table(summary: pd.DataFrame, *, exclude_stop_ids: Iterable[str] = EXCLUDED_FROM_MAIN_FRONTIER) -> pd.DataFrame:
+    """P2/P3 table: x = net kill rate, y = mean signed trigger return (higher = smaller loss).
+
+    ``on_frontier`` marks points not dominated (lower-or-equal x, higher-or-equal y, one
+    strict) among rows with both values on the point (known-only) estimate. Excluded
+    stops (S07b by default) are listed with ``on_frontier`` False and ``eligible`` False."""
+    table = summary.loc[
+        :, ["stop_id", "buyback_id", "n_events", "n_high", "net_kill_rate", "net_kill_rate_lo", "net_kill_rate_hi", "ret_mean", "ret_median", "ret_p10"]
+    ].copy()
+    excluded = set(exclude_stop_ids)
+    table["eligible"] = table["net_kill_rate"].notna() & table["ret_mean"].notna() & ~table["stop_id"].isin(excluded)
     on_frontier = []
     points = table.loc[table["eligible"], ["net_kill_rate", "ret_mean"]]
-    for _, row in table.iterrows():
-        if not bool(row["eligible"]):
+    for index, row in table.iterrows():
+        if not row["eligible"]:
             on_frontier.append(False)
             continue
         dominated = (
@@ -1141,30 +776,6 @@ def _mark_frontier(table: pd.DataFrame, excluded: set[str]) -> pd.DataFrame:
     table["on_frontier"] = on_frontier
     ordered: pd.DataFrame = table.sort_values(by=["net_kill_rate", "ret_mean"], ascending=[True, False], na_position="last", kind="stable")
     return ordered.reset_index(drop=True)
-
-
-_FRONTIER_METRICS = ["n_events", "n_high", "net_kill_rate", "net_kill_rate_lo", "net_kill_rate_hi", "ret_mean", "ret_median", "ret_p10"]
-
-
-def frontier_table(summary: pd.DataFrame, *, exclude_stop_ids: Iterable[str] = EXCLUDED_FROM_MAIN_FRONTIER) -> pd.DataFrame:
-    """P2/P3 table: x = net kill rate, y = mean signed trigger return (higher = smaller loss).
-
-    ``on_frontier`` marks points not dominated (lower-or-equal x, higher-or-equal y, one
-    strict) among rows with both values on the point (known-only) estimate. Excluded
-    stops (S07b by default) are listed with ``on_frontier`` False and ``eligible`` False."""
-    table = summary.loc[:, ["stop_id", "buyback_id", *_FRONTIER_METRICS]].copy()
-    return _mark_frontier(table, set(exclude_stop_ids))
-
-
-def confirmed_frontier_table(summary: pd.DataFrame, *, exclude_stop_ids: Iterable[str] = EXCLUDED_FROM_MAIN_FRONTIER) -> pd.DataFrame:
-    """Secondary frontier of the stop x confirmation x mode combinations (M6b), kept apart from
-    the main P2/P3 frontier: it has its own dominance set and every row carries
-    ``secondary=True``, which ``select_best`` ignores so these combinations can never be the
-    reported "best". S07b is excluded for the same coverage reason as in the main frontier."""
-    table = summary.loc[:, ["stop_id", "conf_id", "hold_mode", "buyback_id", *_FRONTIER_METRICS, "confirmed_rate"]].copy()
-    marked = _mark_frontier(table, set(exclude_stop_ids))
-    marked["secondary"] = True
-    return marked
 
 
 def select_best(
@@ -1179,14 +790,9 @@ def select_best(
     is >= loss_floor; tie -> higher mean return. Established iff best net kill <= kill_line.
 
     With ``frontier_only`` or a missing line nothing is selected and the verdict is
-    ``unclassified`` (the stop half is never classified without both owner lines).
-    Rows flagged ``secondary`` (the confirmation combinations, M6b) are never selectable."""
+    ``unclassified`` (the stop half is never classified without both owner lines)."""
     if frontier_only or kill_line is None or loss_floor is None:
         return {"verdict": "unclassified", "best": None, "reason": "frontier_only" if frontier_only else "missing_owner_lines"}
-    if "secondary" in frontier.columns:
-        frontier = frontier.loc[~frontier["secondary"].eq(True)]
-        if frontier.empty:
-            return {"verdict": "unclassified", "best": None, "reason": "secondary_frontier_not_selectable"}
     pool = frontier.loc[frontier["eligible"] & (frontier["ret_mean"] >= loss_floor)]
     if pool.empty:
         return {"verdict": "not_established", "best": None, "reason": "no_combination_within_loss_floor"}
