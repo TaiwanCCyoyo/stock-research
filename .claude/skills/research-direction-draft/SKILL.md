@@ -39,10 +39,9 @@ A finished direction draft satisfies:
   Invite one concrete interaction; verify controls and export. Reconcile exported choices/notes
   with the current draft, show changes and then obtain confirmation. Stale feedback is a proposal
   to reconcile, never an approval; clicks and downloads must not set `agreed`.
-- Market computation is forbidden before owner confirmation of purpose, fake headlines
-  (numbers as `▢▢%`) and choices. Verify the owner and approved revision behind both approval
-  links, `stage: agreed` and the merged direction PR before opening a work package; record the
-  evidence and apply the ordinary mission/preregistration and execution-authorization gates.
+- Market computation is forbidden until the direction PR is merged (Jean asks the owner before
+  merge, or the owner merges). After merge, check `stage: agreed`, write the
+  mission/preregistration yourself and run; no further owner step.
 - A result that fits none of the three branches must go back to the owner in a separate
   amendment draft PR before any headline is published. Wait for confirmation and merge;
   record shape, supporting result and amendment evidence in report.md's `## 頭條發布確認`
@@ -52,5 +51,6 @@ A finished direction draft satisfies:
 
 Record `待確認` for dates, proposers and sources you cannot find; never invent an owner quote.
 Before opening the draft PR, have a subagent read the draft, exercise the view and state the purpose, main
-comparison, headline form and primary/secondary boundary. Copy the owner's PR ticks and links
-into the file before merge. This skill authorizes no backtest, download or recomputation.
+comparison, headline form and primary/secondary boundary. Write the PR body in plain words (what
+changed, why, what was given up), record each ⑧ choice as `- C1 決定：…`, and copy the merged PR link
+into the file. This skill authorizes no backtest, download or recomputation.

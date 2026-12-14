@@ -1,7 +1,7 @@
 ## 研究方向討論
 
 <!-- Append to the normal PR description. Replace placeholders before opening a draft PR.
-This template does not approve a market run. Keep owner checks unchecked until the owner acts. -->
+Merging this direction PR lets agents start the study. Write so the owner can see what the direction changes. -->
 
 草稿：待填，連到此次討論的 commit 固定版本 `direction-draft.md`。
 
@@ -15,9 +15,9 @@ This template does not approve a market run. Keep owner checks unchecked until t
 | 不成立   | 待填假頭條，數字用 ▢▢% |
 | 分不出來 | 待填假頭條，數字用 ▢▢% |
 
-- [ ] 目的正確：上面是我要解決的問題。
-- [ ] 這就是我要的：三種假頭條能回答我的問題。
-- [ ] C1 待填具體選擇，以及選了會改變什麼；依草稿 ⑧ 增減。
+方向改了什麼（白話）：待填。
+為什麼：待填。
+放棄了什麼：待填（例：C1 選 A，放棄 B，因為……）。
 
 前作待解問題：逐項填入 `task-id#Qn`、承接／不承接與理由、草稿位置。
 主要／次要界線：待填主格、次要結果與不做項目。

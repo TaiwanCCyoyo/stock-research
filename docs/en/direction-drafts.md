@@ -21,8 +21,9 @@ The evidence for the cases is in [the examples](#worked-examples). Template:
 New studies only. Existing `tasks/*` reports, `study.json` cards and PR113 are not rewritten;
 the examples below are retrospective demonstrations. A study with a draft keeps the draft in
 `tasks/<task-id>/direction-draft.md`. The file is the only record: the PR body collects the
-owner's ticks, and the agent copies each one (with its link) into the file before merge.
-The owner merges only after those confirmations; merge alone is not evidence of approval.
+owner's decisions in plain words (no checkboxes needed), and the agent copies the merged direction
+PR's link into the file. The owner only has to understand what changed in direction; Jean asks
+the owner before merge, or the owner merges after reading it. No formal definition of "consent".
 GitHub keeps the reviewable direction and confirmation record. It is not the only discussion
 surface: when comparing choices, exploring outcome branches or understanding scope benefits
 from interaction, the author must provide an interactive discussion view, not just prose.
@@ -71,24 +72,24 @@ flowchart LR
    answer remains appropriate for a simpler question; record the presentation choice in ③.
    Interaction exports preferences and notes tied to the source revision. Reconcile them into
    the draft and show the resulting change before asking for confirmation; clicks are not approval.
-3. The owner checks the purpose, headline and C choices in the PR body, or posts an explicit
-   confirmation comment if editing the body is unavailable. The agent must verify who confirmed
-   which revision, and record a comment permalink or the PR link plus confirming edit/revision
-   in the PR record. An agent-created checkbox or a URL alone is not owner consent.
-4. Copy the evidence links into `owner_purpose_confirmed`, `fake_headline_approved` and the
-   checked ⑧ choices; set `stage: agreed` only when all are confirmed. Changes to purpose,
-   scope or fake headlines invalidate the affected confirmation and go back to the owner.
-   The owner decides when to leave draft and merge. Freeze the agreed file after merge.
+3. Write the PR body in plain words: what the direction changes, why, and what is given up.
+   Jean asks the owner before merge, or the owner reads it and merges.
+4. Copy the merged direction PR's link into `owner_purpose_confirmed` and
+   `fake_headline_approved`, and record each ⑧ choice as `- C1 決定：…` (or the older
+   `- [x]` plus link); set `stage: agreed`. Changes to purpose, scope or fake headlines go
+   back to the owner in a new direction PR. Freeze the agreed file after merge.
 5. Before opening a computation package, the executing agent reads that evidence again and
-   records the agreed draft commit and confirmation links in the work package. The ordinary
-   mission/preregistration and execution authorization still apply. The process PR itself
-   and the direction approval do not authorize a market run.
+   records the agreed draft commit and the direction PR link in the work package. Once the
+   direction PR is merged, the study may start: the agent writes the mission/preregistration
+   itself (acceptance rules fixed before seeing results) and runs, with no further owner step.
+   A preregistration that changes the owner's question is a direction change and goes back
+   to the owner.
 
 ### Hard gates and their limits
 
 | Decision | Required behavior                                                                                    | Automatic evidence                                                                                                                                        | Human responsibility                                                                                                                                                                                                                                                                 |
 | -------- | ---------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| D2       | No market computation before the owner confirms the fake headlines and purpose.                      | An agreed draft requires approval links and resolved choices. A task with repository-visible results, run receipts or formal reports must pass that gate. | The executing agent verifies the owner, approved revision, merged direction PR and run authority immediately before launching any market command. Tests cannot observe earlier executions or external/ignored results absent from CI.                                                |
+| D2       | No market computation before the direction PR is merged.                                             | An agreed draft requires approval links and resolved choices. A task with repository-visible results, run receipts or formal reports must pass that gate. | The executing agent verifies the merged direction PR and writes the preregistration before launching any market command. Tests cannot observe earlier executions or external/ignored results absent from CI.                                                                         |
 | D3       | A result outside the three agreed shapes must go back to the owner before any headline is published. | Placeholder/number and title consistency checks catch some wording errors; they cannot classify the result's meaning.                                     | Before publishing report, card or headline, the executing agent records the shape and supporting main-cell evidence in the report's `## 頭條發布確認`; the reviewer checks it. For a fourth shape, both require the owner-confirmed, merged amendment. No self-approved relabelling. |
 | D5       | Every unresolved predecessor question must be carried or explicitly declined with a reason.          | Exact question references, known question states and predecessor dispositions are checked. `closes` alone cannot bypass carrying an unresolved question.  | The draft author inventories actual predecessors and checks closing evidence; the reviewer verifies completeness before owner confirmation. Missing predecessors, old reports without drafts and semantic adequacy of reasons require manual inspection.                             |
 
@@ -129,7 +130,7 @@ Body sections, fixed order, headings `## ①` … `## ⑫`:
 | ⑤   | Predecessor → this → follow-up | Mermaid or table; whether the denominator is shared.                                                                                                         |
 | ⑥   | Data                           | Shared-data IDs; whether the period was already seen.                                                                                                        |
 | ⑦   | Not done / known traps         | Each "not done" that touches the purpose links to a Q in ⑫ or a step in ①.                                                                                   |
-| ⑧   | Owner choices                  | `- [ ] C1 …` with what changes if chosen; `- [x]` plus a link once ticked.                                                                                   |
+| ⑧   | Owner choices                  | `- C1 …` with what changes if chosen; `- C1 決定：…` once decided (older: `- [x]` plus a link).                                                              |
 | ⑨   | Size limit                     | Work packages, longest computation.                                                                                                                          |
 | ⑩   | Promises                       | One row per promise in the title or card (承諾, 主要／次要, 對應主格). Frozen with the draft; delivery is written in `report.md`, never here.                |
 | ⑪   | Fork log                       | One row per fork, kept even when dropped.                                                                                                                    |
