@@ -160,3 +160,16 @@ def test_bars_contract_is_the_pr17_one() -> None:
     frame = synthetic()
     indicators, _ = state.prepare_detector_frame(frame)
     assert len(Bars.from_frame(indicators)) == len(frame)
+
+
+def test_stock_without_any_event_keeps_empty_audit_columns() -> None:
+    """A stock with no true state must still yield typed empty events/detail (the full PR17 comparison hit this)."""
+    flat = synthetic(n=60, gap=None)
+    for column in ("Open", "High", "Low", "Close", "RawClose", "RawOpen", "RawHigh", "RawLow"):
+        flat[column] = 10.0
+    flat["VolumeLots"] = 1000.0
+    result = state.compute_stock("9998", flat, detail=True)
+    assert len(result.events) == 0
+    assert result.detail is not None and len(result.detail) == 0
+    assert {"pattern_id", "subtype_id", "t0_index", "window_start_index", "details_json"} <= set(result.detail.columns)
+    assert list(result.events.columns) == state.EVENT_SCHEMA.names

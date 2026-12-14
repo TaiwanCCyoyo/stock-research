@@ -63,8 +63,11 @@ def _worker_summary(report: dict[str, Any]) -> dict[str, Any]:
 
 def _compare_one(job: tuple[str, str, str]) -> check.Comparison:
     code, root, part = job
-    prepared = state.read_prepared(Path(root), PINNED_GENERATION, PINNED_ASOF, [code])[code]
-    return check.compare_stock(state.compute_stock(code, prepared, detail=True), Path(part))
+    try:
+        prepared = state.read_prepared(Path(root), PINNED_GENERATION, PINNED_ASOF, [code])[code]
+        return check.compare_stock(state.compute_stock(code, prepared, detail=True), Path(part))
+    except Exception as error:  # noqa: BLE001 - one failing stock is reported, never hides the other results
+        return check.Comparison(code, [f"comparison raised {type(error).__name__}: {error}"])
 
 
 def cmd_compare(args: argparse.Namespace) -> int:

@@ -229,7 +229,7 @@
 - **缺值**：`-1` 是未知（暖機、回看視窗內有缺列或無效列），不是 0。日期缺報價的列（停牌、缺資料）仍在表內，某些 detector 對這種列給的是它自己的已知 `0`（與 PR17 相同）；需要時用 `adjusted-daily-v1` 的 `Quality` 另外判斷。
 - **不含**：資格門檻（`base_eligible`）、跨股排名、控制組、任何未來報酬或結果標籤。這些仍是各研究自己的覆蓋層。事件表保留 PR17 原始（未冷卻）候選與兩個冷卻旗標；`details_json`（含 H1 的來源事件）不存，要的話用 `compute_stock(..., detail=True)` 重算。
 - **時點限制**：狀態是用該世代的還原價序列算的。之後的除權息會改寫整段還原歷史，最新世代裡某個過去日的狀態可能和「當時」不同。要貼近當時、或要固定截止日，先用 `read_adjusted_daily(..., as_of=截止日)` 取價再呼叫 `pattern_state_v1.compute_stock`，不要截斷最新表。
-- **與 PR17 的關係**：detector、指標準備、冷卻全部直接呼叫 PR17 原模組，沒有複製。對照：`python -m scripts.pattern_state compare` 以釘住的世代 `2026-10-15-20261015T161626Z`、截止日 2026-10-12 重算，與 PR17 存的 `pattern_states`、`detector_unknowns`、`raw_events` 逐列比較（狀態、未知原因、事件的日期／子型態／窗口起點／`pivot`／`support`／`lower` 浮點完全相等／`details_json`／冷卻旗標）。不比較 `event_id`、`definition_id`、`input_id`、`base_eligible`、`eligibility_reason`（PR17 的執行身分與資格覆蓋層，不是 detector 輸出）。結果：20 檔探測名單 12 個型態全部相同（2,261,805 個狀態格、250,151 個未知列、34,347 個事件，0 差異）；全 1,942 檔結果見 PR 說明。
+- **與 PR17 的關係**：detector、指標準備、冷卻全部直接呼叫 PR17 原模組，沒有複製。對照：`python -m scripts.pattern_state compare` 以釘住的世代 `2026-10-15-20261015T161626Z`、截止日 2026-10-12 重算，與 PR17 存的 `pattern_states`、`detector_unknowns`、`raw_events` 逐列比較（狀態、未知原因、事件的日期／子型態／窗口起點／`pivot`／`support`／`lower` 浮點完全相等／`details_json`／冷卻旗標）。不比較 `event_id`、`definition_id`、`input_id`、`base_eligible`、`eligibility_reason`（PR17 的執行身分與資格覆蓋層，不是 detector 輸出）。結果：20 檔探測名單 12 個型態全部相同（2,261,805 個狀態格、250,151 個未知列、34,347 個事件，0 差異）；全部 1,942 檔（`compare --all --workers 4`，2,082 秒）12 個型態全部相同：223,215,825 個狀態格、20,149,346 個未知列、3,364,780 個事件，0 差異。
 - **實測（2026-12-14，20 檔探測，20 邏輯核心、64 GB 的機器，其間無生產者寫入）**：
 
 | 項目                     | 串行 1 worker         | 2 workers        | 4 workers        |

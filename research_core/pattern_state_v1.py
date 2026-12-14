@@ -193,7 +193,7 @@ def tables_for_stock(
         span_rows.extend(_unknown_spans(code, scan, dates, rows))
     events = pd.DataFrame(event_rows, columns=pd.Index(EVENT_SCHEMA.names))
     unknowns = pd.DataFrame(span_rows, columns=pd.Index(UNKNOWN_SCHEMA.names))
-    audit = pd.DataFrame(detail_rows) if detail else None
+    audit = pd.DataFrame(detail_rows, columns=pd.Index([*EVENT_SCHEMA.names, "t0_index", "window_start_index", "details_json"])) if detail else None
     return StockResult(code, daily, events, unknowns, detail=audit)
 
 
