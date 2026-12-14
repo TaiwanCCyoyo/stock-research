@@ -72,17 +72,21 @@ what is known and unknown in the new change.
 ## Which PRs need the owner
 
 Most PRs do not. **Default:** bug fixes, refactors, tooling, hook/skill/agent configuration, docs,
-dependency updates, tests, and implementation or research execution inside an already-agreed
-direction need no owner question and no owner notification. When checks pass and review is
+dependency updates, tests, and execution that an already-agreed scope explicitly authorizes need
+no owner question and no owner notification. Direction confirmation does not authorize market
+computation: the mission, preregistration and execution authorization apply as before. Individual
+UI or report acceptance, and anything that truly needs human judgment, still go to the owner. When checks pass and review is
 addressed, the owner or Jean can merge; the PR description saying _why_ is enough.
 
 **Exception, few and deliberate:** a direction change. That means a new research direction's
 direction draft (purpose, fake headline, scope), a change in where the product is going, or
 overturning an agreed direction. Only these need the owner to understand and confirm: the owner
-merges, or Jean confirms with the owner (usually by voice), comments "已於 <date> 與擁有者確認"
-on the PR, and merges. The PR body is a plain-language decision record (what was decided, why,
-which option was given up and why, the owner's words with dates), not checkboxes; see
-[direction drafts](direction-drafts.md#github-discussion-and-confirmation). Merging is the confirmation.
+confirms once in conversation, or Jean relays a verified explicit confirmation and merges. The PR
+body is a plain-language decision record (what was decided, why, which option was given up and
+why, the owner's words with dates), not checkboxes. Everyone acts as the same GitHub login, so
+a merge record cannot show who confirmed; the draft records an `owner_confirmation` with a
+privately checkable source, see
+[direction drafts](direction-drafts.md#github-discussion-and-confirmation).
 
 If unsure whether a PR is a direction change, ask the owner in one sentence in the conversation.
 Do not default to "needs confirmation".

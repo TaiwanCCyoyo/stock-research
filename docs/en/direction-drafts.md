@@ -2,8 +2,8 @@
 
 A direction draft is the reviewable artifact between "an idea came up in conversation" and
 "a mission is written". The owner (or Jean, whom the owner delegates) reads it in conversation,
-the purpose and the shape of the answer are confirmed by merging the direction PR, and only then
-does market computation start. It exists because four things went
+the purpose and the shape of the answer are confirmed by the owner in conversation (the direction PR
+is then merged), and only then does market computation start. It exists because four things went
 missing in the PR17 → PR61 → PR113 chain and could not be recovered afterwards:
 
 | Gap                                    | What happened                                                                                                                                                           |
@@ -22,10 +22,11 @@ The evidence for the cases is in [the examples](#worked-examples). Template:
 New studies only. Existing `tasks/*` reports, `study.json` cards and PR113 are not rewritten;
 the examples below are retrospective demonstrations. A study with a draft keeps the draft in
 `tasks/<task-id>/direction-draft.md`. The file is the only record: the PR body collects the
-decision record (see below); the file carries the same record. **Merging the direction PR is the
-confirmation.** The merger is the owner `TaiwanCCyoyo`, or Jean, who first confirms with the owner
-(usually by voice) and comments "已於 <date> 與擁有者確認" on the PR before merging. An agent never
-approves or merges a direction PR itself.
+decision record (see below); the file carries the same record. **The confirmation is the owner's
+statement, recorded in the draft's `owner_confirmation` block** (see step 4). Everyone, the owner,
+Jean and agents, acts on GitHub as the same login `TaiwanCCyoyo`, so neither a merge record nor a
+comment can show who acted. Jean may merge after the owner confirmed to Jean (usually by voice).
+An agent never confirms or merges a direction PR itself.
 GitHub keeps the reviewable direction and confirmation record. It is not the only discussion
 surface: when comparing choices, exploring outcome branches or understanding scope benefits
 from interaction, the author must provide an interactive discussion view, not just prose.
@@ -46,7 +47,7 @@ flowchart LR
   I --> J["Export preferences and notes<br/>agent reconciles them into the draft"]
   J --> B{"Owner understands the resulting revision in conversation:<br/>purpose is right / this is the headline I want"}
   B -- changes --> A
-  B -- understood --> C["Owner, or Jean after confirming with the owner, merges the direction PR<br/>first work package verifies the merge, sets stage: agreed"]
+  B -- understood --> C["Direction PR merged (owner, or Jean on a verified confirmation)<br/>first work package checks the private source, records owner_confirmation, sets stage: agreed"]
   C --> D["Write the mission, then market computation"]
   D --> E{"Result fits one of the<br/>three headline shapes?"}
   E -- yes --> F["Fill the numbers, publish"]
@@ -54,11 +55,11 @@ flowchart LR
   G --> H{"Owner (or Jean after confirming) merges the amendment PR<br/>(still shown with ▢)"} --> F
 ```
 
-| Role                           | Responsibility                                                                                                                                                                                                                                                                                                                        |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Draft author (Codex or Claude) | Record the owner's purpose and steps remaining; log forks in ⑪ and turn "later" into ⑫ questions. Have a cold-reading subagent state the purpose, main comparison, headline form and primary/secondary boundary from the draft alone. Write the plain-language decision record.                                                       |
-| Executing agent                | Before any market command, verify the direction PR is merged (by whom; Jean's confirmation comment) and the draft is agreed. Before publishing, assess the actual result against the agreed shapes; hold any fourth shape for the owner. At closeout write delivery and verbatim purpose in the reports, preserving the frozen draft. |
-| The owner                      | Understand and say yes in conversation (or delegate that to Jean); merging is the confirmation. Most PRs never reach the owner.                                                                                                                                                                                                       |
+| Role                           | Responsibility                                                                                                                                                                                                                                                                                                                                        |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Draft author (Codex or Claude) | Record the owner's purpose and steps remaining; log forks in ⑪ and turn "later" into ⑫ questions. Have a cold-reading subagent state the purpose, main comparison, headline form and primary/secondary boundary from the draft alone. Write the plain-language decision record.                                                                       |
+| Executing agent                | Before any market command, verify the direction PR is merged, check the private source of `owner_confirmation` and that the draft is agreed. Before publishing, assess the actual result against the agreed shapes; hold any fourth shape for the owner. At closeout write delivery and verbatim purpose in the reports, preserving the frozen draft. |
+| The owner                      | Understand and say yes once in conversation (or have Jean relay it); the recorded statement is the confirmation, not the merge. Most PRs never reach the owner.                                                                                                                                                                                       |
 
 ### GitHub discussion and confirmation
 
@@ -80,27 +81,48 @@ flowchart LR
    in the PR body (template below) and in the draft: what was decided, why, the option given
    up and why, and the owner's own words with dates. A first-time reader weeks later must follow
    it without development jargon. Clicks in an interactive view are not approval either.
-4. **Merging is the confirmation.** The merger is the owner `TaiwanCCyoyo` or Jean. Jean first
-   confirms with the owner that this is what they want and comments on the PR "已於 <date> 與擁有者確認"
-   before merging. The agent never merges. If the purpose, scope or fake headline changes after
+4. **The owner's statement is the confirmation; GitHub cannot identify it.** The owner says it
+   once, in the conversation where the draft was explained. The owner adds no GitHub tick or
+   comment. Jean may merge after the owner confirmed to Jean. The agent never merges. A shared
+   login or a merge record is never taken as the owner's act: when the source cannot be told
+   apart, the draft stays `discussing`. If the purpose, scope or fake headline changes after
    merge, open a new direction PR; the change does not take effect until that PR is merged.
+   The PR body and draft carry only the confirmed plain-language summary; private chat text or
+   links are not published.
 5. **Ordering, so nothing deadlocks.** Before merge the draft stays `stage: discussing` with the
    decision record already written (the confirmation fields stay `null`). After merge, the
-   first work package that would run a market computation verifies from GitHub who merged and,
-   for Jean, finds the confirmation comment. In its own PR it fills `owner_purpose_confirmed`
-   and `fake_headline_approved` with the merged direction PR link, sets `merged_by` (`TaiwanCCyoyo`
-   or `Jean`) and, for Jean, `merge_confirmation` (the comment permalink), records each choice C
-   as `- C1 決定：…`, and sets `stage: agreed`. Reason: the merge cannot be both the confirmation
-   and already recorded in the file it confirms; backfilling in the first package costs one edit and
-   keeps the check mechanical. No market command runs before that package's PR shows the
-   verification.
+   first work package that would run a market computation confirms the merge and checks the
+   private source of the owner's statement. In its own PR it fills `owner_purpose_confirmed`
+   and `fake_headline_approved` with the merged direction PR link, adds the `owner_confirmation`
+   block below, records each choice C as `- C1 決定：…`, and sets `stage: agreed`.
+   Reason: the confirmation cannot already be recorded in the file it confirms; backfilling in
+   the first package costs one edit and keeps the check mechanical. No market command runs
+   before that package's PR shows the verification.
+
+    ```yaml
+    owner_confirmation:
+        kind: owner_verified # or relayed_by_jean: Jean merged on a verified, explicit owner confirmation
+        pr: https://github.com/TaiwanCCyoyo/stock-research/pull/<N> # the same PR as both approval fields
+        revision: <40 lowercase hex> # the draft commit that was confirmed
+        statement: "plain-language summary of what the owner confirmed"
+        source: "privately checkable origin, e.g. Claude Code conversation 2026-12-14" # no private text or link
+    ```
+
+    `scripts/tests/test_direction_drafts.py` checks the format only: `kind` is one of the two
+    values, `pr` is a stock-research PR URL with the same number as both approval fields,
+    `revision` is 40 hex, `statement` and `source` are non-blank prose rather than a bare link.
+    It does not verify the authorization. The executing agent, before any market command,
+    checks the private source against the statement and the revision against the merged PR.
+
 6. Before opening a computation package, the executing agent reads that evidence again and
    records the agreed draft commit and the direction PR link in the work package. The ordinary
    mission/preregistration and execution authorization still apply. The direction approval does
    not authorize a market run.
-7. **Old format stays valid.** Drafts agreed before 2026-12-14 (for example
-   `tasks/20261105-pattern-stops-high-multiples/direction-draft.md`, PR #163) carry owner ticks
-   with comment links and no `merged_by`. They are accepted unchanged and are not rewritten.
+7. **Old format is an allowlist, not an option.** Only `tasks/20261105-pattern-stops-high-multiples`
+   (PR #163, owner ticks with comment links) keeps the old format; the validator matches that
+   `task_id`. It is accepted unchanged and not rewritten. Every other `stage: agreed` draft needs
+   a complete `owner_confirmation`; omitting the block does not fall back to the old format, and
+   `merged_by` / `merge_confirmation` are retired.
 
 ### Decision record (PR body)
 
@@ -118,11 +140,11 @@ PR departed from it without a new direction PR, the problem was execution. No ex
 
 ### Hard gates and their limits
 
-| Decision | Required behavior                                                                                                      | Automatic evidence                                                                                                                                              | Human responsibility                                                                                                                                                                                                                                                                 |
-| -------- | ---------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| D2       | No market computation before the direction PR is merged by the owner or by Jean (with the owner-confirmation comment). | An agreed draft requires merge/approval links and resolved choices. A task with repository-visible results, run receipts or formal reports must pass that gate. | The executing agent verifies the merger (and Jean's confirmation comment), approved revision, merged direction PR and run authority immediately before launching any market command. Tests cannot observe earlier executions or external/ignored results absent from CI.             |
-| D3       | A result outside the three agreed shapes must go back to the owner before any headline is published.                   | Placeholder/number and title consistency checks catch some wording errors; they cannot classify the result's meaning.                                           | Before publishing report, card or headline, the executing agent records the shape and supporting main-cell evidence in the report's `## 頭條發布確認`; the reviewer checks it. For a fourth shape, both require the owner-confirmed, merged amendment. No self-approved relabelling. |
-| D5       | Every unresolved predecessor question must be carried or explicitly declined with a reason.                            | Exact question references, known question states and predecessor dispositions are checked. `closes` alone cannot bypass carrying an unresolved question.        | The draft author inventories actual predecessors and checks closing evidence; the reviewer verifies completeness before owner confirmation. Missing predecessors, old reports without drafts and semantic adequacy of reasons require manual inspection.                             |
+| Decision | Required behavior                                                                                                         | Automatic evidence                                                                                                                                                                            | Human responsibility                                                                                                                                                                                                                                                                                                          |
+| -------- | ------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| D2       | No market computation before the direction PR is merged and the owner's confirmation is verified from its private source. | An agreed draft requires approval links, a well-formed `owner_confirmation` and resolved choices. A task with repository-visible results, run receipts or formal reports must pass that gate. | The executing agent checks the private source behind `owner_confirmation` (GitHub cannot tell the owner from Jean or an agent), approved revision, merged direction PR and run authority immediately before launching any market command. Tests cannot observe earlier executions or external/ignored results absent from CI. |
+| D3       | A result outside the three agreed shapes must go back to the owner before any headline is published.                      | Placeholder/number and title consistency checks catch some wording errors; they cannot classify the result's meaning.                                                                         | Before publishing report, card or headline, the executing agent records the shape and supporting main-cell evidence in the report's `## 頭條發布確認`; the reviewer checks it. For a fourth shape, both require the owner-confirmed, merged amendment. No self-approved relabelling.                                          |
+| D5       | Every unresolved predecessor question must be carried or explicitly declined with a reason.                               | Exact question references, known question states and predecessor dispositions are checked. `closes` alone cannot bypass carrying an unresolved question.                                      | The draft author inventories actual predecessors and checks closing evidence; the reviewer verifies completeness before owner confirmation. Missing predecessors, old reports without drafts and semantic adequacy of reasons require manual inspection.                                                                      |
 
 Repository-visible output checks cover non-empty `results/` and `runs/`, `run_receipt.json`,
 `run-receipt.json`, `report.md` and `web-report/index.html` within a task that has a draft.
@@ -145,7 +167,7 @@ because they read well on a phone and are parsed row by row.
 | `owner_purpose`, `owner_purpose_source`         | The owner's own words, one sentence, and where they said it. Never a paraphrase presented as a quote.                                                                      |
 | `owner_purpose_confirmed`                       | `null` until `agreed`; then the merged direction PR link (legacy: the owner's confirming comment).                                                                         |
 | `fake_headline_approved`                        | `null` until `agreed`; then the merged direction PR link (legacy: the owner's "this is what I want" tick).                                                                 |
-| `merged_by`, `merge_confirmation`               | Optional until `agreed`. `TaiwanCCyoyo` or `Jean`; for Jean, the permalink of the "已於 <date> 與擁有者確認" comment. Absent = legacy tick format.                         |
+| `owner_confirmation`                            | Required at `agreed` (except the one legacy task, step 7): `kind` (`owner_verified` or `relayed_by_jean`), `pr`, `revision`, `statement`, `source`; format-checked only.   |
 | `title`, `title_outcome_multiples`              | The title and the outcome multiples it promises.                                                                                                                           |
 | `outcome_multiples`, `condition_thresholds`     | Outcome targets (`primary`, `secondary`) and look-back condition thresholds, declared apart so thresholds never count.                                                     |
 | `title_outcome_terms`                           | Definitions of outcome words such as 大漲 or 飆股 when the title or card uses them.                                                                                        |
@@ -231,8 +253,8 @@ fails and is worded into a bracket.
 
 Before any market computation, ② must hold one headline per outcome branch with every number as
 `▢▢%` (no digits before `%`). The owner says "this is what I want" in conversation and the
-direction PR is merged. Only then is `stage` set to `agreed` and the computation package opened.
-A headline that is a real percentage fails the check. Both links, resolved choices and the manual
+direction PR is merged and `owner_confirmation` is recorded. Only then is `stage` set to `agreed` and the computation package opened.
+A headline that is a real percentage fails the check. Both links, `owner_confirmation`, resolved choices and the manual
 D2 check above are mandatory; a link an agent wrote without verifying the merge is not sufficient.
 
 A **fourth shape** is a result that fits none of the three branches, for example the direction

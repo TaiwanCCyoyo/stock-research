@@ -40,9 +40,12 @@ A finished direction draft satisfies:
   with the current draft, show changes and then obtain confirmation. Stale feedback is a proposal
   to reconcile, never an approval; clicks and downloads must not set `agreed`.
 - Market computation is forbidden before owner confirmation of purpose, fake headlines
-  (numbers as `▢▢%`) and choices. Verify the owner and approved revision behind both approval
-  links, `stage: agreed` and the merged direction PR before opening a work package; record the
-  evidence and apply the ordinary mission/preregistration and execution-authorization gates.
+  (numbers as `▢▢%`) and choices. The shared GitHub login proves nothing about who confirmed:
+  check the private source behind the `owner_confirmation` block (`kind`, `pr`, `revision`,
+  `statement`, `source`) and the approved revision, keep `discussing` if the source cannot be
+  told apart, then set `stage: agreed` and record the evidence in the package. The test checks
+  format only. Direction approval does not authorize a market run; the ordinary
+  mission/preregistration and execution-authorization gates still apply.
 - A result that fits none of the three branches must go back to the owner in a separate
   amendment draft PR before any headline is published. Wait for confirmation and merge;
   record shape, supporting result and amendment evidence in report.md's `## 頭條發布確認`
@@ -53,6 +56,6 @@ A finished direction draft satisfies:
 Record `待確認` for dates, proposers and sources you cannot find; never invent an owner quote.
 Before opening the draft PR, have a subagent read the draft, exercise the view and state the purpose, main
 comparison, headline form and primary/secondary boundary. Write the PR body as a plain-language
-decision record, not checkboxes; the owner (or Jean, after confirming with the owner) merging the
-direction PR is the confirmation, back-filled by the first work package per `docs/en/direction-drafts.md`.
+decision record, not checkboxes; the owner's recorded statement (Jean may relay and merge) is the
+confirmation, back-filled by the first work package per `docs/en/direction-drafts.md`.
 This skill authorizes no backtest, download or recomputation.

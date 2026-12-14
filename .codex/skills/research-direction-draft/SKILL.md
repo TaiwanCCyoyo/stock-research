@@ -26,14 +26,17 @@ without a draft are not retrofitted.
   or explicitly declined in ⑪ with an exact reference and reason. `closes` is planned work,
   must also be carried, and needs delivery evidence before it counts as answered. Inspect
   old reports without drafts manually and preserve unknown sources as `待確認`.
-- Market computation is forbidden until the direction PR is merged by the owner, or by Jean
-  with a comment recording confirmation with the owner. The PR body is a plain-language
-  decision record, not checkboxes; merging is the confirmation. Before opening the work
-  package, verify who merged which revision (and Jean's confirmation comment), back-fill the
-  approval fields, `merged_by`, `merge_confirmation` and ⑧ decisions, set `stage: agreed`,
-  and record that evidence in the package; then apply the existing mission/preregistration
-  and execution-authorization gates. An agent can never confirm or merge on the owner's behalf.
-  Legacy drafts confirmed by owner PR ticks (e.g. PR #163) remain valid.
+- Market computation is forbidden until the direction PR is merged and the owner's
+  confirmation is recorded. Everyone acts on GitHub as the same login, so a merge record or
+  comment never identifies the owner; if the source cannot be told apart, keep `discussing`.
+  The owner confirms once in conversation, with no GitHub tick or comment. The PR body is a
+  plain-language decision record without private chat text or links. Before opening the work
+  package, check the private source, back-fill the approval fields, the `owner_confirmation`
+  block (`kind` `owner_verified` or `relayed_by_jean`, `pr`, `revision`, `statement`, `source`)
+  and ⑧ decisions, set `stage: agreed`, and record that in the package. The test checks
+  format only, not authorization. Direction approval does not authorize a market run: the
+  mission/preregistration and execution-authorization gates still apply. An agent can never
+  confirm or merge on the owner's behalf. Only PR #163's legacy tick draft keeps the old format.
 - If the result fits none of the three headline branches, hold the headline, write
   `amendments/YYYY-MM-DD-headline-shape.md` (shape, why three branches fail, a new `▢`
   headline) in a separate draft PR, and wait for owner confirmation and merge before publishing.

@@ -6,8 +6,12 @@ owner_purpose: "待確認：擁有者原話一句"
 owner_purpose_source: "待確認：PR 留言連結，或「對話 YYYY-MM-DD：摘錄」"
 owner_purpose_confirmed: null # agreed 時為已合併的方向 PR 連結（舊格式：擁有者確認留言）
 fake_headline_approved: null # agreed 時為已合併的方向 PR 連結（舊格式：擁有者勾選連結）
-# merged_by: TaiwanCCyoyo # agreed 時填：TaiwanCCyoyo 或 Jean；舊格式省略
-# merge_confirmation: 待填 # merged_by 為 Jean 時必填：「已於 <日期> 與擁有者確認」留言連結
+# owner_confirmation: # agreed 時必填（只有 PR #163 的舊草稿例外）；格式檢查不等於授權
+#   kind: owner_verified # 或 relayed_by_jean
+#   pr: https://github.com/TaiwanCCyoyo/stock-research/pull/N # 與上面兩個連結同一個 PR
+#   revision: 40 位小寫 hex # 被確認的草稿 commit
+#   statement: "擁有者確認內容的白話摘要"
+#   source: "可私下核對的來源，例如 Claude Code 對話 2026-12-14" # 不公開私聊原文或連結
 title: "待確認：只承諾主要比較的標題"
 outcome_multiples: { primary: [2], secondary: [] } # 結果目標
 condition_thresholds: [] # 條件門檻；不參加倍數比對
@@ -26,7 +30,7 @@ open_choices: [] # 例：[C1, C2]
 GitHub draft PR 保留方向與確認紀錄，搭配 [PR 描述模板](direction-draft-pr.md)。比較選項、
 切換情境有助理解時，提供同版本的互動討論頁；先可獨立開啟，後續 dashboard 重用同一元件。
 互動匯出選擇與備註，代理回填後再確認；不要把操作頁面當作批准。
-方向 PR 由擁有者（或 Jean 跟擁有者確認後）合併前，不得開始市場計算；合併後由第一個工作包核對合併者再回填連結。
+方向 PR 合併且擁有者在對話確認前，不得開始市場計算；合併後由第一個工作包核對私下來源，再回填連結與 owner_confirmation。
 
 ## ① 擁有者原話目的與決定
 

@@ -34,11 +34,12 @@ This template does not approve a market run. Merging this PR is the confirmation
 
 ### 確認方式
 
-合併這個 PR 就是確認。合併者是擁有者 `TaiwanCCyoyo`，或擁有者委託的 Jean。
-Jean 合併前先跟擁有者確認這是他要的，並在 PR 留言「已於 YYYY-MM-DD 與擁有者確認」。
+確認來自擁有者在對話中說的一次話，不需要在 GitHub 打勾或留言。所有人在 GitHub 都是同一個
+login `TaiwanCCyoyo`，合併紀錄看不出是誰，所以不能當確認；來源無法辨認時草稿維持 `discussing`。
+Jean 可在擁有者明確確認後代為合併。PR 與草稿只寫經確認的白話摘要，不貼私聊原文或連結。
 代理不得自行批准或合併。若目的、範圍或假頭條在合併後改變，另開方向 PR。
 
-合併後，第一個要跑市場計算的工作包先核對誰合併（Jean 合併時有沒有確認留言），
-再在自己的 PR 回填草稿並把 stage 改成 agreed。未合併前不得開始市場計算；
+合併後，第一個要跑市場計算的工作包先核對合併的版本與擁有者確認的私下來源，
+再在自己的 PR 回填草稿（含 `owner_confirmation`）並把 stage 改成 agreed。未合併前不得開始市場計算；
 確認方向後仍需原有的 mission／預先登記與執行授權。結果不符合三種形狀時，
-必須先回到擁有者（或 Jean 確認後）合併額外形狀的 PR，才可發布頭條。
+必須先回到擁有者確認（Jean 可在確認後代合併）額外形狀的 PR，才可發布頭條。
