@@ -177,7 +177,23 @@ def row_labels(rows: Sequence[RowInput], results: Mapping[str, MethodResult]) ->
     simultaneous upper bound `d + c*se` is <= 0. `higher_clear` (description only) uses the
     per-row 95% percentile interval on the same four combinations. `inseparable` wins over
     everything; anything else is `unresolved`.
+
+    Formal labels need exactly the two registered bootstraps (`stock`, `two_way`), each
+    keyed by its own name and each covering the same complete registered family (every row
+    x multiple x baseline); anything else raises, so no label comes from a partial family.
     """
+    expected_methods = {method for method, _ in BOOTSTRAPS}
+    if set(results) != expected_methods or any(key != result.method for key, result in results.items()):
+        raise ValueError(f"row_labels needs exactly the bootstraps {sorted(expected_methods)}, got {sorted(results)}")
+    if not rows:
+        raise ValueError("at least one registered row is required")
+    names = [row.name for row in rows]
+    if len(set(names)) != len(names):
+        raise ValueError("registered row names must be unique")
+    family_keys = {(name, multiple, baseline) for name in names for multiple in MULTIPLES for baseline in BASELINES}
+    for method, result in results.items():
+        if set(result.comparisons) != family_keys or result.family_size != len(family_keys):
+            raise ValueError(f"bootstrap {method} does not cover the same complete registered family")
     out: dict[str, dict[str, dict[str, Any]]] = {}
     for row in rows:
         inseparable = is_inseparable(row.cube)

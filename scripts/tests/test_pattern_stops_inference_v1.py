@@ -275,17 +275,89 @@ def test_sample_events_is_seeded_sorted_and_needs_enough_events() -> None:
         al.sample_events(pool[:199])
 
 
-def test_label_comparison_agrees_with_the_old_labels_and_flags_a_tampered_cell() -> None:
+def _comparison_setup() -> tuple[np.ndarray, np.ndarray, gr.Graded, list[int]]:
     rng = np.random.default_rng(5)
     close = 10.0 * np.exp(np.cumsum(rng.normal(0.002, 0.05, size=900)))
-    graded = gr.grade_stock(close, np.zeros(900, dtype=bool))
-    positions = list(range(0, 396, 3))
-    assert al.label_mismatches(graded, close, positions) == []
+    jump = np.zeros(900, dtype=bool)
+    jump[100] = True  # positions 0..100 unknown, 101..395 gradable, 396.. censored
+    graded = gr.grade_stock(close, jump)
+    return close, jump, graded, [0, 3, 100, 101, 150, 300, 395, 396, 500, 850]
+
+
+def test_event_comparison_has_one_row_per_event_with_status_and_gradability() -> None:
+    close, jump, graded, positions = _comparison_setup()
+    rows = al.compare_events(graded, close, jump, positions)
+    assert [r.position for r in rows] == positions
+    by_status = {r.new_status for r in rows}
+    assert by_status == {"valid", "unknown", "censored"} and all(r.new_status == r.old_status for r in rows)
+    assert al.label_mismatches(rows) == []
+    assert all(r.label_compared == (r.new_status == "valid") for r in rows)
+    assert all(r.labels == () for r in rows if r.new_status != "valid")
+
+
+def test_unknown_events_never_count_as_a_label_match_and_flipped_gradability_is_a_mismatch() -> None:
+    close, jump, graded, positions = _comparison_setup()
+    valid = next(r.position for r in al.compare_events(graded, close, jump, positions) if r.new_status == "valid")
+    unknown = next(r.position for r in al.compare_events(graded, close, jump, positions) if r.new_status == "unknown")
+    # new says unknown where old is valid
+    lost = gr.Graded(graded.cell.copy(), graded.censored, graded.day_2, graded.day_3, graded.day_5)
+    lost.cell[valid] = 0
+    bad = {r.position: r for r in al.label_mismatches(al.compare_events(lost, close, jump, positions))}
+    assert set(bad) == {valid} and bad[valid].new_status == "unknown" and bad[valid].old_status == "valid" and not bad[valid].label_compared
+    # new grades an event the old side holds unknown
+    gained = gr.Graded(graded.cell.copy(), graded.censored, graded.day_2, graded.day_3, graded.day_5)
+    gained.cell[unknown] = 5
+    bad = {r.position: r for r in al.label_mismatches(al.compare_events(gained, close, jump, positions))}
+    assert set(bad) == {unknown} and bad[unknown].new_status == "valid" and bad[unknown].old_status == "unknown"
+    with pytest.raises(ValueError):
+        al.compare_events(graded, close, jump, [900])
+
+
+def test_whole_row_disagreement_is_flagged_for_a_mixed_sample() -> None:
+    close, jump, graded, positions = _comparison_setup()
     tampered = gr.Graded(graded.cell.copy(), graded.censored, graded.day_2, graded.day_3, graded.day_5)
-    tampered.cell[3] = 1 if graded.cell[3] != 1 else 8
-    assert al.label_mismatches(tampered, close, positions)
+    valid = [r.position for r in al.compare_events(graded, close, jump, positions) if r.new_status == "valid"]
+    tampered.cell[valid[0]] = 1 if graded.cell[valid[0]] >= 7 else 8  # a whole-row disagreement on every target
+    bad = al.label_mismatches(al.compare_events(tampered, close, jump, positions))
+    assert [r.position for r in bad] == [valid[0]] and bad[0].label_compared and not bad[0].agrees
+
+
+def test_higher_multiple_no_hit_against_old_unknown_is_a_mismatch() -> None:
+    # a flat path: the old 2x label is flat-win, but 3x and 5x are unknown-free no-hits
+    close = np.full(700, 10.0)
+    graded = gr.grade_stock(close, np.zeros(700, dtype=bool))
+    assert al._target_agrees(7, 5.0, "flat-win") and al._target_agrees(8, 3.0, "loss")
+    assert not al._target_agrees(7, 5.0, "unknown") and not al._target_agrees(8, 3.0, "unknown")
+    assert not al._target_agrees(7, 5.0, "hit") and not al._target_agrees(5, 5.0, "hit")
+    assert not al._target_agrees(7, 2.0, "loss") and not al._target_agrees(0, 2.0, "hit")
+    assert int(graded.cell[0]) == 7 and al.label_mismatches(al.compare_events(graded, close, np.zeros(700, dtype=bool), [0, 10])) == []
 
 
 def test_expected_label_table() -> None:
     assert [al.expected_label(c, 3.0) for c in range(9)] == [None, "hit", "hit", "hit", "hit", "no-hit", "no-hit", "no-hit", "no-hit"]
     assert [al.expected_label(c, 5.0) for c in (1, 2, 3, 5)] == ["hit", "hit", "no-hit", "no-hit"]
+
+
+def _complete_results(rows: list[inf.RowInput]) -> dict[str, inf.MethodResult]:
+    return inf.run_family(rows, reps=REPS)
+
+
+def test_row_labels_require_both_bootstraps_over_the_same_complete_family() -> None:
+    rows = [row("a", CORE_P, 60), row("b", BASE_P, 61)]
+    results = _complete_results(rows)
+    assert set(inf.row_labels(rows, results)) == {"a", "b"}
+    with pytest.raises(ValueError, match="bootstraps"):
+        inf.row_labels(rows, {})
+    with pytest.raises(ValueError, match="bootstraps"):
+        inf.row_labels(rows, {"stock": results["stock"]})
+    with pytest.raises(ValueError, match="bootstraps"):
+        inf.row_labels(rows, {"stock": results["stock"], "two_way": results["stock"]})
+    with pytest.raises(ValueError, match="bootstraps"):
+        inf.row_labels(rows, {"stock": results["stock"], "other": results["two_way"]})
+    with pytest.raises(ValueError, match="complete registered family"):
+        inf.row_labels(rows + [row("c", CORE_P, 62)], results)  # results cover only a and b
+    short = {"stock": results["stock"], "two_way": inf.run_family(rows[:1], reps=REPS)["two_way"]}
+    with pytest.raises(ValueError, match="complete registered family"):
+        inf.row_labels(rows, short)
+    with pytest.raises(ValueError, match="at least one"):
+        inf.row_labels([], results)

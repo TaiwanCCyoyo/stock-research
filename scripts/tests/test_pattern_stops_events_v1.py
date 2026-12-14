@@ -225,19 +225,21 @@ def _registration(two_b_main: str | None = "Y") -> dict:
     )
 
 
-def test_registration_marks_redundant_same_day_pairs_and_keeps_sequence_rows() -> None:
+def test_registration_gives_redundant_pairs_no_result_rows_of_either_kind() -> None:
     record = _registration()
     status = {(r["a"], r["b"]): r["status"] for r in record["same_day_pairs"]}
     assert status["X", "Z"] == "redundant" and status["X", "Y"] == "registered"
     rows = record["sequence_rows"]
-    assert len(rows) == 8 and {r["window"][0] for r in rows} == {1, 6, 21, 61}
-    # redundancy removes only the same-day row; the lagged sequence rows stay registered
-    assert {r["status"] for r in rows if r["b"] == "Z"} == {"registered"} and all(r["pair_redundant"] for r in rows if r["b"] == "Z")
-    assert record["counts"]["sequence_registered"] == 8 and record["contains_outcomes"] is False
+    # M4 literally: X-Z is redundant, so only X->Y has sequence rows; the withheld pair is recorded
+    assert len(rows) == 4 and {r["window"][0] for r in rows} == {1, 6, 21, 61} and {r["b"] for r in rows} == {"Y"}
+    assert record["sequence_pairs_withheld"] == [{"a": "X", "b": "Z", "reason": "redundant"}]
+    assert record["counts"]["sequence_registered"] == 4 and record["contains_outcomes"] is False
     assert record["choices"]["two_b_main"] == "Y"
     choices = record["choices"]
-    assert choices["b_without_a"]["window"] == "d-120..d-1" and choices["b_without_a"]["truncated_history"] == "exclude"
-    assert {"sequence_b", "screen_unit", "redundancy", "family", "two_way_year_seed", "inseparable_stocks"} <= set(choices)
+    assert choices["b_without_a"]["window"] == "d-120..d-1" and choices["b_without_a"]["a"] == "raw A days"
+    assert choices["b_without_a"]["truncated_history"] == "exclude"
+    assert {"sequence_a", "sequence_b", "screen_unit", "redundancy", "family", "two_way_year_seed", "inseparable_stocks"} <= set(choices)
+    assert "no result rows" in choices["redundancy"]
 
 
 def test_registration_validates_inputs() -> None:

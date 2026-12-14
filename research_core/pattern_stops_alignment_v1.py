@@ -123,26 +123,71 @@ def expected_label(cell_code: int, target: float) -> str | None:
     return "no-hit" if cell_code in (7, 8) else None
 
 
-def label_mismatches(graded: Graded, close: NDArray[np.float64], positions: Sequence[int]) -> list[tuple[int, float, str, str]]:
-    """Compare a stock's grade at `positions` with `outcomes_for_targets` at H504; (index, target, new, old) per difference.
+Status = str  # "valid" | "unknown" | "censored"
 
-    Only graded cells are compared; an ungraded event has no cell to disagree with.
+
+@dataclass(frozen=True)
+class EventComparison:
+    """One sampled event: new grade versus `outcomes_for_targets`, gradability included.
+
+    `new_status` / `old_status` are `valid` (gets one of the 8 cells / all three old labels
+    known on a complete calendar), `unknown` (data quality or unresolved path) or
+    `censored` (calendar shorter than 504 sessions). `labels` holds (target, new, old) only
+    for an event valid on both sides. `agrees` is true only when the statuses are equal and,
+    for a valid event, every target agrees; two unknown or censored events agree on
+    status alone and are never counted as a label match (`label_compared` is false).
     """
-    frames = outcomes_for_targets(np.asarray(close, dtype=float), 504, TARGETS)
-    problems: list[tuple[int, float, str, str]] = []
+
+    position: int
+    new_status: Status
+    old_status: Status
+    labels: tuple[tuple[float, str, str], ...]
+    agrees: bool
+    label_compared: bool
+
+
+def _target_agrees(code: int, target: float, old: str) -> bool:
+    new = expected_label(code, target)
+    if new is None:
+        return False
+    if new == "hit":
+        return old == "hit"
+    if target == 2.0:
+        return old == ("flat-win" if code == 7 else "loss" if code == 8 else "")
+    return old in ("flat-win", "loss")  # a higher multiple's no-hit needs a known non-hit label, never unknown
+
+
+def compare_events(graded: Graded, close: NDArray[np.float64], jump: NDArray[np.bool_], positions: Sequence[int]) -> list[EventComparison]:
+    """One comparison row per sampled position at H504 (mission C, 200 events).
+
+    Old gradability is PR 61's: complete calendar, no unexplained jump in the result window
+    (lookback 0) and all three targets known. New gradability is a nonzero cell. A
+    difference in gradability or status is a mismatch, whatever the labels say.
+    """
+    close = np.asarray(close, dtype=float)
+    frames = outcomes_for_targets(close, 504, TARGETS)
+    quality = quality_unknown(np.asarray(jump, dtype=bool), BASELINE_LOOKBACK["C-base-daily"], 504)
+    full = frames[2.0]["calendar_full"].to_numpy(dtype=bool)
+    eligible = np.logical_and.reduce([frames[t]["main_eligible"].to_numpy(dtype=bool) for t in TARGETS])
+    rows: list[EventComparison] = []
     for position in positions:
+        if not 0 <= position < len(close):
+            raise ValueError(f"position {position} lies outside the calendar")
         code = int(graded.cell[position])
-        for target in TARGETS:
-            old = str(frames[target]["label"].iloc[position])
-            new = expected_label(code, target)
-            if new is None:
-                continue
-            if new == "hit" and old != "hit":
-                problems.append((position, target, new, old))
-            elif new == "no-hit" and old == "hit":
-                problems.append((position, target, new, old))
-            elif code == 7 and target == 2.0 and old != "flat-win":
-                problems.append((position, target, "flat-win", old))
-            elif code == 8 and target == 2.0 and old != "loss":
-                problems.append((position, target, "loss", old))
-    return problems
+        new_status = "valid" if code else "censored" if graded.censored[position] else "unknown"
+        old_status = "censored" if not full[position] else "unknown" if quality[position] or not eligible[position] else "valid"
+        labels: tuple[tuple[float, str, str], ...] = ()
+        agrees = new_status == old_status
+        compared = False
+        if new_status == "valid" and old_status == "valid":
+            old_labels = {t: str(frames[t]["label"].iloc[position]) for t in TARGETS}
+            labels = tuple((t, expected_label(code, t) or "", old_labels[t]) for t in TARGETS)
+            agrees = all(_target_agrees(code, t, old_labels[t]) for t in TARGETS)
+            compared = True
+        rows.append(EventComparison(position, new_status, old_status, labels, agrees, compared))
+    return rows
+
+
+def label_mismatches(rows: Sequence[EventComparison]) -> list[EventComparison]:
+    """The comparison rows that do not agree; an empty list means no difference; callers also need some `label_compared` row."""
+    return [row for row in rows if not row.agrees]

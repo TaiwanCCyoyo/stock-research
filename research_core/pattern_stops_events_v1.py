@@ -15,7 +15,9 @@ Agent defaults for what the mission leaves open (recorded in `wp2-registration.j
    days with fewer than 120 prior sessions are excluded. Descriptive only.
 3. Screen unit: the conditioning row's cooled events, with the other row's raw same-day
    state; co-occurrence counts use cooled events of A and B on the same day.
-4. Redundancy (P >= 0.95) removes only the same-day pair row; sequence rows stay.
+4. Redundancy (P >= 0.95 either way) follows M4 literally: the pair is listed only in the
+   compatibility matrix and gets no result rows, neither same-day nor sequence; the
+   registration records the withheld sequence pairs.
 """
 
 from __future__ import annotations
@@ -235,15 +237,17 @@ def screen_pairs(items: Sequence[str], memberships: Mapping[str, Sequence[NDArra
 def sequence_rows(sequences: Sequence[tuple[str, str]], screens: Mapping[frozenset[str], PairScreen]) -> list[dict[str, Any]]:
     """Registered sequence rows: each (A, B) pair times the four lag windows.
 
-    Redundancy removes only the same-day pair row (agent default 4): a lagged A -> B is a
-    different event from same-day A and B, so the sequence rows stay and merely carry
-    `pair_redundant`. A pair missing from the screen is an error.
+    A redundant pair (M4: P(B|A) or P(A|B) >= 0.95) gets no result rows of either kind, so
+    its sequence rows are not produced here; `build_registration` lists the withheld pairs.
+    A pair missing from the screen is an error.
     """
     rows: list[dict[str, Any]] = []
     for a, b in sequences:
         screen = screens.get(frozenset((a, b)))
         if screen is None:
             raise KeyError(f"sequence pair {a}->{b} has no compatibility screen")
+        if screen.redundant:
+            continue
         for low, high in LAG_WINDOWS:
             rows.append({
                 "a": a,
@@ -251,7 +255,6 @@ def sequence_rows(sequences: Sequence[tuple[str, str]], screens: Mapping[frozens
                 "window": [low, high],
                 "row_id": f"{a}->{b}@{low}-{high}",
                 "status": "registered",
-                "pair_redundant": screen.redundant,
             })
     return rows
 
@@ -279,6 +282,7 @@ def build_registration(
     if two_b_main is not None and two_b_main not in pool:
         raise ValueError("two_b_main must be a pool item or None")
     seq = sequence_rows(sequences, lookup)
+    withheld = [{"a": a, "b": b, "reason": "redundant"} for a, b in sequences if lookup[frozenset((a, b))].redundant]
     same_day = [{**s.record(), "status": "redundant" if s.redundant else "registered" if s.same_day_feasible else "infeasible_same_day"} for s in screens]
     return {
         "schema": REGISTRATION_SCHEMA,
@@ -296,10 +300,11 @@ def build_registration(
         },
         "choices": {
             "two_b_main": two_b_main,
+            "sequence_a": "A's cooled events (20-session cooldown) are the anchors",
             "sequence_b": "raw eligible-day state; cooldown per (A, B, window) row",
             "b_without_a": {"window": "d-120..d-1", "a": "raw A days", "truncated_history": truncated_history, "use": "descriptive only"},
             "screen_unit": "cooled events of the conditioning row; other row's raw same-day state; co-occurrence on cooled events",
-            "redundancy": "removes only the same-day pair row; sequence rows stay",
+            "redundancy": "M4 literally: a pair with P(B|A) or P(A|B) >= 0.95 has no result rows, same-day or sequence",
             "family": "se = bootstrap sd ddof 1; undefined comparisons excluded from the max, cannot pass, counted; inseparable rows stay in N",
             "two_way_year_seed": "two_way seed + 1 = 20261107 (PR 61 convention)",
             "inseparable_stocks": "stocks with at least one graded event",
@@ -307,6 +312,7 @@ def build_registration(
         "pool": list(pool),
         "same_day_pairs": same_day,
         "sequence_rows": seq,
+        "sequence_pairs_withheld": withheld,
         "counts": {
             "pairs": len(same_day),
             "same_day_registered": sum(r["status"] == "registered" for r in same_day),
