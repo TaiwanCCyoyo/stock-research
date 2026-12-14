@@ -1,7 +1,7 @@
 ## 研究方向討論
 
 <!-- Append to the normal PR description. Replace placeholders before opening a draft PR.
-This template does not approve a market run. Merging this PR is the confirmation (owner, or Jean after confirming with the owner). No checkboxes: write the decision record in plain words. -->
+This template does not approve a market run. Merging this PR is the confirmation only if the owner verifiably merged it himself; if Jean merges, the owner confirms first. No checkboxes: write the decision record in plain words. -->
 
 草稿：待填，連到此次討論的 commit 固定版本 `direction-draft.md`。
 
@@ -34,9 +34,9 @@ This template does not approve a market run. Merging this PR is the confirmation
 
 ### 確認方式
 
-確認來自擁有者在對話中說的一次話，不需要在 GitHub 打勾或留言。所有人在 GitHub 都是同一個
-login `TaiwanCCyoyo`，合併紀錄看不出是誰，所以不能當確認；來源無法辨認時草稿維持 `discussing`。
-Jean 可在擁有者明確確認後代為合併。PR 與草稿只寫經確認的白話摘要，不貼私聊原文或連結。
+確認有兩條路，都不需要在 GitHub 打勾或留言。(1) 擁有者本人合併，且能獨立核實是他本人、合併的是他看過的那一版：合併本身就是同意，事後補證據。
+(2) Jean 代合併或無法分辨是誰操作：必須先取得擁有者對該版本的明確確認（對話或語音）。所有人在 GitHub 都是同一個
+login `TaiwanCCyoyo`，共用 login、bot 或只有 merged 狀態都不是證據；無法核實 (1) 就走 (2)，兩者都不成立則草稿維持 `discussing`。PR 與草稿只寫經確認的白話摘要，不貼私聊原文或連結。
 代理不得自行批准或合併。若目的、範圍或假頭條在合併後改變，另開方向 PR。
 
 合併後，第一個要跑市場計算的工作包先核對合併的版本與擁有者確認的私下來源，

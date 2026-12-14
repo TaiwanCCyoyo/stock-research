@@ -2,8 +2,8 @@
 
 A direction draft is the reviewable artifact between "an idea came up in conversation" and
 "a mission is written". The owner (or Jean, whom the owner delegates) reads it in conversation,
-the purpose and the shape of the answer are confirmed by the owner in conversation (the direction PR
-is then merged), and only then does market computation start. It exists because four things went
+the purpose and the shape of the answer are confirmed by the owner (by merging the direction PR
+himself, or in conversation before Jean merges), and only then does market computation start. It exists because four things went
 missing in the PR17 → PR61 → PR113 chain and could not be recovered afterwards:
 
 | Gap                                    | What happened                                                                                                                                                           |
@@ -23,10 +23,10 @@ New studies only. Existing `tasks/*` reports, `study.json` cards and PR113 are n
 the examples below are retrospective demonstrations. A study with a draft keeps the draft in
 `tasks/<task-id>/direction-draft.md`. The file is the only record: the PR body collects the
 decision record (see below); the file carries the same record. **The confirmation is the owner's
-statement, recorded in the draft's `owner_confirmation` block** (see step 4). Everyone, the owner,
-Jean and agents, acts on GitHub as the same login `TaiwanCCyoyo`, so neither a merge record nor a
-comment can show who acted. Jean may merge after the owner confirmed to Jean (usually by voice).
-An agent never confirms or merges a direction PR itself.
+own act, recorded in the draft's `owner_confirmation` block** (see step 4): either his own
+verified merge, or his explicit statement relayed by Jean. Everyone, the owner, Jean and agents,
+acts on GitHub as the same login `TaiwanCCyoyo`, so a merge record or comment alone never shows
+who acted. An agent never confirms or merges a direction PR itself.
 GitHub keeps the reviewable direction and confirmation record. It is not the only discussion
 surface: when comparing choices, exploring outcome branches or understanding scope benefits
 from interaction, the author must provide an interactive discussion view, not just prose.
@@ -47,7 +47,7 @@ flowchart LR
   I --> J["Export preferences and notes<br/>agent reconciles them into the draft"]
   J --> B{"Owner understands the resulting revision in conversation:<br/>purpose is right / this is the headline I want"}
   B -- changes --> A
-  B -- understood --> C["Direction PR merged (owner, or Jean on a verified confirmation)<br/>first work package checks the private source, records owner_confirmation, sets stage: agreed"]
+  B -- understood --> C["Direction PR merged (owner himself, verified; or Jean after the owner's explicit confirmation)<br/>first work package checks the private source, records owner_confirmation, sets stage: agreed"]
   C --> D["Write the mission, then market computation"]
   D --> E{"Result fits one of the<br/>three headline shapes?"}
   E -- yes --> F["Fill the numbers, publish"]
@@ -59,7 +59,7 @@ flowchart LR
 | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Draft author (Codex or Claude) | Record the owner's purpose and steps remaining; log forks in ⑪ and turn "later" into ⑫ questions. Have a cold-reading subagent state the purpose, main comparison, headline form and primary/secondary boundary from the draft alone. Write the plain-language decision record.                                                                       |
 | Executing agent                | Before any market command, verify the direction PR is merged, check the private source of `owner_confirmation` and that the draft is agreed. Before publishing, assess the actual result against the agreed shapes; hold any fourth shape for the owner. At closeout write delivery and verbatim purpose in the reports, preserving the frozen draft. |
-| The owner                      | Understand and say yes once in conversation (or have Jean relay it); the recorded statement is the confirmation, not the merge. Most PRs never reach the owner.                                                                                                                                                                                       |
+| The owner                      | Understand the draft, then either merge that revision himself (the verified merge is the yes) or say yes once in conversation for Jean to relay and merge; a merge that cannot be verified as his is not the confirmation. Most PRs never reach the owner.                                                                                            |
 
 ### GitHub discussion and confirmation
 
@@ -81,18 +81,29 @@ flowchart LR
    in the PR body (template below) and in the draft: what was decided, why, the option given
    up and why, and the owner's own words with dates. A first-time reader weeks later must follow
    it without development jargon. Clicks in an interactive view are not approval either.
-4. **The owner's statement is the confirmation; GitHub cannot identify it.** The owner says it
-   once, in the conversation where the draft was explained. The owner adds no GitHub tick or
-   comment. Jean may merge after the owner confirmed to Jean. The agent never merges. A shared
-   login or a merge record is never taken as the owner's act: when the source cannot be told
-   apart, the draft stays `discussing`. If the purpose, scope or fake headline changes after
-   merge, open a new direction PR; the change does not take effect until that PR is merged.
-   The PR body and draft carry only the confirmed plain-language summary; private chat text or
-   links are not published.
+4. **The owner's own act is the confirmation; GitHub cannot identify it by itself.** Two paths:
+    - **Owner merges himself (`kind: owner_verified`).** When it can be independently verified
+      that the owner personally performed the merge, and that he meant to merge the same revision
+      he had read, the merge is the consent. No further statement in conversation is required;
+      the evidence is recorded afterwards. Verifiable means, for example, he merged on his own
+      machine or phone and said so in the conversation at that time, or Jean saw or heard him do
+      it, and the merged revision equals the one he read.
+    - **Jean merges, or the actor cannot be told apart (`kind: relayed_by_jean`).** Before Jean
+      merges, or before the draft is marked agreed, the owner explicitly confirms that revision
+      in conversation or by voice.
+
+    A shared login, a bot, or a merged state is never evidence by itself. If path 1 cannot be
+    verified, use path 2; this does not disable path 1. If neither holds (for example a shared
+    login, or the merged revision differs from the one he read), the draft stays `discussing`.
+    The agent never merges. If the purpose, scope or fake headline changes after merge, open a
+    new direction PR; the change does not take effect until that PR is merged. The PR body and
+    draft carry only the confirmed plain-language summary; private chat text or links are not
+    published.
+
 5. **Ordering, so nothing deadlocks.** Before merge the draft stays `stage: discussing` with the
    decision record already written (the confirmation fields stay `null`). After merge, the
    first work package that would run a market computation confirms the merge and checks the
-   private source of the owner's statement. In its own PR it fills `owner_purpose_confirmed`
+   evidence behind the owner's consent (his verified merge, or his statement). In its own PR it fills `owner_purpose_confirmed`
    and `fake_headline_approved` with the merged direction PR link, adds the `owner_confirmation`
    block below, records each choice C as `- C1 決定：…`, and sets `stage: agreed`.
    Reason: the confirmation cannot already be recorded in the file it confirms; backfilling in
@@ -101,18 +112,21 @@ flowchart LR
 
     ```yaml
     owner_confirmation:
-        kind: owner_verified # or relayed_by_jean: Jean merged on a verified, explicit owner confirmation
+        kind: owner_verified # owner merged himself, verified; or relayed_by_jean: Jean merged / actor unclear, after the owner's explicit confirmation
         pr: https://github.com/TaiwanCCyoyo/stock-research/pull/<N> # the same PR as both approval fields
         revision: <40 lowercase hex> # the draft commit that was confirmed
         statement: "plain-language summary of what the owner confirmed"
-        source: "privately checkable origin, e.g. Claude Code conversation 2026-12-14" # no private text or link
+        source: "how it can be checked privately; no private text or link"
+        # owner_verified, e.g.: "owner merged on his phone 2026-12-14 and said so in the conversation; merged revision = the one he read"
+        # relayed_by_jean, e.g.: "owner confirmed this revision by voice to Jean 2026-12-14"
+        # Not owner_verified: shared login only, or merged revision differs from the one he read -> relayed_by_jean, or stay discussing.
     ```
 
     `scripts/tests/test_direction_drafts.py` checks the format only: `kind` is one of the two
     values, `pr` is a stock-research PR URL with the same number as both approval fields,
     `revision` is 40 hex, `statement` and `source` are non-blank prose rather than a bare link.
     It does not verify the authorization. The executing agent, before any market command,
-    checks the private source against the statement and the revision against the merged PR.
+    checks the evidence (verified merge, or confirmation) against the statement and the revision against the merged PR.
 
 6. Before opening a computation package, the executing agent reads that evidence again and
    records the agreed draft commit and the direction PR link in the work package. The ordinary
@@ -252,7 +266,7 @@ fails and is worded into a bracket.
 ## Fake headline gate
 
 Before any market computation, ② must hold one headline per outcome branch with every number as
-`▢▢%` (no digits before `%`). The owner says "this is what I want" in conversation and the
+`▢▢%` (no digits before `%`). The owner confirms "this is what I want" (his verified merge, or in conversation for Jean to relay) and the
 direction PR is merged and `owner_confirmation` is recorded. Only then is `stage` set to `agreed` and the computation package opened.
 A headline that is a real percentage fails the check. Both links, `owner_confirmation`, resolved choices and the manual
 D2 check above are mandatory; a link an agent wrote without verifying the merge is not sufficient.

@@ -7,11 +7,14 @@ owner_purpose_source: "待確認：PR 留言連結，或「對話 YYYY-MM-DD：�
 owner_purpose_confirmed: null # agreed 時為已合併的方向 PR 連結（舊格式：擁有者確認留言）
 fake_headline_approved: null # agreed 時為已合併的方向 PR 連結（舊格式：擁有者勾選連結）
 # owner_confirmation: # agreed 時必填（只有 PR #163 的舊草稿例外）；格式檢查不等於授權
-#   kind: owner_verified # 或 relayed_by_jean
+#   kind: owner_verified # 擁有者本人合併且可核實；或 relayed_by_jean（Jean 代合併／無法分辨，須先有擁有者明確確認）
 #   pr: https://github.com/TaiwanCCyoyo/stock-research/pull/N # 與上面兩個連結同一個 PR
 #   revision: 40 位小寫 hex # 被確認的草稿 commit
 #   statement: "擁有者確認內容的白話摘要"
-#   source: "可私下核對的來源，例如 Claude Code 對話 2026-12-14" # 不公開私聊原文或連結
+#   source: "可私下核對的來源；不公開私聊原文或連結"
+#   # owner_verified 例：「擁有者 2026-12-14 在手機上自己按合併並在對話中提到；合併的 revision 即他看過的那版」
+#   # relayed_by_jean 例：「擁有者 2026-12-14 語音向 Jean 確認這一版」
+#   # 不算 owner_verified：只有共用 login，或合併的版本和看過的不同 -> 改走 relayed_by_jean 或維持 discussing
 title: "待確認：只承諾主要比較的標題"
 outcome_multiples: { primary: [2], secondary: [] } # 結果目標
 condition_thresholds: [] # 條件門檻；不參加倍數比對

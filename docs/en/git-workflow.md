@@ -81,10 +81,10 @@ addressed, the owner or Jean can merge; the PR description saying _why_ is enoug
 **Exception, few and deliberate:** a direction change. That means a new research direction's
 direction draft (purpose, fake headline, scope), a change in where the product is going, or
 overturning an agreed direction. Only these need the owner to understand and confirm: the owner
-confirms once in conversation, or Jean relays a verified explicit confirmation and merges. The PR
+merges the PR himself (verifiably him, on the revision he read: the merge is the consent, evidence recorded afterwards), or, when Jean merges or the actor cannot be told apart, the owner explicitly confirms that revision first in conversation or by voice. The PR
 body is a plain-language decision record (what was decided, why, which option was given up and
 why, the owner's words with dates), not checkboxes. Everyone acts as the same GitHub login, so
-a merge record cannot show who confirmed; the draft records an `owner_confirmation` with a
+a shared login, bot or merged state alone is never evidence; the draft records an `owner_confirmation` (`owner_verified` or `relayed_by_jean`) with a
 privately checkable source, see
 [direction drafts](direction-drafts.md#github-discussion-and-confirmation).
 

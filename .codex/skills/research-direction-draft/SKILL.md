@@ -28,10 +28,13 @@ without a draft are not retrofitted.
   old reports without drafts manually and preserve unknown sources as `待確認`.
 - Market computation is forbidden until the direction PR is merged and the owner's
   confirmation is recorded. Everyone acts on GitHub as the same login, so a merge record or
-  comment never identifies the owner; if the source cannot be told apart, keep `discussing`.
-  The owner confirms once in conversation, with no GitHub tick or comment. The PR body is a
+  comment alone never identifies the owner. Consent is either the owner's own verified merge of
+  the revision he read (`owner_verified`; the merge is the consent, evidence recorded afterwards) or,
+  when Jean merges or the actor cannot be told apart, his explicit prior confirmation in
+  conversation or by voice (`relayed_by_jean`); if neither can be verified, keep `discussing`.
+  No GitHub tick or comment is needed. The PR body is a
   plain-language decision record without private chat text or links. Before opening the work
-  package, check the private source, back-fill the approval fields, the `owner_confirmation`
+  package, check the evidence, back-fill the approval fields, the `owner_confirmation`
   block (`kind` `owner_verified` or `relayed_by_jean`, `pr`, `revision`, `statement`, `source`)
   and ⑧ decisions, set `stage: agreed`, and record that in the package. The test checks
   format only, not authorization. Direction approval does not authorize a market run: the

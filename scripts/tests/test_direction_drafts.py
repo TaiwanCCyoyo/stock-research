@@ -929,6 +929,11 @@ def test_owner_confirmation_passes_for_both_kinds(tmp_path: Path) -> None:
         assert gate_errors(tmp_path / kind, record={**VALID_CONFIRMATION, "kind": kind}) == []
 
 
+def test_owner_verified_accepts_a_self_merge_description_as_source(tmp_path: Path) -> None:
+    source = "擁有者 2026-12-14 在手機上自己按合併並在對話中提到；合併的 revision 即他看過的那版"
+    assert gate_errors(tmp_path, record={**VALID_CONFIRMATION, "kind": "owner_verified", "source": source}) == []
+
+
 @pytest.mark.parametrize(
     "bad",
     [
