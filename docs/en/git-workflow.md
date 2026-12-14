@@ -69,6 +69,23 @@ what is known and unknown in the new change.
 - Agent sessions must not directly push the default branch, bypass quality gates, or change repository rules. Merging is the owner's decision and must go through a PR whose required checks pass.
 - Force pushes, history rewrites, discarding work, and deleting branches/worktrees require explicit authorization. [Worktree lifecycle](#worktree-lifecycle) authorizes only the acting session's preserved inspection probes; [Post-merge cleanup](#post-merge-cleanup) covers only the specified merged-task cleanup. Before authorized cleanup, verify the task result is preserved and no other session owns the worktree.
 
+## Which PRs need the owner
+
+Most do not: bug fixes, refactors, tooling, configuration, docs, dependencies, tests, and
+execution inside an already-authorized scope. The PR description saying _why_ is enough.
+
+A **major direction change** (a new research direction, a product direction change, overturning
+an agreed direction) is written in plain words in the PR body: what changed, why, and what was
+given up, so the owner can see what happened. Before merge Jean asks the owner (or the owner reads
+it and merges). Unsure whether it counts? Ask the owner in one sentence.
+
+Once a direction PR is merged, the study may start: the agent writes its own
+mission/preregistration (acceptance rules fixed before seeing results) and runs, with no further
+owner step.
+
+**Looking back.** An implementation PR links its direction PR, so later work can be compared
+with what was originally said it would do.
+
 ## PR follow-through
 
 For an authorized implementation PR, the main agent owns the following work without waiting for another user reminder. A review-only or status-only request remains read-only unless the user also authorizes implementation.
