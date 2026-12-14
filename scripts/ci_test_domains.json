@@ -466,6 +466,9 @@
         },
         "pattern_scan": {
             "paths": [
+                "research_core/pattern_state_v1.py",
+                "research_core/pattern_state_check_v1.py",
+                "scripts/pattern_state.py",
                 "research_core/pattern_scan*.py",
                 "research_core/patterns/*",
                 "scripts/pattern_scan.py",
@@ -487,6 +490,7 @@
                 "scripts/export_pattern_scan_report.py"
             ],
             "tests": [
+                "scripts/tests/test_pattern_state_v1.py",
                 "scripts/tests/test_pattern_scan*.py",
                 "scripts/tests/test_momentum_only_v1.py"
             ],
@@ -945,6 +949,7 @@
         "scripts/tests/test_pattern_scan_summary_store_v1.py",
         "scripts/tests/test_pattern_scan_transport_v1.py",
         "scripts/tests/test_pattern_sources.py",
+        "scripts/tests/test_pattern_state_v1.py",
         "scripts/tests/test_prepare_derived_cache_inputs.py",
         "scripts/tests/test_prepared_stock_input_v1.py",
         "scripts/tests/test_price_basis.py",
