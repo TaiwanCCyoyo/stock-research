@@ -10,7 +10,7 @@ import pytest
 
 from research_core.patterns import lei_v1
 from research_core.patterns.indicator_frame_v1 import detector_frame, ema_restart
-from research_core.patterns.lei_v1 import two_b, w_bottom
+from research_core.patterns.lei_v1 import entry_rows, two_b, w_bottom
 from research_core.patterns.lei_v1.structure import find_structures
 from research_core.patterns.scan_contract_v1 import Bars
 
@@ -292,7 +292,13 @@ def detector_inputs(prepared: pd.DataFrame) -> Bars:
 def all_events(bars: Bars) -> list[object]:
     from research_core.patterns import squeeze_v1
 
-    found: list[object] = [*lei_v1.scan(bars).events, *w_bottom.scan(bars).events, *two_b.scan(bars, "bottom").events, *two_b.scan(bars, "top").events]
+    found: list[object] = [
+        *lei_v1.scan(bars).events,
+        *entry_rows.scan(bars).events,
+        *w_bottom.scan(bars).events,
+        *two_b.scan(bars, "bottom").events,
+        *two_b.scan(bars, "top").events,
+    ]
     for key in squeeze_v1.VARIANTS:
         found += squeeze_v1.scan(bars, key).events
     return found
@@ -301,7 +307,13 @@ def all_events(bars: Bars) -> list[object]:
 def all_near_misses(bars: Bars) -> list[object]:
     from research_core.patterns import squeeze_v1
 
-    found: list[object] = [*find_structures(bars).near_misses, *w_bottom.near_misses(bars), *two_b.near_misses(bars, "bottom"), *two_b.near_misses(bars, "top")]
+    found: list[object] = [
+        *find_structures(bars).near_misses,
+        *entry_rows.near_misses(bars),
+        *w_bottom.near_misses(bars),
+        *two_b.near_misses(bars, "bottom"),
+        *two_b.near_misses(bars, "top"),
+    ]
     for key in squeeze_v1.VARIANTS:
         found += squeeze_v1.near_misses(bars, key)
     return found
@@ -324,6 +336,94 @@ def test_events_and_near_misses_do_not_use_data_after_their_day() -> None:
                     assert record in (all_events(cut) if kind == "event" else all_near_misses(cut)), (kind, day, record)
                     checked[f"{kind}:{family}"] = checked.get(f"{kind}:{family}", 0) + 1
     seen = {key.split(":")[1] for key in checked if key.startswith("event")}
-    assert {"LS_bottom", "LS_top", "LW", "SQ-L"} <= seen and any(s.startswith("2B_bottom") for s in seen) and any(s.startswith("2B_top") for s in seen)
+    assert (
+        {"LS_bottom", "LS_top", entry_rows.LS_ID, entry_rows.LP_ID, "LW", "SQ-L"} <= seen
+        and any(s.startswith("2B_bottom") for s in seen)
+        and any(s.startswith("2B_top") for s in seen)
+    )
     assert {"SQ-W", "SQ-F"} <= seen, seen
     assert any(key.startswith("near_miss") for key in checked)
+
+
+def entry_bars(prefix_low_at: int | None, sma60: list[float] | None = None, n_prefix: int = 65) -> Bars:
+    """Flat bars (Low 19.8) followed by the BOTTOM shape (X Low 8, Z Close 11).
+
+    With `prefix_low_at`, a small earlier structure (Low 5, already confirmed three bars later) sits there,
+    so the final structure's Low of 8 is not the lowest Low of the 60 sessions ending at its X.
+    """
+    prefix = [(20.0, 20.2, 19.8, 20.0)] * n_prefix
+    if prefix_low_at is not None:
+        prefix[prefix_low_at : prefix_low_at + 3] = [(6.0, 7.0, 5.0, 6.0), (6.5, 7.0, 6.0, 6.5), (7.0, 12.0, 6.5, 11.5)]
+    rows = [*prefix, *BOTTOM]
+    frame = pd.DataFrame(rows, columns=pd.Index(["Open", "High", "Low", "Close"]), index=pd.date_range("2010-01-04", periods=len(rows), freq="B"))
+    frame["Volume"] = 100.0
+    frame["ATR14"] = 1.0
+    frame["SMA60"] = np.linspace(5.0, 10.5, len(rows)) if sma60 is None else sma60
+    return Bars.from_frame(frame)
+
+
+def test_ls_after_decline_needs_the_structure_low_to_be_the_60_session_lowest() -> None:
+    bars = entry_bars(None)
+    (event,) = entry_rows.scan(bars).events
+    assert event.subtype_id == entry_rows.LS_ID and event.t0 == len(bars) - 1 and detail(event)["low60"] == 8.0
+    assert not entry_rows.near_misses(bars)
+
+
+def test_lp_needs_a_non_lowest_low_close_above_sma60_and_a_rising_sma60() -> None:
+    bars = entry_bars(60)  # a Low of 5 inside the 60 sessions ending at X
+    last = len(bars) - 1
+    (event,) = [e for e in entry_rows.scan(bars).events if e.t0 == last]
+    assert event.subtype_id == entry_rows.LP_ID and detail(event)["low60"] == 5.0 and detail(event)["sma60_rising"] is True
+    misses = [m for m in entry_rows.near_misses(bars) if m.decision_day == last]
+    assert [(m.subtype_id, m.failed_rule) for m in misses] == [(entry_rows.LS_ID, "not_lowest_in_60")]
+
+
+def test_lp_near_misses_name_the_failed_trend_rule() -> None:
+    n = 65 + len(BOTTOM)
+    flat = entry_bars(60, [10.0] * n)
+    last = n - 1
+
+    def at_last(bars: Bars) -> set[tuple[str, str]]:
+        return {(m.subtype_id, m.failed_rule) for m in entry_rows.near_misses(bars) if m.decision_day == last}
+
+    assert not [e for e in entry_rows.scan(flat).events if e.t0 == last]
+    assert at_last(flat) == {(entry_rows.LS_ID, "not_lowest_in_60"), (entry_rows.LP_ID, "sma60_not_rising")}
+    below = entry_bars(60, list(np.linspace(8.0, 12.0, n)))  # rising but Close (11) below SMA60 (12)
+    assert not [e for e in entry_rows.scan(below).events if e.t0 == last]
+    assert (entry_rows.LP_ID, "close_below_sma60") in at_last(below)
+    both_fail = entry_bars(60, list(np.linspace(14.0, 12.0, n)))  # falling and below: two rules fail, so no LP near miss
+    assert entry_rows.LP_ID not in {subtype for subtype, _ in at_last(both_fail)}
+
+
+def test_a_structure_without_60_earlier_sessions_has_no_ls_or_lp_verdict() -> None:
+    bars = entry_bars(None, n_prefix=40)
+    assert not entry_rows.scan(bars).events and not entry_rows.near_misses(bars)
+
+
+@pytest.mark.parametrize("seed", [1, 2, 3])
+def test_ls_and_lp_are_mutually_exclusive_and_follow_their_rules(seed: int) -> None:
+    bars = detector_inputs(walk(seed))
+    structures = find_structures(bars)
+    scan = entry_rows.scan(bars, structures)
+    ls = {e.t0 for e in scan.events if e.subtype_id == entry_rows.LS_ID}
+    lp = {e.t0 for e in scan.events if e.subtype_id == entry_rows.LP_ID}
+    assert ls and lp and not ls & lp
+    sma, close, low = bars.values("SMA60"), bars.values("Close"), bars.values("Low")
+    by_z = {s.z: s for s in structures.bottoms}
+    for z in ls:
+        assert by_z[z].level <= np.nanmin(low[by_z[z].x - 59 : by_z[z].x + 1])
+    for z in lp:
+        assert by_z[z].level > np.nanmin(low[by_z[z].x - 59 : by_z[z].x + 1])
+        assert close[z] > sma[z] > sma[z - 20]
+    for m in entry_rows.near_misses(bars, structures):
+        assert m.decision_day not in ls or m.subtype_id != entry_rows.LS_ID
+        assert m.decision_day not in lp or m.subtype_id != entry_rows.LP_ID
+
+
+def test_ls_and_lp_events_are_unchanged_when_the_rows_after_t0_are_cut() -> None:
+    prepared = walk(2)
+    bars = detector_inputs(prepared)
+    for event in entry_rows.scan(bars).events:
+        assert event in entry_rows.scan(detector_inputs(prepared.iloc[: event.t0 + 1])).events
+    for miss in entry_rows.near_misses(bars):
+        assert miss in entry_rows.near_misses(detector_inputs(prepared.iloc[: miss.decision_day + 1]))

@@ -22,7 +22,7 @@ from numpy.typing import NDArray
 
 from research_core.patterns import squeeze_v1
 from research_core.patterns.indicator_frame_v1 import detector_frame
-from research_core.patterns.lei_v1 import two_b, w_bottom
+from research_core.patterns.lei_v1 import entry_rows, two_b, w_bottom
 from research_core.patterns.lei_v1.structure import Structure, StructureSet, find_structures
 from research_core.patterns.scan_contract_v1 import Bars
 
@@ -35,7 +35,8 @@ MAX_WINDOW = 240
 
 # (type id, title, positive-set title)
 TYPES: tuple[tuple[str, str], ...] = (
-    ("LS_bottom", "老雷底部構造 LS（底）"),
+    (entry_rows.LS_ID, "老雷底部構造（先跌過）LS"),
+    (entry_rows.LP_ID, "上升中繼底 LP（代理）"),
     ("LS_top", "老雷頂部構造 LS（頂）"),
     ("LW", "老雷 W 底 LW"),
     ("2B_bottom_strict", "老雷底部 2B・嚴格版（反彈 5 根內破底、3 根內站回）"),
@@ -64,6 +65,9 @@ RULE_TEXT = {
     "tight": "均線沒有擠得夠緊",
     "long_red": "不是夠長的紅 K（要漲 4% 以上且收在最高價附近）",
     "volume": "成交量沒有到前 20 日均量的 1.5 倍",
+    "not_lowest_in_60": "構造低點不是前 60 個交易日的最低點（不是先跌過的底部）",
+    "close_below_sma60": "確認日收盤在 60 日均線（SMA60）之下，不算上升趨勢",
+    "sma60_not_rising": "60 日均線沒有比 20 個交易日前高，不算上升趨勢",
     "rebound_short": "低點之後的反彈不到 1.5 倍 ATR，價格就又創新低",
 }
 
@@ -165,6 +169,30 @@ def _structure_case(bars: Bars, code: str, s: Structure) -> Case:
     marks = (Mark(s.x, edge, "X"), Mark(s.y, edge, "Y"), Mark(s.z, other, "Z"))
     label = "構造低點" if bottom else "構造高點"
     return Case(f"LS_{s.side}", "pos", code, s.z, s.x - 12, marks, ((s.level, label),), (), caption)
+
+
+def _entry_row_case(bars: Bars, code: str, s: Structure, event: dict[str, float | int | str | bool | None], subtype: str) -> Case:
+    d = bars.dates
+    low60 = float(event["low60"])  # type: ignore[arg-type]
+    base = f"{code} 在 {_d(d, s.z)} 收盤後，系統確認出一個底部構造：價格在 {_d(d, s.x)} 創新低（{_px(s.level)}），之後不再創新低，{_d(d, s.z)} 出現更高的高點，構造範圍 {s.size_atr:.1f} 倍平均每日波動。"  # noqa: E501
+    if subtype == entry_rows.LS_ID:
+        tail = f"這個低點就是含它在內前 60 個交易日的最低點（{_px(low60)}），代表先跌過一段，所以算「底部構造（先跌過）」。"
+    else:
+        tail = f"但這個低點不是前 60 個交易日的最低點（那段最低 {_px(low60)}），而且確認日收盤在 60 日均線之上、60 日均線比 20 個交易日前高，是上升途中的回檔，所以算「上升中繼底」。"  # noqa: E501
+    marks = (Mark(s.x, "low", "X"), Mark(s.y, "low", "Y"), Mark(s.z, "high", "Z"))
+    return Case(subtype, "pos", code, s.z, min(s.x - 12, s.x - 60), marks, ((s.level, "構造低點"),), ("SMA60",), base + tail)
+
+
+def _entry_row_miss_case(bars: Bars, code: str, subtype: str, details: dict[str, float | int | str | bool | None], day: int, rule: str) -> Case:
+    d = bars.dates
+    x, y, z = int(details["x"]), int(details["y"]), int(details["z"])  # type: ignore[arg-type]
+    level, low60 = float(details["level"]), float(details["low60"])  # type: ignore[arg-type]
+    if subtype == entry_rows.LS_ID:
+        caption = f"{code} 在 {_d(d, day)} 確認一個底部構造（低點 {_d(d, x)}，{_px(level)}），但這不是前 60 個交易日的最低點（那段最低 {_px(low60)}），不算「先跌過」，所以系統不算底部構造（先跌過）。"  # noqa: E501
+    else:
+        caption = f"{code} 在 {_d(d, day)} 確認一個底部構造（低點 {_d(d, x)}，{_px(level)}，不是前 60 個交易日的最低點），但{RULE_TEXT[rule]}，所以系統不算上升中繼底。"  # noqa: E501
+    marks = (Mark(x, "low", "X"), Mark(y, "low", "Y"), Mark(z, "high", "Z"))
+    return Case(subtype, "neg", code, day, min(x - 12, x - 60), marks, ((level, "構造低點"),), ("SMA60",), caption, rule)
 
 
 def _structure_miss_case(bars: Bars, code: str, side: str, details: dict[str, float | int | str | bool | None], day: int) -> Case:
@@ -292,10 +320,16 @@ def collect_cases(code: str, frame: pd.DataFrame) -> list[Case]:
     bars = Bars.from_frame(frame)
     ss: StructureSet = find_structures(bars)
     cases: list[Case] = []
-    for s in (*ss.bottoms, *ss.tops):
+    for s in ss.tops:
         cases.append(_structure_case(bars, code, s))
     for miss in ss.near_misses:
-        cases.append(_structure_miss_case(bars, code, miss.subtype_id.removeprefix("LS_"), dict(miss.details), miss.decision_day))
+        if miss.subtype_id == "LS_top":
+            cases.append(_structure_miss_case(bars, code, "top", dict(miss.details), miss.decision_day))
+    structure_at = {s.z: s for s in ss.bottoms}
+    for event in entry_rows.scan(bars, ss).events:
+        cases.append(_entry_row_case(bars, code, structure_at[event.t0], dict(event.details), event.subtype_id))
+    for m in entry_rows.near_misses(bars, ss):
+        cases.append(_entry_row_miss_case(bars, code, m.subtype_id, dict(m.details), m.decision_day, m.failed_rule))
     for event in w_bottom.scan(bars, ss).events:
         cases.append(_lw_case(bars, code, dict(event.details), event.t0, "pos", None))
     for m in w_bottom.near_misses(bars, ss):
