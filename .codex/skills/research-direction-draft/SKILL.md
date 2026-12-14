@@ -28,9 +28,9 @@ without a draft are not retrofitted.
   old reports without drafts manually and preserve unknown sources as `待確認`.
 - Market computation is forbidden until the direction PR is merged and `stage: agreed`. Write the
   PR body in plain words (what changed, why, what was given up); Jean asks the owner before merge,
-  or the owner merges himself. Copy the merged PR link into the approval fields and record each
-  ⑧ choice as `- C1 決定：…`. Direction approval does not authorize a market run: the
-  mission/preregistration and execution-authorization gates still apply.
+  or the owner merges. Copy the merged PR link into the approval fields and record each
+  ⑧ choice as `- C1 決定：…`. Once merged, write the mission/preregistration yourself and
+  run; no further owner step.
 - If the result fits none of the three headline branches, hold the headline, write
   `amendments/YYYY-MM-DD-headline-shape.md` (shape, why three branches fail, a new `▢`
   headline) in a separate draft PR, and wait for owner confirmation and merge before publishing.

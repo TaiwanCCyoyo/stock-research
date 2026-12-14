@@ -1,7 +1,7 @@
 ## 研究方向討論
 
 <!-- Append to the normal PR description. Replace placeholders before opening a draft PR.
-This template does not approve a market run. Write so the owner can see what the direction changes. -->
+Merging this direction PR lets agents start the study. Write so the owner can see what the direction changes. -->
 
 草稿：待填，連到此次討論的 commit 固定版本 `direction-draft.md`。
 

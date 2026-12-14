@@ -39,11 +39,9 @@ A finished direction draft satisfies:
   Invite one concrete interaction; verify controls and export. Reconcile exported choices/notes
   with the current draft, show changes and then obtain confirmation. Stale feedback is a proposal
   to reconcile, never an approval; clicks and downloads must not set `agreed`.
-- Market computation is forbidden before owner confirmation of purpose, fake headlines
-  (numbers as `▢▢%`) and choices. Before opening a work package, check `stage: agreed` and the
-  merged direction PR (Jean asks the owner before merge, or he merges himself); direction approval
-  does not authorize a market run, so the ordinary mission/preregistration and
-  execution-authorization gates still apply.
+- Market computation is forbidden until the direction PR is merged (Jean asks the owner before
+  merge, or the owner merges). After merge, check `stage: agreed`, write the
+  mission/preregistration yourself and run; no further owner step.
 - A result that fits none of the three branches must go back to the owner in a separate
   amendment draft PR before any headline is published. Wait for confirmation and merge;
   record shape, supporting result and amendment evidence in report.md's `## 頭條發布確認`

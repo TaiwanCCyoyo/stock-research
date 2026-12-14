@@ -79,8 +79,9 @@ an agreed direction) is written in plain words in the PR body: what changed, why
 given up, so the owner can see what happened. Before merge Jean asks the owner (or the owner reads
 it and merges). Unsure whether it counts? Ask the owner in one sentence.
 
-An agreed direction does not authorize market computation; the mission, preregistration and
-execution authorization apply as before.
+Once a direction PR is merged, the study may start: the agent writes its own
+mission/preregistration (acceptance rules fixed before seeing results) and runs, with no further
+owner step.
 
 **Looking back.** An implementation PR links its direction PR, so later work can be compared
 with what was originally said it would do.
