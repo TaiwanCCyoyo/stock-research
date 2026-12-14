@@ -556,6 +556,18 @@ def test_select_best_uses_signed_loss_floor_and_tie_breaks_on_mean_return() -> N
     assert nothing["verdict"] == "not_established" and nothing["best"] is None
 
 
+def test_worst_case_robustness_line_does_not_change_selection() -> None:
+    summary = make_summary([("S01", "none", 0.10, -0.05), ("S02", "none", 0.20, -0.04)])
+    summary.loc[0, "net_kill_rate_hi"] = 0.40  # S01 has many unknowns; S02 is certain
+    table = engine.frontier_table(summary)
+    result = engine.select_best(table, kill_line=0.30, loss_floor=-0.10)
+    assert (result["best"]["stop_id"], result["verdict"]) == ("S01", "established")
+    assert result["worst_case"]["stop_id"] == "S02" and result["worst_case"]["verdict"] == "established"
+    assert result["worst_case_changes_selection"] is True
+    stable = engine.select_best(engine.frontier_table(make_summary([("S01", "none", 0.10, -0.05)])), kill_line=0.30, loss_floor=-0.10)
+    assert stable["worst_case_changes_selection"] is False
+
+
 def test_frontier_only_mode_never_classifies() -> None:
     table = engine.frontier_table(make_summary([("S01", "none", 0.1, -0.05)]))
     cases = [(True, 0.5, -0.5), (False, 0.5, None), (False, None, -0.5), (False, None, None)]

@@ -800,6 +800,23 @@ def select_best(
     best = ordered.iloc[0]
     established = bool(best["net_kill_rate"] <= kill_line)
     lo, hi = best["net_kill_rate_lo"], best["net_kill_rate_hi"]
+    # Robustness line only: rerun the selection with unknowns at their worst case (upper bound
+    # of the net kill rate). It never changes the reported selection above.
+    worst_pool = pool.loc[pool["net_kill_rate_hi"].notna()]
+    worst: dict[str, Any] | None = None
+    if not worst_pool.empty:
+        worst_row = worst_pool.sort_values(["net_kill_rate_hi", "ret_mean"], ascending=[True, False], kind="stable").iloc[0]
+        worst = {
+            "stop_id": worst_row["stop_id"],
+            "buyback_id": worst_row["buyback_id"],
+            "net_kill_rate_hi": float(worst_row["net_kill_rate_hi"]),
+            "verdict": "established" if worst_row["net_kill_rate_hi"] <= kill_line else "not_established",
+        }
+    same = worst is not None and (worst["stop_id"], worst["buyback_id"], worst["verdict"]) == (
+        best["stop_id"],
+        best["buyback_id"],
+        "established" if established else "not_established",
+    )
     return {
         "verdict": "established" if established else "not_established",
         "best": {
@@ -809,5 +826,7 @@ def select_best(
             "ret_mean": float(best["ret_mean"]),
         },
         "bounds_consistent": bool((hi <= kill_line) == (lo <= kill_line)),
+        "worst_case": worst,
+        "worst_case_changes_selection": not same,
         "reason": None,
     }
