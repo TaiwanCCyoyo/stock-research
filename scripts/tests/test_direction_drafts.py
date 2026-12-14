@@ -54,10 +54,6 @@ NUM = r"(?:\d+(?:\.\d+)?|[一二兩三四五六七八九十])"
 MULTIPLE_RE = re.compile(rf"(?P<body>{NUM}(?:\s*[／/、,，–~～-]\s*{NUM})*)\s*倍")
 RANGE_SEP_RE = re.compile(rf"{NUM}\s*[–~～-]\s*{NUM}")
 SECONDARY_BRACKET_RE = re.compile(r"[（(][^（）()]*次要[^（）()]*[）)]")
-CONFIRMATION_KINDS = {"owner_verified", "relayed_by_jean"}
-LEGACY_TICK_TASKS = frozenset({"20261105-pattern-stops-high-multiples"})
-DIRECTION_PR_RE = re.compile(r"https://github\.com/TaiwanCCyoyo/stock-research/pull/(\d+)")
-REVISION_RE = re.compile(r"[0-9a-f]{40}")
 URL_RE = re.compile(r"https?://\S+")
 DATE_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
 CONVERSATION_RE = re.compile(r"^對話 \d{4}-\d{2}-\d{2}：.+")
@@ -336,50 +332,12 @@ def check_gate(draft: Draft) -> list[str]:
     if PENDING in str(draft.front.get("owner_purpose", "")):
         errors.append("GATE: stage is agreed but owner_purpose is still pending")
     section = draft.sections.get("⑧", "")
-    for retired in ("merged_by", "merge_confirmation"):
-        if retired in draft.front:
-            errors.append(f"GATE: {retired} is retired; the shared GitHub login proves nothing, use owner_confirmation")
-    task_id = str(draft.front.get("task_id", ""))
-    legacy = "owner_confirmation" not in draft.front and task_id in LEGACY_TICK_TASKS and draft.path.parent.name == task_id
-    if legacy:
-        # Legacy format: owner ticks recorded with a link per choice (PR #163 only).
-        for choice in draft.front.get("open_choices") or []:
-            line = next((ln for ln in section.splitlines() if re.search(rf"\b{re.escape(str(choice))}\b", ln) and "- [" in ln), None)
-            if line is None or not line.lstrip().startswith("- [x]") or not has_url(line):
-                errors.append(f"GATE: stage is agreed but ⑧ choice {choice} is not ticked with a source link")
-        return errors
-    errors.extend(check_owner_confirmation(draft))
     for choice in draft.front.get("open_choices") or []:
-        line = next((ln for ln in section.splitlines() if re.search(rf"\b{re.escape(str(choice))}\b", ln)), None)
-        if line is None or "- [ ]" in line or "決定" not in line or PENDING in line:
-            errors.append(f"GATE: stage is agreed but ⑧ choice {choice} has no recorded decision")
-    return errors
-
-
-def check_owner_confirmation(draft: Draft) -> list[str]:
-    """Format check only: it cannot prove the owner said it; the executing agent checks the private source."""
-    record = draft.front.get("owner_confirmation")
-    if not isinstance(record, dict):
-        return ["GATE: agreed draft needs an owner_confirmation record (kind, pr, revision, statement, source); the shared GitHub login is not evidence"]
-    errors: list[str] = []
-    if record.get("kind") not in CONFIRMATION_KINDS:
-        errors.append(f"GATE: owner_confirmation.kind must be one of {sorted(CONFIRMATION_KINDS)}")
-    pr = record.get("pr")
-    match = DIRECTION_PR_RE.fullmatch(pr) if isinstance(pr, str) else None
-    if match is None:
-        errors.append("GATE: owner_confirmation.pr must be a TaiwanCCyoyo/stock-research pull request URL")
-    revision = record.get("revision")
-    if not (isinstance(revision, str) and REVISION_RE.fullmatch(revision)):
-        errors.append("GATE: owner_confirmation.revision must be a 40-character lowercase hex commit")
-    for key in ("statement", "source"):
-        value = record.get(key)
-        if not isinstance(value, str) or not value.strip() or PENDING in value or URL_RE.fullmatch(value.strip()):
-            errors.append(f"GATE: owner_confirmation.{key} must be non-blank prose, not pending or a bare link")
-    if match is not None:
-        for key in ("owner_purpose_confirmed", "fake_headline_approved"):
-            numbers = set(DIRECTION_PR_RE.findall(str(draft.front.get(key) or "")))
-            if numbers != {match.group(1)}:
-                errors.append(f"GATE: {key} must cite the same PR #{match.group(1)} as owner_confirmation.pr")
+        line = next((ln for ln in section.splitlines() if re.search(rf"\b{re.escape(str(choice))}\b", ln) and ln.lstrip().startswith("- ")), None)
+        ticked = line is not None and line.lstrip().startswith("- [x]") and has_url(line)
+        decided = line is not None and re.match(rf"-\s+{re.escape(str(choice))}\s*決定[：:]\s*\S", line.lstrip()) and PENDING not in line
+        if not (ticked or decided):
+            errors.append(f"GATE: stage is agreed but ⑧ choice {choice} has neither a `- [x]` source link nor a `- {choice} 決定：…` record")
     return errors
 
 
@@ -822,37 +780,16 @@ def test_undefined_outcome_term_is_blocked(tmp_path: Path) -> None:
     assert "R1b" not in codes(validate_draft(draft, root))
 
 
-PR_URL = "https://github.com/TaiwanCCyoyo/stock-research/pull/176"
-VALID_CONFIRMATION = {
-    "kind": "owner_verified",
-    "pr": PR_URL,
-    "revision": "a" * 40,
-    "statement": "擁有者確認目的與假頭條",
-    "source": "Claude Code 對話 2026-12-14",
-}
-
-
-def legacy_copy(tmp_path: Path) -> tuple[Path, Path]:
-    """Agreed draft in the old tick format, citing links only (no owner_confirmation)."""
+def agreed_copy(tmp_path: Path) -> tuple[Path, Path, dict]:
     root = tmp_path / "root"
     shutil.copytree(FIXTURES / "agreed-without-approval", root)
-    draft = root / "tasks" / "20261101-agreed-without-approval" / "direction-draft.md"
+    folder = root / "tasks" / "20261101-agreed-without-approval"
+    draft = folder / "direction-draft.md"
     text = draft.read_text(encoding="utf-8")
-    text = re.sub(r"^owner_purpose_confirmed:.*$", f"owner_purpose_confirmed: {PR_URL}#c1", text, flags=re.M)
-    text = re.sub(r"^fake_headline_approved:.*$", f"fake_headline_approved: {PR_URL}#c2", text, flags=re.M)
+    text = re.sub(r"^owner_purpose_confirmed:.*$", "owner_purpose_confirmed: https://example.invalid/pull/1#c1", text, flags=re.M)
+    text = re.sub(r"^fake_headline_approved:.*$", "fake_headline_approved: https://example.invalid/pull/1#c2", text, flags=re.M)
     draft.write_text(text, encoding="utf-8")
-    return root, draft
-
-
-def agreed_copy(tmp_path: Path, record: dict | None = VALID_CONFIRMATION, decision: bool = True) -> tuple[Path, Path, dict]:
-    """Agreed draft in the owner_confirmation format; ``record=None`` omits the block."""
-    root, draft = legacy_copy(tmp_path)
-    text = draft.read_text(encoding="utf-8")
-    if record is not None:
-        text = text.replace("open_choices:", f"owner_confirmation: {json.dumps(record, ensure_ascii=False)}\nopen_choices:", 1)
-    choice = "- C1 決定：固定觀察點 L20；放棄 L10，因為太短" if decision else "- C1 待確認"
-    text = re.sub(r"^- \[x\] C1.*$", choice, text, flags=re.M)
-    draft.write_text(text, encoding="utf-8")
+    assert validate_draft(draft, root) == []
     return root, draft, load_draft(draft).front
 
 
@@ -919,84 +856,22 @@ def test_closeout_rejects_delivery_column_inside_frozen_draft(tmp_path: Path) ->
     assert any("frozen draft" in e for e in validate_draft(draft, root))
 
 
-def gate_errors(tmp_path: Path, **kwargs: object) -> list[str]:
-    root, draft, _ = agreed_copy(tmp_path, **kwargs)  # type: ignore[arg-type]
-    return [e for e in validate_draft(draft, root) if e.startswith("GATE")]
-
-
-def test_owner_confirmation_passes_for_both_kinds(tmp_path: Path) -> None:
-    for kind in sorted(CONFIRMATION_KINDS):
-        assert gate_errors(tmp_path / kind, record={**VALID_CONFIRMATION, "kind": kind}) == []
-
-
-def test_owner_verified_accepts_a_self_merge_description_as_source(tmp_path: Path) -> None:
-    source = "擁有者 2026-12-14 在手機上自己按合併並在對話中提到；合併的 revision 即他看過的那版"
-    assert gate_errors(tmp_path, record={**VALID_CONFIRMATION, "kind": "owner_verified", "source": source}) == []
-
-
 @pytest.mark.parametrize(
-    "bad",
+    ("choice", "ok"),
     [
-        {"kind": "owner_verified"},  # shared login / merge record alone: no statement or source
-        {"kind": "relayed_by_jean", "pr": PR_URL, "revision": "a" * 40},
-        {**VALID_CONFIRMATION, "kind": "TaiwanCCyoyo"},
-        {**VALID_CONFIRMATION, "revision": "abc123"},
-        {**VALID_CONFIRMATION, "revision": "A" * 40},
-        {**VALID_CONFIRMATION, "pr": "https://example.com/pull/176"},
-        {**VALID_CONFIRMATION, "pr": "https://github.com/someone/else/pull/176"},
-        {**VALID_CONFIRMATION, "pr": PR_URL + "#issuecomment-1"},
-        {**VALID_CONFIRMATION, "statement": "  "},
-        {**VALID_CONFIRMATION, "source": "https://github.com/TaiwanCCyoyo/stock-research/pull/176#issuecomment-9"},
-        {**VALID_CONFIRMATION, "source": "待確認"},
+        ("- C1 決定：固定觀察點 L20；放棄 L10，因為太短", True),
+        ("- [x] C1 固定觀察點 L20 —— 來源 https://example.invalid/pull/1#c3", True),
+        ("- C1 待確認", False),
+        ("- C1 決定：", False),
+        ("- C1 決定：待確認", False),
+        ("- [ ] C1 固定觀察點 L20", False),
     ],
 )
-def test_owner_confirmation_rejects_unverifiable_records(tmp_path: Path, bad: dict) -> None:
-    assert gate_errors(tmp_path, record=bad)
-
-
-def test_confirmation_must_cite_the_same_pr_as_the_approval_links(tmp_path: Path) -> None:
-    other = {**VALID_CONFIRMATION, "pr": PR_URL.replace("/176", "/177")}
-    assert any("same PR" in e for e in gate_errors(tmp_path / "a", record=other))
-    root, draft, _ = agreed_copy(tmp_path / "b")
-    text = draft.read_text(encoding="utf-8").replace("fake_headline_approved: " + PR_URL, "fake_headline_approved: " + PR_URL.replace("/176", "/9"), 1)
-    draft.write_text(text, encoding="utf-8")
-    assert any("fake_headline_approved" in e and "same PR" in e for e in validate_draft(draft, root))
-
-
-def test_new_agreed_draft_cannot_omit_confirmation_to_use_the_legacy_format(tmp_path: Path) -> None:
-    errors = gate_errors(tmp_path, record=None)
-    assert any("owner_confirmation" in e for e in errors)
-    root, draft = legacy_copy(tmp_path / "legacy")
-    assert any("owner_confirmation" in e for e in validate_draft(draft, root))
-
-
-def test_retired_merge_fields_are_rejected(tmp_path: Path) -> None:
+def test_agreed_choice_accepts_decision_or_tick_but_not_pending(tmp_path: Path, choice: str, ok: bool) -> None:
     root, draft, _ = agreed_copy(tmp_path)
-    text = draft.read_text(encoding="utf-8").replace("open_choices:", "merged_by: Jean\nopen_choices:", 1)
+    text = re.sub(r"^- \[x\] C1.*$", choice, draft.read_text(encoding="utf-8"), flags=re.M)
     draft.write_text(text, encoding="utf-8")
-    assert any("merged_by is retired" in e for e in validate_draft(draft, root))
-
-
-def test_confirmed_draft_still_needs_decisions_and_links(tmp_path: Path) -> None:
-    assert any("no recorded decision" in e for e in gate_errors(tmp_path / "a", decision=False))
-    root, draft, _ = agreed_copy(tmp_path / "b")
-    text = re.sub(r"^owner_purpose_confirmed:.*$", "owner_purpose_confirmed: null", draft.read_text(encoding="utf-8"), flags=re.M)
-    draft.write_text(text, encoding="utf-8")
-    assert any("owner_purpose_confirmed" in e for e in validate_draft(draft, root))
-
-
-def test_legacy_tick_format_is_allowed_only_for_the_allowlisted_task(tmp_path: Path) -> None:
-    root, draft = legacy_copy(tmp_path)
-    legacy_id = sorted(LEGACY_TICK_TASKS)[0]
-    moved = root / "tasks" / legacy_id
-    shutil.move(str(draft.parent), str(moved))
-    target = moved / "direction-draft.md"
-    target.write_text(target.read_text(encoding="utf-8").replace("task_id: 20261101-agreed-without-approval", f"task_id: {legacy_id}", 1), encoding="utf-8")
-    assert "- [x] C1" in target.read_text(encoding="utf-8")
-    assert validate_draft(target, root) == []
-    # same legacy shape under a different folder/task id is refused
-    other_root, other = legacy_copy(tmp_path / "other")
-    assert any("owner_confirmation" in e for e in validate_draft(other, other_root))
+    assert (validate_draft(draft, root) == []) is ok
 
 
 def test_fixture_drafts_are_text_files_without_python_modules() -> None:

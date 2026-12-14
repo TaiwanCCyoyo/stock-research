@@ -40,11 +40,10 @@ A finished direction draft satisfies:
   with the current draft, show changes and then obtain confirmation. Stale feedback is a proposal
   to reconcile, never an approval; clicks and downloads must not set `agreed`.
 - Market computation is forbidden before owner confirmation of purpose, fake headlines
-  (numbers as `▢▢%`) and choices. The shared GitHub login proves nothing about who confirmed:
-  check the evidence behind the `owner_confirmation` block (`kind`, `pr`, `revision`,
-  `statement`, `source`) and the approved revision, keep `discussing` if neither path can be verified, then set `stage: agreed` and record the evidence in the package. The test checks
-  format only. Direction approval does not authorize a market run; the ordinary
-  mission/preregistration and execution-authorization gates still apply.
+  (numbers as `▢▢%`) and choices. Before opening a work package, check `stage: agreed` and the
+  merged direction PR (Jean asks the owner before merge, or he merges himself); direction approval
+  does not authorize a market run, so the ordinary mission/preregistration and
+  execution-authorization gates still apply.
 - A result that fits none of the three branches must go back to the owner in a separate
   amendment draft PR before any headline is published. Wait for confirmation and merge;
   record shape, supporting result and amendment evidence in report.md's `## 頭條發布確認`
@@ -54,7 +53,6 @@ A finished direction draft satisfies:
 
 Record `待確認` for dates, proposers and sources you cannot find; never invent an owner quote.
 Before opening the draft PR, have a subagent read the draft, exercise the view and state the purpose, main
-comparison, headline form and primary/secondary boundary. Write the PR body as a plain-language
-decision record, not checkboxes; consent is the owner's verified own merge (`owner_verified`) or, if Jean merges or the actor is unclear, his explicit prior confirmation (`relayed_by_jean`), recorded as
-the confirmation, back-filled by the first work package per `docs/en/direction-drafts.md`.
-This skill authorizes no backtest, download or recomputation.
+comparison, headline form and primary/secondary boundary. Write the PR body in plain words (what
+changed, why, what was given up), record each ⑧ choice as `- C1 決定：…`, and copy the merged PR link
+into the file. This skill authorizes no backtest, download or recomputation.

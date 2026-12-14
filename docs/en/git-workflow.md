@@ -24,7 +24,7 @@ Worktrees belong to the session that created them, with ownership recorded in it
 
 ## Delivery authorization
 
-- **Current scope (owner instruction in AGENTS.md for this repository):** PR delivery is enabled for `TaiwanCCyoyo/stock-research`, using `https://github.com/TaiwanCCyoyo/stock-research.git`, base `main`, with the owner's own GitHub identity `TaiwanCCyoyo`. Merging and repository settings remain with the owner (merging may be delegated to Jean). CI and hosted Codex review are active; branch protection has not been verified for this repository. This is a workflow boundary, not server-enforced separation.
+- **Current scope (owner instruction in AGENTS.md for this repository):** PR delivery is enabled for `TaiwanCCyoyo/stock-research`, using `https://github.com/TaiwanCCyoyo/stock-research.git`, base `main`, with the owner's own GitHub identity `TaiwanCCyoyo`. Merging and repository settings remain with the owner. CI and hosted Codex review are active; branch protection has not been verified for this repository. This is a workflow boundary, not server-enforced separation.
 - **Producer repository (`TaiwanCCyoyo/stock-data-downloader`):** delivery there has not been independently confirmed for this repository. Ask the owner before publishing a producer branch or PR; then follow the [submodule handoff](stock-agent-operations.md#submodule-development-and-delivery).
 - **Historical records (predecessor repository `<legacy-repository>`; they grant nothing here):**
     - 2026-10-05: research-driven data-structure PRs to the producer repository, followed by a consumer gitlink PR in the predecessor repository.
@@ -66,35 +66,24 @@ what is known and unknown in the new change.
 
 - A review request authorizes analysis and a report. Publishing review comments or a formal approval requires explicit authorization or an owner-enabled reviewer role scoped to the repository. Review authority does not include merge authority.
 - Review the PR's current head commit and identify it in the result. New commits require renewed review; an internal reviewer report is not a GitHub approval.
-- Agent sessions must not directly push the default branch, bypass quality gates, or change repository rules. Merging belongs to the owner, who may delegate it to Jean; it must go through a PR whose required checks pass.
+- Agent sessions must not directly push the default branch, bypass quality gates, or change repository rules. Merging is the owner's decision and must go through a PR whose required checks pass.
 - Force pushes, history rewrites, discarding work, and deleting branches/worktrees require explicit authorization. [Worktree lifecycle](#worktree-lifecycle) authorizes only the acting session's preserved inspection probes; [Post-merge cleanup](#post-merge-cleanup) covers only the specified merged-task cleanup. Before authorized cleanup, verify the task result is preserved and no other session owns the worktree.
 
 ## Which PRs need the owner
 
-Most PRs do not. **Default:** bug fixes, refactors, tooling, hook/skill/agent configuration, docs,
-dependency updates, tests, and execution that an already-agreed scope explicitly authorizes need
-no owner question and no owner notification. Direction confirmation does not authorize market
-computation: the mission, preregistration and execution authorization apply as before. Individual
-UI or report acceptance, and anything that truly needs human judgment, still go to the owner. When checks pass and review is
-addressed, the owner or Jean can merge; the PR description saying _why_ is enough.
+Most do not: bug fixes, refactors, tooling, configuration, docs, dependencies, tests, and
+execution inside an already-authorized scope. The PR description saying _why_ is enough.
 
-**Exception, few and deliberate:** a direction change. That means a new research direction's
-direction draft (purpose, fake headline, scope), a change in where the product is going, or
-overturning an agreed direction. Only these need the owner to understand and confirm: the owner
-merges the PR himself (verifiably him, on the revision he read: the merge is the consent, evidence recorded afterwards), or, when Jean merges or the actor cannot be told apart, the owner explicitly confirms that revision first in conversation or by voice. The PR
-body is a plain-language decision record (what was decided, why, which option was given up and
-why, the owner's words with dates), not checkboxes. Everyone acts as the same GitHub login, so
-a shared login, bot or merged state alone is never evidence; the draft records an `owner_confirmation` (`owner_verified` or `relayed_by_jean`) with a
-privately checkable source, see
-[direction drafts](direction-drafts.md#github-discussion-and-confirmation).
+A **major direction change** (a new research direction, a product direction change, overturning
+an agreed direction) is written in plain words in the PR body: what changed, why, and what was
+given up, so the owner can see what happened. Before merge Jean asks the owner (or the owner reads
+it and merges). Unsure whether it counts? Ask the owner in one sentence.
 
-If unsure whether a PR is a direction change, ask the owner in one sentence in the conversation.
-Do not default to "needs confirmation".
+An agreed direction does not authorize market computation; the mission, preregistration and
+execution authorization apply as before.
 
-**Looking back.** A PR implementing or executing a direction links its direction PR in the
-description. When the product drifts from what the owner expected, compare the direction PR's
-decision record with the later PRs' "why" to tell a communication problem from an execution
-departure ([details](direction-drafts.md#retrospective-communication-or-execution)).
+**Looking back.** An implementation PR links its direction PR, so later work can be compared
+with what was originally said it would do.
 
 ## PR follow-through
 
@@ -103,7 +92,7 @@ For an authorized implementation PR, the main agent owns the following work with
 1. After opening the PR, wait for initial CI and the configured review. For initial and renewed review, prefer a tool that waits for status changes when available; otherwise sleep between status queries, starting at three minutes and backing off to five minutes while review is still running. These are polling intervals, not completion deadlines. Keep waits interruptible and within host limits; report meaningful changes rather than unchanged polls. If review does not start or an external blocker prevents progress, report the exact pending state instead of claiming completion.
 2. Assess findings against the current diff. Fix valid issues within the authorized scope, verify the changed behavior, and push the fix. Bring disputed findings, scope expansion, or authorization decisions to the owner; do not blindly apply suggestions or dismiss them to clear a gate.
 3. Once a finding is fixed, verified, and pushed, promptly resolve its review thread without waiting for renewed review. An outdated thread or successful CI alone does not prove that the finding is fixed. Re-read the thread list to confirm resolution and catch remaining discussions. Resolving a thread is neither review approval nor a guaranteed review trigger.
-4. After resolving addressed threads, confirm that the configured review has started for the latest head and wait for current-head required checks and renewed review. Handle any new findings through the same cycle. Report completion only when required checks pass, review is complete, and no review threads remain unresolved; otherwise report the remaining blocker or owner decision. Include the PR link and verified head; merging remains with the owner (or Jean).
+4. After resolving addressed threads, confirm that the configured review has started for the latest head and wait for current-head required checks and renewed review. Handle any new findings through the same cycle. Report completion only when required checks pass, review is complete, and no review threads remain unresolved; otherwise report the remaining blocker or owner decision. Include the PR link and verified head; merging remains the owner's responsibility.
 
 This follow-through authorizes resolving addressed threads on the implementation PR. It does not authorize formal approvals, resolving disputed or unfixed findings, merging, or changing repository rules.
 
