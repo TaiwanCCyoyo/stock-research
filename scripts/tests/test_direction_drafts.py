@@ -54,6 +54,7 @@ NUM = r"(?:\d+(?:\.\d+)?|[一二兩三四五六七八九十])"
 MULTIPLE_RE = re.compile(rf"(?P<body>{NUM}(?:\s*[／/、,，–~～-]\s*{NUM})*)\s*倍")
 RANGE_SEP_RE = re.compile(rf"{NUM}\s*[–~～-]\s*{NUM}")
 SECONDARY_BRACKET_RE = re.compile(r"[（(][^（）()]*次要[^（）()]*[）)]")
+MERGERS = {"TaiwanCCyoyo", "Jean"}
 URL_RE = re.compile(r"https?://\S+")
 DATE_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
 CONVERSATION_RE = re.compile(r"^對話 \d{4}-\d{2}-\d{2}：.+")
@@ -332,10 +333,23 @@ def check_gate(draft: Draft) -> list[str]:
     if PENDING in str(draft.front.get("owner_purpose", "")):
         errors.append("GATE: stage is agreed but owner_purpose is still pending")
     section = draft.sections.get("⑧", "")
+    merged_by = draft.front.get("merged_by")
+    if merged_by is None:
+        # Legacy format: owner ticks recorded with a link per choice (e.g. PR #163).
+        for choice in draft.front.get("open_choices") or []:
+            line = next((ln for ln in section.splitlines() if re.search(rf"\b{re.escape(str(choice))}\b", ln) and "- [" in ln), None)
+            if line is None or not line.lstrip().startswith("- [x]") or not has_url(line):
+                errors.append(f"GATE: stage is agreed but ⑧ choice {choice} is not ticked with a source link")
+        return errors
+    # Merge-as-confirmation format: the merged direction PR is the evidence.
+    if merged_by not in MERGERS:
+        errors.append(f"GATE: merged_by must be one of {sorted(MERGERS)}")
+    if merged_by == "Jean" and not has_url(draft.front.get("merge_confirmation")):
+        errors.append("GATE: merged by Jean but merge_confirmation is not a link to the owner-confirmation comment")
     for choice in draft.front.get("open_choices") or []:
-        line = next((ln for ln in section.splitlines() if re.search(rf"\b{re.escape(str(choice))}\b", ln) and "- [" in ln), None)
-        if line is None or not line.lstrip().startswith("- [x]") or not has_url(line):
-            errors.append(f"GATE: stage is agreed but ⑧ choice {choice} is not ticked with a source link")
+        line = next((ln for ln in section.splitlines() if re.search(rf"\b{re.escape(str(choice))}\b", ln)), None)
+        if line is None or "- [ ]" in line or "決定" not in line or PENDING in line:
+            errors.append(f"GATE: stage is agreed but ⑧ choice {choice} has no recorded decision")
     return errors
 
 
@@ -852,6 +866,42 @@ def test_closeout_rejects_delivery_column_inside_frozen_draft(tmp_path: Path) ->
     assert edited != text
     draft.write_text(edited, encoding="utf-8")
     assert any("frozen draft" in e for e in validate_draft(draft, root))
+
+
+def merged_copy(tmp_path: Path, merged_by: str | None, confirmation: str | None = None, decision: bool = True) -> tuple[Path, Path]:
+    """Convert the legacy-tick fixture into the merge-as-confirmation format."""
+    root, draft, _ = agreed_copy(tmp_path)
+    text = draft.read_text(encoding="utf-8")
+    extra = ""
+    if merged_by:
+        extra += f"merged_by: {merged_by}\n"
+    if confirmation:
+        extra += f"merge_confirmation: {confirmation}\n"
+    text = text.replace("open_choices:", extra + "open_choices:", 1)
+    choice = "- C1 決定：固定觀察點 L20；放棄 L10，因為太短" if decision else "- C1 待確認"
+    text = re.sub(r"^- \[x\] C1.*$", choice, text, flags=re.M)
+    draft.write_text(text, encoding="utf-8")
+    return root, draft
+
+
+def test_merge_evidence_passes_for_owner_and_for_jean_with_confirmation(tmp_path: Path) -> None:
+    root, draft = merged_copy(tmp_path / "a", "TaiwanCCyoyo")
+    assert validate_draft(draft, root) == []
+    root, draft = merged_copy(tmp_path / "b", "Jean", "https://example.invalid/pull/1#c9")
+    assert validate_draft(draft, root) == []
+
+
+def test_merge_evidence_fails_when_jean_has_no_confirmation_or_choice_has_no_decision(tmp_path: Path) -> None:
+    root, draft = merged_copy(tmp_path / "a", "Jean")
+    assert any("merge_confirmation" in e for e in validate_draft(draft, root))
+    root, draft = merged_copy(tmp_path / "b", "someone-else")
+    assert any("merged_by" in e for e in validate_draft(draft, root))
+    root, draft = merged_copy(tmp_path / "c", "TaiwanCCyoyo", decision=False)
+    assert any("no recorded decision" in e for e in validate_draft(draft, root))
+    root, draft = merged_copy(tmp_path / "d", "TaiwanCCyoyo")
+    text = re.sub(r"^owner_purpose_confirmed:.*$", "owner_purpose_confirmed: null", draft.read_text(encoding="utf-8"), flags=re.M)
+    draft.write_text(text, encoding="utf-8")
+    assert any("owner_purpose_confirmed" in e for e in validate_draft(draft, root))
 
 
 def test_fixture_drafts_are_text_files_without_python_modules() -> None:

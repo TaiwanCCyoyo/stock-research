@@ -26,13 +26,14 @@ without a draft are not retrofitted.
   or explicitly declined in ⑪ with an exact reference and reason. `closes` is planned work,
   must also be carried, and needs delivery evidence before it counts as answered. Inspect
   old reports without drafts manually and preserve unknown sources as `待確認`.
-- Market computation is forbidden until the owner confirms purpose, fake headlines and all
-  choices. Before opening the work package, verify `stage: agreed`, both confirmation links,
-  the confirming owner/revision and merged direction PR. Record that evidence in the package;
-  then apply the existing mission/preregistration and execution-authorization gates.
-  A URL or an agent-ticked box alone does not authorize computation.
-  Copy verified owner confirmations into the draft's approval fields and ⑧ choices before
-  the owner merges; leave it discussing while any required confirmation is missing.
+- Market computation is forbidden until the direction PR is merged by the owner, or by Jean
+  with a comment recording confirmation with the owner. The PR body is a plain-language
+  decision record, not checkboxes; merging is the confirmation. Before opening the work
+  package, verify who merged which revision (and Jean's confirmation comment), back-fill the
+  approval fields, `merged_by`, `merge_confirmation` and ⑧ decisions, set `stage: agreed`,
+  and record that evidence in the package; then apply the existing mission/preregistration
+  and execution-authorization gates. An agent can never confirm or merge on the owner's behalf.
+  Legacy drafts confirmed by owner PR ticks (e.g. PR #163) remain valid.
 - If the result fits none of the three headline branches, hold the headline, write
   `amendments/YYYY-MM-DD-headline-shape.md` (shape, why three branches fail, a new `▢`
   headline) in a separate draft PR, and wait for owner confirmation and merge before publishing.

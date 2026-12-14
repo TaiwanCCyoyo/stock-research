@@ -1,7 +1,7 @@
 ## 研究方向討論
 
 <!-- Append to the normal PR description. Replace placeholders before opening a draft PR.
-This template does not approve a market run. Keep owner checks unchecked until the owner acts. -->
+This template does not approve a market run. Merging this PR is the confirmation (owner, or Jean after confirming with the owner). No checkboxes: write the decision record in plain words. -->
 
 草稿：待填，連到此次討論的 commit 固定版本 `direction-draft.md`。
 
@@ -15,9 +15,13 @@ This template does not approve a market run. Keep owner checks unchecked until t
 | 不成立   | 待填假頭條，數字用 ▢▢% |
 | 分不出來 | 待填假頭條，數字用 ▢▢% |
 
-- [ ] 目的正確：上面是我要解決的問題。
-- [ ] 這就是我要的：三種假頭條能回答我的問題。
-- [ ] C1 待填具體選擇，以及選了會改變什麼；依草稿 ⑧ 增減。
+### 決策紀錄（白話，幾週後第一次讀的人也要看得懂）
+
+- 決定了什麼：待填（目的、要回答的問題、三種可能結果各代表什麼）。
+- 為什麼：待填。
+- 放棄的選項與原因：待填（例：C1 選 A，放棄 B，因為……）。
+- 擁有者原話（附日期）：「待填逐字原話」（YYYY-MM-DD）。
+- 刻意不做的事：待填。
 
 前作待解問題：逐項填入 `task-id#Qn`、承接／不承接與理由、草稿位置。
 主要／次要界線：待填主格、次要結果與不做項目。
@@ -26,19 +30,15 @@ This template does not approve a market run. Keep owner checks unchecked until t
 假報告：選用，待填預覽位置；尚未提供就明寫。
 
 操作頁面只整理想法，不代表確認；匯出選項與備註後，由代理核對版本、回填草稿並展示差異，
-再請擁有者確認更新後的目的、假頭條與選擇。
+再在對話中跟擁有者講到聽懂更新後的目的、假頭條與選擇。
 
-### 確認紀錄（代理核對後填）
+### 確認方式
 
-| 項目     | 擁有者確認來源 | 確認的草稿版本 |
-| -------- | -------------- | -------------- |
-| 原話目的 | 待確認         | 待確認         |
-| 假頭條   | 待確認         | 待確認         |
-| C 選擇   | 待確認         | 待確認         |
+合併這個 PR 就是確認。合併者是擁有者 `TaiwanCCyoyo`，或擁有者委託的 Jean。
+Jean 合併前先跟擁有者確認這是他要的，並在 PR 留言「已於 YYYY-MM-DD 與擁有者確認」。
+代理不得自行批准或合併。若目的、範圍或假頭條在合併後改變，另開方向 PR。
 
-擁有者可直接勾選，或留言明確同意哪個版本、哪些項目。代理記錄確認來源，
-不得代替擁有者同意；若目的、範圍或假頭條改了，相關確認要重做。
-
-確認後由代理回填草稿，擁有者決定轉 ready 與合併。未確認前不得開始市場計算；
+合併後，第一個要跑市場計算的工作包先核對誰合併（Jean 合併時有沒有確認留言），
+再在自己的 PR 回填草稿並把 stage 改成 agreed。未合併前不得開始市場計算；
 確認方向後仍需原有的 mission／預先登記與執行授權。結果不符合三種形狀時，
-必須先回到擁有者確認額外形狀，才可發布頭條。
+必須先回到擁有者（或 Jean 確認後）合併額外形狀的 PR，才可發布頭條。

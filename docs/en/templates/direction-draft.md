@@ -4,8 +4,10 @@ task_id: YYYYMMDD-short-name
 stage: discussing # discussing | agreed
 owner_purpose: "待確認：擁有者原話一句"
 owner_purpose_source: "待確認：PR 留言連結，或「對話 YYYY-MM-DD：摘錄」"
-owner_purpose_confirmed: null # agreed 時必須是擁有者確認的連結
-fake_headline_approved: null # agreed 時必須是擁有者勾「這就是我要的」的連結
+owner_purpose_confirmed: null # agreed 時為已合併的方向 PR 連結（舊格式：擁有者確認留言）
+fake_headline_approved: null # agreed 時為已合併的方向 PR 連結（舊格式：擁有者勾選連結）
+# merged_by: TaiwanCCyoyo # agreed 時填：TaiwanCCyoyo 或 Jean；舊格式省略
+# merge_confirmation: 待填 # merged_by 為 Jean 時必填：「已於 <日期> 與擁有者確認」留言連結
 title: "待確認：只承諾主要比較的標題"
 outcome_multiples: { primary: [2], secondary: [] } # 結果目標
 condition_thresholds: [] # 條件門檻；不參加倍數比對
@@ -24,7 +26,7 @@ open_choices: [] # 例：[C1, C2]
 GitHub draft PR 保留方向與確認紀錄，搭配 [PR 描述模板](direction-draft-pr.md)。比較選項、
 切換情境有助理解時，提供同版本的互動討論頁；先可獨立開啟，後續 dashboard 重用同一元件。
 互動匯出選擇與備註，代理回填後再確認；不要把操作頁面當作批准。
-擁有者確認原話、假頭條與選擇前不得開始市場計算；代理核對確認者與版本後才回填連結。
+方向 PR 由擁有者（或 Jean 跟擁有者確認後）合併前，不得開始市場計算；合併後由第一個工作包核對合併者再回填連結。
 
 ## ① 擁有者原話目的與決定
 
@@ -50,9 +52,9 @@ GitHub draft PR 保留方向與確認紀錄，搭配 [PR 描述模板](direction
 > 不成立：待確認。
 > 分不出來：待確認。
 
-□ 這就是我要的（擁有者在 PR body 勾選；agreed 前抄入 `fake_headline_approved`）
+（擁有者在對話中確認「這就是我要的」；以合併方向 PR 為準，不用勾選）
 
-若實際結果放不進三種形狀，必須先暫停頭條發布，用獨立 amendment PR 交給擁有者確認並
+若實際結果放不進三種形狀，必須先暫停頭條發布，用獨立 amendment PR 交給擁有者（或 Jean 確認後）
 合併；不得自行換標籤。收尾在 `report.md` 的 `## 頭條發布確認` 記下形狀、結果證據與確認來源。
 
 ## ③ 報告骨架
@@ -100,7 +102,7 @@ GitHub draft PR 保留方向與確認紀錄，搭配 [PR 描述模板](direction
 
 ## ⑧ 待擁有者決定
 
-- [ ] C1 待確認 —— 選了會讓報告怎麼變：待確認
+- C1 待確認 —— 選了會讓報告怎麼變：待確認。決定後改寫為「C1 決定：… 放棄：…，因為…」。
 
 ## ⑨ 規模上限
 

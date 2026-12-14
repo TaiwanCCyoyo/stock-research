@@ -52,5 +52,7 @@ A finished direction draft satisfies:
 
 Record `待確認` for dates, proposers and sources you cannot find; never invent an owner quote.
 Before opening the draft PR, have a subagent read the draft, exercise the view and state the purpose, main
-comparison, headline form and primary/secondary boundary. Copy the owner's PR ticks and links
-into the file before merge. This skill authorizes no backtest, download or recomputation.
+comparison, headline form and primary/secondary boundary. Write the PR body as a plain-language
+decision record, not checkboxes; the owner (or Jean, after confirming with the owner) merging the
+direction PR is the confirmation, back-filled by the first work package per `docs/en/direction-drafts.md`.
+This skill authorizes no backtest, download or recomputation.
