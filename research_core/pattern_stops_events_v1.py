@@ -7,13 +7,15 @@ parses its imports). Whatever phase 1 decides is frozen in `wp2-registration.jso
 any label is read.
 
 Every function handles ONE stock on the common calendar; callers sum counts over stocks.
-Choices the mission leaves open are explicit arguments, never defaults:
+Agent defaults for what the mission leaves open (recorded in `wp2-registration.json`):
 
-- which array is the A history for "B without A" (`a_history`: raw days or cooled events),
-- how a window shorter than 120 sessions at the calendar start is treated
-  (`truncated_history`),
-- which unit P(B|A) is measured in (`unit`),
-- the 2B main version (an owner decision, required by the registration writer).
+1. Sequence B is B's raw eligible-day state, not cooled B events; the cooldown applies per
+   (A, B, window) row afterwards.
+2. "B without A in the prior 120": window d-120..d-1, A = raw A days (any A day counts),
+   days with fewer than 120 prior sessions are excluded. Descriptive only.
+3. Screen unit: the conditioning row's cooled events, with the other row's raw same-day
+   state; co-occurrence counts use cooled events of A and B on the same day.
+4. Redundancy (P >= 0.95) removes only the same-day pair row; sequence rows stay.
 """
 
 from __future__ import annotations
@@ -42,7 +44,6 @@ REDUNDANT_CONDITIONAL = 0.95
 MIN_COOCCURRENCE_EVENTS = 100
 MIN_COOCCURRENCE_STOCKS = 30
 
-Unit = Literal["eligible_days", "cooled_events"]
 Truncated = Literal["exclude", "include"]
 
 
@@ -117,7 +118,7 @@ def b_without_prior_a(
     eligible: NDArray[np.bool_],
     a_history: NDArray[np.bool_],
     *,
-    truncated_history: Truncated,
+    truncated_history: Truncated = "exclude",
     sessions: int = PRIOR_A_SESSIONS,
 ) -> NDArray[np.bool_]:
     """Descriptive comparison row: B appears and no A lies in the prior `sessions` sessions (M4).
@@ -144,13 +145,18 @@ def b_without_prior_a(
 
 @dataclass(frozen=True)
 class PairCounts:
-    """Integer membership counts of one pair over every stock."""
+    """Integer counts of one pair over every stock.
+
+    `a_n` / `b_n` are cooled events of each row. `a_with_b_n` counts A's cooled events on
+    which B's raw eligible-day state holds the same day, `b_with_a_n` the reverse.
+    """
 
     a: str
     b: str
     a_n: int
     b_n: int
-    both_n: int
+    a_with_b_n: int
+    b_with_a_n: int
     cooccur_events: int
     cooccur_stocks: int
 
@@ -161,7 +167,8 @@ class PairScreen:
     b: str
     a_n: int
     b_n: int
-    both_n: int
+    a_with_b_n: int
+    b_with_a_n: int
     p_b_given_a: float | None
     p_a_given_b: float | None
     redundant: bool
@@ -173,57 +180,64 @@ class PairScreen:
         return dict(self.__dict__)
 
 
-def count_pair(a: str, b: str, memberships: Mapping[str, Sequence[NDArray[np.bool_]]], eligible: Sequence[NDArray[np.bool_]], *, unit: Unit) -> PairCounts:
-    """Sum one pair's membership counts over stocks; `unit` fixes what P(B|A) counts.
+def count_pair(a: str, b: str, memberships: Mapping[str, Sequence[NDArray[np.bool_]]], eligible: Sequence[NDArray[np.bool_]]) -> PairCounts:
+    """Sum one pair's counts over stocks (agent default 3).
 
-    `eligible_days` counts raw eligible condition days. `cooled_events` counts each item's
-    own cooled events, and `both_n` the A events on which B also holds that day. The
-    same-day co-occurrence events are always the cooled events of A and B holding on the
-    same eligible day (M4), whatever the unit.
+    P(B|A) = A's cooled events on which B's raw state holds that day / A's cooled events;
+    P(A|B) the reverse. Co-occurrence events are the cooled events of "A and B on the same
+    eligible day" (M4), and the stock count is the stocks with at least one.
     """
-    if unit not in ("eligible_days", "cooled_events"):
-        raise ValueError("unit must be 'eligible_days' or 'cooled_events'")
     if not (len(memberships[a]) == len(memberships[b]) == len(eligible)):
         raise ValueError("every item needs one array per stock")
-    a_n = b_n = both_n = events = stocks = 0
+    a_n = b_n = a_with_b = b_with_a = events = stocks = 0
     for ma, mb, ok in zip(memberships[a], memberships[b], eligible, strict=True):
         ma, mb, ok = _bool_array(ma, a), _bool_array(mb, b), _bool_array(ok, "eligible")
         _same_length(ma, mb, ok)
-        if unit == "eligible_days":
-            xa, xb = ma & ok, mb & ok
-            a_n, b_n, both_n = a_n + int(xa.sum()), b_n + int(xb.sum()), both_n + int((xa & xb).sum())
-        else:
-            xa, xb = cooled_days(ma, ok), cooled_days(mb, ok)
-            a_n, b_n, both_n = a_n + int(xa.sum()), b_n + int(xb.sum()), both_n + int((xa & xb).sum())
+        ca, cb = cooled_days(ma, ok), cooled_days(mb, ok)
+        a_n, b_n = a_n + int(ca.sum()), b_n + int(cb.sum())
+        a_with_b += int((ca & mb).sum())
+        b_with_a += int((cb & ma).sum())
         joint = int(cooled_days(ma & mb, ok).sum())
         events += joint
         stocks += int(joint > 0)
-    return PairCounts(a, b, a_n, b_n, both_n, events, stocks)
+    return PairCounts(a, b, a_n, b_n, a_with_b, b_with_a, events, stocks)
 
 
 def screen_pair(counts: PairCounts) -> PairScreen:
     """Outcome-free compatibility screen (M4): redundant at >= 0.95 either way, infeasible below 100 events or 30 stocks."""
-    p_b = counts.both_n / counts.a_n if counts.a_n else None
-    p_a = counts.both_n / counts.b_n if counts.b_n else None
+    p_b = counts.a_with_b_n / counts.a_n if counts.a_n else None
+    p_a = counts.b_with_a_n / counts.b_n if counts.b_n else None
     redundant = any(p is not None and p >= REDUNDANT_CONDITIONAL for p in (p_b, p_a))
     feasible = counts.cooccur_events >= MIN_COOCCURRENCE_EVENTS and counts.cooccur_stocks >= MIN_COOCCURRENCE_STOCKS
-    return PairScreen(counts.a, counts.b, counts.a_n, counts.b_n, counts.both_n, p_b, p_a, redundant, counts.cooccur_events, counts.cooccur_stocks, feasible)
+    return PairScreen(
+        a=counts.a,
+        b=counts.b,
+        a_n=counts.a_n,
+        b_n=counts.b_n,
+        a_with_b_n=counts.a_with_b_n,
+        b_with_a_n=counts.b_with_a_n,
+        p_b_given_a=p_b,
+        p_a_given_b=p_a,
+        redundant=redundant,
+        cooccur_events=counts.cooccur_events,
+        cooccur_stocks=counts.cooccur_stocks,
+        same_day_feasible=feasible,
+    )
 
 
-def screen_pairs(
-    items: Sequence[str], memberships: Mapping[str, Sequence[NDArray[np.bool_]]], eligible: Sequence[NDArray[np.bool_]], *, unit: Unit
-) -> list[PairScreen]:
+def screen_pairs(items: Sequence[str], memberships: Mapping[str, Sequence[NDArray[np.bool_]]], eligible: Sequence[NDArray[np.bool_]]) -> list[PairScreen]:
     """Screen every unordered pair of `items` in the given order (27 items -> 351 pairs)."""
     if len(set(items)) != len(items):
         raise ValueError("items must be unique")
-    return [screen_pair(count_pair(a, b, memberships, eligible, unit=unit)) for a, b in combinations(items, 2)]
+    return [screen_pair(count_pair(a, b, memberships, eligible)) for a, b in combinations(items, 2)]
 
 
 def sequence_rows(sequences: Sequence[tuple[str, str]], screens: Mapping[frozenset[str], PairScreen]) -> list[dict[str, Any]]:
     """Registered sequence rows: each (A, B) pair times the four lag windows.
 
-    A redundant pair gets no result rows at all (M4: "只列在相容性矩陣，不做結果列"); a pair
-    missing from the screen is an error, never silently kept.
+    Redundancy removes only the same-day pair row (agent default 4): a lagged A -> B is a
+    different event from same-day A and B, so the sequence rows stay and merely carry
+    `pair_redundant`. A pair missing from the screen is an error.
     """
     rows: list[dict[str, Any]] = []
     for a, b in sequences:
@@ -236,7 +250,8 @@ def sequence_rows(sequences: Sequence[tuple[str, str]], screens: Mapping[frozens
                 "b": b,
                 "window": [low, high],
                 "row_id": f"{a}->{b}@{low}-{high}",
-                "status": "redundant" if screen.redundant else "registered",
+                "status": "registered",
+                "pair_redundant": screen.redundant,
             })
     return rows
 
@@ -247,8 +262,7 @@ def build_registration(
     sequences: Sequence[tuple[str, str]],
     screens: Sequence[PairScreen],
     two_b_main: str | None,
-    unit: Unit,
-    truncated_history: Truncated,
+    truncated_history: Truncated = "exclude",
     mission_commit: str,
 ) -> dict[str, Any]:
     """The content of `wp2-registration.json`: pool, screen, rows, 2B main version, no outcomes.
@@ -280,7 +294,16 @@ def build_registration(
             "prior_a_sessions": PRIOR_A_SESSIONS,
             "cooldown_sessions": 20,
         },
-        "choices": {"conditional_unit": unit, "truncated_history": truncated_history, "two_b_main": two_b_main},
+        "choices": {
+            "two_b_main": two_b_main,
+            "sequence_b": "raw eligible-day state; cooldown per (A, B, window) row",
+            "b_without_a": {"window": "d-120..d-1", "a": "raw A days", "truncated_history": truncated_history, "use": "descriptive only"},
+            "screen_unit": "cooled events of the conditioning row; other row's raw same-day state; co-occurrence on cooled events",
+            "redundancy": "removes only the same-day pair row; sequence rows stay",
+            "family": "se = bootstrap sd ddof 1; undefined comparisons excluded from the max, cannot pass, counted; inseparable rows stay in N",
+            "two_way_year_seed": "two_way seed + 1 = 20261107 (PR 61 convention)",
+            "inseparable_stocks": "stocks with at least one graded event",
+        },
         "pool": list(pool),
         "same_day_pairs": same_day,
         "sequence_rows": seq,

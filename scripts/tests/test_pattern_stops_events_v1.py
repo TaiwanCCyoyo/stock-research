@@ -128,11 +128,11 @@ def _stocks(rng: np.random.Generator, n_stocks: int = 40) -> tuple[dict[str, lis
 
 def test_pair_screen_redundant_and_feasible_rules() -> None:
     members, eligible = _stocks(np.random.default_rng(7))
-    same = ev.screen_pair(ev.count_pair("X", "Z", members, eligible, unit="eligible_days"))
+    same = ev.screen_pair(ev.count_pair("X", "Z", members, eligible))
     assert same.redundant and same.p_b_given_a == 1.0 and same.p_a_given_b == 1.0
-    near = ev.screen_pair(ev.count_pair("X", "W", members, eligible, unit="eligible_days"))
+    near = ev.screen_pair(ev.count_pair("X", "W", members, eligible))
     assert near.p_a_given_b is not None and near.p_b_given_a == 1.0 and near.redundant  # P(W|X)=1
-    independent = ev.screen_pair(ev.count_pair("X", "Y", members, eligible, unit="eligible_days"))
+    independent = ev.screen_pair(ev.count_pair("X", "Y", members, eligible))
     assert not independent.redundant and independent.p_b_given_a is not None and independent.p_b_given_a < 0.95
     assert independent.cooccur_events >= 100 and independent.cooccur_stocks >= 30 and independent.same_day_feasible
 
@@ -151,10 +151,10 @@ def test_pair_screen_infeasible_below_100_events_or_30_stocks() -> None:
         a[index][5] = True
         b[index][250] = True
     members = {"A": a, "B": b}
-    screen = ev.screen_pair(ev.count_pair("A", "B", members, eligible, unit="eligible_days"))
+    screen = ev.screen_pair(ev.count_pair("A", "B", members, eligible))
     assert screen.cooccur_events == 99 and not screen.same_day_feasible and not screen.redundant
     b[0][160] = a[0][160] = True
-    assert ev.screen_pair(ev.count_pair("A", "B", members, eligible, unit="eligible_days")).same_day_feasible
+    assert ev.screen_pair(ev.count_pair("A", "B", members, eligible)).same_day_feasible
     # 100 events on only 29 stocks is infeasible even though events are enough
     few = [np.zeros(N, dtype=bool) for _ in range(n_stocks)]
     few2 = [np.zeros(N, dtype=bool) for _ in range(n_stocks)]
@@ -162,57 +162,82 @@ def test_pair_screen_infeasible_below_100_events_or_30_stocks() -> None:
         for day in (10, 60, 110, 160, 210):
             few[index][day] = few2[index][day] = True
         few2[index][280] = True
-    result = ev.screen_pair(ev.count_pair("A", "B", {"A": few, "B": few2}, eligible, unit="eligible_days"))
+    result = ev.screen_pair(ev.count_pair("A", "B", {"A": few, "B": few2}, eligible))
     assert result.cooccur_events == 145 and result.cooccur_stocks == 29 and not result.same_day_feasible
 
 
 def test_pair_screen_undefined_conditional_is_not_redundant() -> None:
     eligible = [np.ones(N, dtype=bool)]
     empty = [np.zeros(N, dtype=bool)]
-    screen = ev.screen_pair(ev.count_pair("A", "B", {"A": empty, "B": [mask(5)]}, eligible, unit="eligible_days"))
+    screen = ev.screen_pair(ev.count_pair("A", "B", {"A": empty, "B": [mask(5)]}, eligible))
     assert screen.p_b_given_a is None and screen.p_a_given_b == 0.0 and not screen.redundant
 
 
-def test_cooled_event_unit_differs_from_raw_days() -> None:
+def test_screen_counts_cooled_events_of_the_conditioning_row_with_the_others_raw_state() -> None:
     eligible = [np.ones(N, dtype=bool)]
-    a, b = [mask(10, 11, 12, 13)], [mask(10, 11, 12, 13)]
-    days = ev.count_pair("A", "B", {"A": a, "B": b}, eligible, unit="eligible_days")
-    events = ev.count_pair("A", "B", {"A": a, "B": b}, eligible, unit="cooled_events")
-    assert (days.a_n, events.a_n) == (4, 1)
+    # A raw days 10..13 cool to one event (10); B raw state holds on 12 only
+    members = {"A": [mask(10, 11, 12, 13)], "B": [mask(12, 100)]}
+    counts = ev.count_pair("A", "B", members, eligible)
+    assert (counts.a_n, counts.b_n) == (1, 2)
+    assert counts.a_with_b_n == 0  # B is not true on A's cooled event day 10
+    assert counts.b_with_a_n == 1  # B's cooled event on 12 sits on a raw A day; 100 does not
+    assert counts.cooccur_events == 1  # A and B on the same eligible day: day 12
+    members = {"A": [mask(10, 11, 12, 13)], "B": [mask(11)]}
+    assert ev.count_pair("A", "B", members, eligible).a_with_b_n == 0
+    members = {"A": [mask(10, 11)], "B": [mask(10, 11)]}
+    both = ev.count_pair("A", "B", members, eligible)
+    assert both.a_n == 1 and both.a_with_b_n == 1 and both.b_with_a_n == 1
+
+
+def test_sequence_b_is_raw_state_not_cooled_b_events() -> None:
+    # B raw days 101..104; its own cooldown would keep only 101, but a later A event still finds raw B on 112
+    b = mask(101, 102, 103, 104, 112)
+    a_events = mask(110)
+    assert where(ev.sequence_event_days(a_events, b, ALL, (1, 5))) == [112]
+    assert where(ev.sequence_event_days(mask(100), b, ALL, (1, 5))) == [101]
+
+
+def test_b_without_a_defaults_exclude_short_history_and_count_any_raw_a_day() -> None:
+    assert where(ev.b_without_prior_a(mask(50, 200), ALL, mask())) == [200]  # default exclude: 50 has < 120 prior sessions
+    assert where(ev.b_without_prior_a(mask(200), ALL, mask(80, 199))) == []  # any raw A day in 80..199
+    assert where(ev.b_without_prior_a(mask(200), ALL, mask(80))) == []  # 200 - 120 = 80 is the first day of the window
+    assert where(ev.b_without_prior_a(mask(200), ALL, mask(79))) == [200]
 
 
 def test_screen_pairs_covers_every_unordered_pair() -> None:
     members, eligible = _stocks(np.random.default_rng(3), n_stocks=5)
-    screens = ev.screen_pairs(["X", "Y", "Z", "W"], members, eligible, unit="eligible_days")
+    screens = ev.screen_pairs(["X", "Y", "Z", "W"], members, eligible)
     assert len(screens) == 6 and {(s.a, s.b) for s in screens} >= {("X", "Z"), ("Y", "W")}
     with pytest.raises(ValueError):
-        ev.screen_pairs(["X", "X"], members, eligible, unit="eligible_days")
+        ev.screen_pairs(["X", "X"], members, eligible)
 
 
 def _registration(two_b_main: str | None = "Y") -> dict:
     members, eligible = _stocks(np.random.default_rng(11))
     pool = ["X", "Y", "Z"]
-    screens = ev.screen_pairs(pool, members, eligible, unit="eligible_days")
+    screens = ev.screen_pairs(pool, members, eligible)
     return ev.build_registration(
         pool=pool,
         sequences=[("X", "Y"), ("X", "Z")],
         screens=screens,
         two_b_main=two_b_main,
-        unit="eligible_days",
-        truncated_history="exclude",
         mission_commit="abc",
     )
 
 
-def test_registration_marks_redundant_pairs_and_has_no_result_rows_for_them() -> None:
+def test_registration_marks_redundant_same_day_pairs_and_keeps_sequence_rows() -> None:
     record = _registration()
     status = {(r["a"], r["b"]): r["status"] for r in record["same_day_pairs"]}
     assert status["X", "Z"] == "redundant" and status["X", "Y"] == "registered"
     rows = record["sequence_rows"]
     assert len(rows) == 8 and {r["window"][0] for r in rows} == {1, 6, 21, 61}
-    assert {r["status"] for r in rows if r["b"] == "Z"} == {"redundant"}
-    assert record["counts"]["sequence_registered"] == 4 and record["contains_outcomes"] is False
+    # redundancy removes only the same-day row; the lagged sequence rows stay registered
+    assert {r["status"] for r in rows if r["b"] == "Z"} == {"registered"} and all(r["pair_redundant"] for r in rows if r["b"] == "Z")
+    assert record["counts"]["sequence_registered"] == 8 and record["contains_outcomes"] is False
     assert record["choices"]["two_b_main"] == "Y"
+    choices = record["choices"]
+    assert choices["b_without_a"]["window"] == "d-120..d-1" and choices["b_without_a"]["truncated_history"] == "exclude"
+    assert {"sequence_b", "screen_unit", "redundancy", "family", "two_way_year_seed", "inseparable_stocks"} <= set(choices)
 
 
 def test_registration_validates_inputs() -> None:
@@ -220,11 +245,9 @@ def test_registration_validates_inputs() -> None:
         _registration(two_b_main="not-a-pool-item")
     assert _registration(two_b_main=None)["choices"]["two_b_main"] is None
     members, eligible = _stocks(np.random.default_rng(11))
-    screens = ev.screen_pairs(["X", "Y"], members, eligible, unit="eligible_days")
+    screens = ev.screen_pairs(["X", "Y"], members, eligible)
     with pytest.raises(ValueError):
-        ev.build_registration(
-            pool=["X", "Y", "Z"], sequences=[], screens=screens, two_b_main=None, unit="eligible_days", truncated_history="exclude", mission_commit="abc"
-        )
+        ev.build_registration(pool=["X", "Y", "Z"], sequences=[], screens=screens, two_b_main=None, mission_commit="abc")
     with pytest.raises(KeyError):
         ev.sequence_rows([("X", "Q")], {})
 
