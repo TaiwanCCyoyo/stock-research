@@ -75,8 +75,8 @@ def test_sampling_is_seeded_prefers_distinct_stocks_and_pages_are_self_contained
         return {code: walk(int(code)) for code in batch}
 
     codes = ["11", "12", "13", "14", "15", "16"]
-    pools, seen, scanned = charts.scan_pools(codes, load, pool_target=10_000, chunk=3, per_stock=3)
-    again, _, _ = charts.scan_pools(codes, load, pool_target=10_000, chunk=3, per_stock=3)
+    pools, seen, scanned, rates = charts.scan_pools(codes, load, pool_target=10_000, chunk=3, per_stock=3)
+    again, _, _, _ = charts.scan_pools(codes, load, pool_target=10_000, chunk=3, per_stock=3)
     assert scanned == 6 and pools == again
     first = charts.choose(pools, 5)
     assert first == charts.choose(pools, 5) and first != charts.choose(pools, 5, seed=1)
@@ -84,6 +84,7 @@ def test_sampling_is_seeded_prefers_distinct_stocks_and_pages_are_self_contained
         if len({c.code for c in pools[(type_id, polarity)]}) >= 5:
             assert len({c.code for c in chosen}) == len(chosen) == 5
     subset = {key: value[:1] for key, value in first.items()}
-    page = charts.render_html(subset, lambda code: detector_frame(code, walk(int(code))), {"種子": charts.SEED}, seen)
+    page = charts.render_html(subset, lambda code: detector_frame(code, walk(int(code))), {"種子": charts.SEED}, seen, rates)
     assert "<svg" in page and "http" not in page and "src=" not in page and "<script" not in page
-    assert all(f"id='{t}'" in page for t in charts.TYPE_IDS)
+    assert all(f"id='{t}'" in page for t in charts.TYPE_IDS) and page.count("平均每檔每年約") == len(charts.TYPE_IDS)
+    assert set(rates) == set(charts.TYPE_IDS) and all(r >= 0 for r in rates.values())

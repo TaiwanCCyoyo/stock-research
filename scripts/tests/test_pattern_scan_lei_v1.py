@@ -186,6 +186,20 @@ def test_reclaim_must_come_within_n_ca_bars_after_c() -> None:
     assert miss.failed_rule == "reclaim_window" and miss.decision_day == detail(miss)["c"] + 3
 
 
+def test_rebound_is_measured_after_the_structure_is_confirmed() -> None:
+    # A is confirmed at 102.2 (range 2.4 ATR, which alone would have passed); afterwards the highest High is
+    # 101.2, a rebound of only 1.4 ATR over A (99.8): the 2B fails on `rebound` and nothing else.
+    rows = [*zigzag([112.0, 100.0, 102.0]), (101.0, 101.2, 100.8, 101.0), (99.0, 99.2, 98.8, 99.0), (101.0, 101.2, 100.8, 101.0)]
+    bars = bars_from_ohlc(rows)
+    assert not fired(two_b.scan(bars))
+    misses = {(m.subtype_id, m.failed_rule) for m in two_b.near_misses(bars)}
+    assert {(cell("bottom", "strict", 5, 3), "rebound"), (cell("bottom", "loose", 5, 3), "rebound")} <= misses
+    ok = [*zigzag([112.0, 100.0, 102.0]), (101.0, 101.4, 100.8, 101.0), (99.0, 99.2, 98.8, 99.0), (101.0, 101.2, 100.8, 101.0)]  # 1.6 ATR
+    assert cell("bottom", "loose", 5, 3) in fired(two_b.scan(bars_from_ohlc(ok)))
+    top = two_b.scan(bars_from_ohlc(mirror(rows)), "top")
+    assert not fired(top) and any(m.failed_rule == "rebound" for m in two_b.near_misses(bars_from_ohlc(mirror(rows)), "top"))
+
+
 def test_no_event_without_a_reclaim() -> None:
     assert not fired(two_b.scan(bars_from_ohlc(bounce_rows(7, [96.0], [96.5, 97.0, 97.5, 98.0, 98.5, 99.0]))))
 

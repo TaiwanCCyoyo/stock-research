@@ -53,7 +53,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         run = scratch_runs.open_run(TASK, args.run)
     started = time.monotonic()
     with run:
-        pools, seen, scanned = charts.scan_pools(
+        pools, seen, scanned, rates = charts.scan_pools(
             codes,
             load,
             seed=args.seed,
@@ -70,8 +70,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             "EMA120": "共用資料只到 EMA60，EMA120 在偵測器內另算（種子為第一個有效收盤，之後再暖機 240 個交易日才採用）",
             "不成立例子": "差一點的例子 = 只有一條規則沒過，圖下方標明是哪一條；判斷日 = 該規則被確認沒過的那天收盤",
         }
+        for type_id, rate in rates.items():
+            LOGGER.info("%s median raw events per stock per year = %.2f", type_id, rate)
         target = run.path / "examples.html"
-        target.write_text(charts.render_html(chosen, lambda code: charts.detector_frame(code, load([code])[code]), summary, seen), encoding="utf-8")
+        target.write_text(charts.render_html(chosen, lambda code: charts.detector_frame(code, load([code])[code]), summary, seen, rates), encoding="utf-8")
         if run.record["state"] == "running":  # a resumed, already complete run only gets its page replaced
             run.mark("complete")
     for (type_id, polarity), cases in sorted(chosen.items()):

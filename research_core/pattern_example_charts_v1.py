@@ -349,11 +349,12 @@ def scan_pools(
     chunk: int = 20,
     per_stock: int = 4,
     progress: Callable[[int, int], None] | None = None,
-) -> tuple[dict[tuple[str, str], list[Case]], dict[tuple[str, str], int], int]:
+) -> tuple[dict[tuple[str, str], list[Case]], dict[tuple[str, str], int], int, dict[str, float]]:
     """Go through `codes` in a seeded random order until every (type, polarity) pool is full.
 
     `load` returns the prepared rows (DatetimeIndex, OHLC, Quality, VolumeLots) of each code of
-    a chunk on the common calendar. Returns (pools, hits seen per key in the scanned stocks, stocks scanned).
+    a chunk on the common calendar. Returns (pools, hits seen per key in the scanned stocks, stocks scanned,
+    median raw events per stock per year for each type, from the detector events only).
     """
     order = [codes[int(i)] for i in np.random.default_rng(seed).permutation(len(codes))]
     thin_rng = np.random.default_rng([seed, 1])
@@ -361,11 +362,20 @@ def scan_pools(
     pools: dict[tuple[str, str], list[Case]] = {key: [] for key in keys}
     seen = dict.fromkeys(keys, 0)
     scanned = 0
+    per_year: dict[str, list[float]] = {t: [] for t in TYPE_IDS}
     for begin in range(0, len(order), chunk):
         batch = order[begin : begin + chunk]
         prepared = load(batch)
         for code in batch:
-            cases = collect_cases(code, detector_frame(code, prepared[code]))
+            frame = detector_frame(code, prepared[code])
+            cases = collect_cases(code, frame)
+            years = (frame.index[-1] - frame.index[0]).days / 365.25
+            counts = dict.fromkeys(TYPE_IDS, 0)
+            for case in cases:
+                if case.polarity == "pos":
+                    counts[case.type_id] += 1
+            for type_id, count in counts.items():
+                per_year[type_id].append(count / years)
             for case in cases:
                 seen[(case.type_id, case.polarity)] += 1
             for case in thin(cases, thin_rng, per_stock):
@@ -375,7 +385,7 @@ def scan_pools(
             progress(scanned, len(order))
         if all(len(pools[key]) >= pool_target for key in keys):
             break
-    return pools, seen, scanned
+    return pools, seen, scanned, {t: float(np.median(v)) for t, v in per_year.items()}
 
 
 def choose(pools: dict[tuple[str, str], list[Case]], per_type: int, seed: int = SEED) -> dict[tuple[str, str], list[Case]]:
@@ -485,7 +495,11 @@ STYLE = (
 
 
 def render_html(
-    chosen: dict[tuple[str, str], list[Case]], frames: Callable[[str], pd.DataFrame], summary: dict[str, object], seen: dict[tuple[str, str], int]
+    chosen: dict[tuple[str, str], list[Case]],
+    frames: Callable[[str], pd.DataFrame],
+    summary: dict[str, object],
+    seen: dict[tuple[str, str], int],
+    rates: dict[str, float] | None = None,
 ) -> str:
     """One self-contained HTML page: overview table first, then each type with its charts."""
     parts = [
@@ -504,6 +518,10 @@ def render_html(
     cache: dict[str, pd.DataFrame] = {}
     for type_id, title in TYPES:
         parts.append(f"<h2 id='{type_id}'>{html.escape(title)}</h2>")
+        if rates is not None:
+            parts.append(
+                f"<p class='note'>出現頻率：掃過的股票裡，平均每檔每年約 {rates[type_id]:.1f} 次（取各檔的中位數，只算偵測器的成立事件、不含冷卻）。</p>"
+            )
         for polarity, heading in (("pos", "系統認為成立"), ("neg", "系統認為不成立（差一點）")):
             cases = chosen.get((type_id, polarity), [])
             parts.append(f"<h3>{heading}（{len(cases)} 張）</h3>")

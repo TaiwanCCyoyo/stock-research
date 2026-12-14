@@ -4,8 +4,8 @@ Bottom view (the top 2B is the exact mirror, with highs and lows swapped):
   A = a confirmed bottom structure's level (X's Low), known at its `z`.
   C = the first bar after A's `z` whose Low is below A's level (an intraday break is enough;
       A is not invalidated by C's own close).
-  B = the bar with the highest High from A.x+1 to C-1 (the latest one on ties).
-  Rules: rebound B.High - A >= 1.5 * ATR14 at A.x (`rebound`); C within n_BC bars of B
+  B = the bar with the highest High from A.z+1 to C-1 (after A's confirmation; latest on ties).
+  Rules: rebound B.High - A >= 1.5 * ATR14 at A.x, measured only over those later bars (`rebound`); C within n_BC bars of B
   (`bc_window`, n_BC in 3/5/10); the first close above A within C+1..C+n_CA (`reclaim_window`,
   n_CA in 2/3/5); B is not a structure: strict = no confirmed top structure inside A..C
   (`b_is_structure`), loose = the rebound A.x -> B spans at most 8 kept bars (`bounce_too_long`).
@@ -79,8 +79,10 @@ def _bases(bars: Bars, ss: StructureSet, side: str) -> list[_Base]:
         c = a.z + 1 + int(beyond[0])
         if c - a.x < 2 or not bars.complete(a.x, c):
             continue
-        window = hi[a.x + 1 : c]
-        b = a.x + 1 + int(len(window) - 1 - np.argmax(window[::-1]))
+        window = hi[a.z + 1 : c]  # only bars after A's confirmation: the structure's own range is not a rebound
+        if not len(window):
+            continue
+        b = a.z + 1 + int(len(window) - 1 - np.argmax(window[::-1]))
         recover = []
         for n_ca in CA_GRID:
             stop = min(c + n_ca, n - 1)
