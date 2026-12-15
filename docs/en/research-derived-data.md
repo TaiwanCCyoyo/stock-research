@@ -207,6 +207,43 @@
 - **與 PR17 的關係**：公式逐條沿用 `hhhl_variants_daily.calculate_daily_features` 與 `pattern_scan_daily_values_v1.calculate_common_values`，能直接重用的 helper（週線訊號、窗口布林、量價分布、支撐壓力）直接呼叫，原檔不改。`scripts/tests/test_daily_conditions_v1.py` 以合成資料（含缺值列、漲停日、零振幅 K 線）逐格對原函式比對，另驗證截斷未來列不改變任何較早的值。**真實資料**：`uv run python -m scripts.check_daily_conditions` 以 PR17 鎖住的世代 `2026-10-15-20261015T161626Z`、截止日 2026-10-12、PR17 核准的 4,110 日日曆重算，與 PR17 存的 `parts/<id>/common_values.parquet` 逐格比較（數值、NaN 位置，以及用 PR17 切點換算的旗標）。2026-10-22 全部 1,942 檔、7,981,620 列逐格比較，**0 差異**（1,134.5 秒，單程序）。
 - **實測（2026-10-22，本機有其他研究程序同時執行，數字偏保守）**：隨機 100 檔、326,178 列，技術指標計算 11.9 秒、條件值 13.7 秒（每檔約 0.14 秒）；推算全市場 `update` 增加約 5 分鐘。zstd 後每列約 121 bytes，推算全市場約 0.8 GB，每個世代由約 1.9 GB 增至約 2.7 GB（推算，第一次含本表的 `update` 後以實測更新）。BB 百分位的 rolling apply 與量價分布逐列迴圈是主要耗時，之後若成為瓶頸再改寫並對本表做逐格等值檢查。
 
+**每日型態狀態（`pattern-state.v1`，家族 `pattern-state-v1`，程式已建、尚未發布）。** 每股每個交易日、PR17 型態掃描 v1 的 12 個 detector（H1、B1–B4、R1–R3、P1、L1–L3）各自「當日收盤時」的狀態，只用當日以前的資料（`research_core/pattern_state_v1.py`，`python -m scripts.pattern_state`）。
+
+**為什麼是新家族，而不是 `adjusted-daily-v1` 的新表。**
+
+- 上面「不放的」與擴充規則 6 把 K 線型態旗標留在研究。本資料不是新的研究假設，而是 PR17 已凍結、已有完成結果的 detector；owner 的 roadmap S3 明確要求「新共用家族」，所以是照規則 6 的例外，不是繞過。
+- 定義週期不同：型態 detector 有自己的版本（`pattern-state.v1`），改 detector 要開新家族；價格家族改價格定義。綁在一起會讓任一邊的變動都重建對方。
+- 成本：20 檔探測外推全市場約 43 分鐘（4 workers）至 2.1 小時（串行），比 `adjusted-daily-v1` 整個 `update`（約 13 分鐘）還長，不能併入平日 20:30 那一次。
+- 依賴方向單向：型態狀態讀 `adjusted-daily-v1` 的某個世代，`status.json` 記下所讀世代 id、`asof` 與 `status_sha256`。
+
+**檔案**（`<root>/derived/pattern-state-v1/generations/<id>/`，Parquet zstd，依 `Code, Date` 排序，每檔一個 row group；列範圍為各股第一筆到最後一筆官方報價，日曆前後的填充列不存）：
+
+| 檔案                            | 一列是                               | 欄位                                                                                                                                                                                                      |
+| ------------------------------- | ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pattern_state_daily.parquet`   | 一檔股票一個交易日                   | `Code`, `Date`，加 `B1`（型態聯集）與 `B1:B1a`、`B1:B1b`…（子型態，與 PR17 `pattern_states` 欄名相同）共 12 個型態、30 個 int8 欄，值 `1` 成立、`0` 不成立、`-1` 未知                                     |
+| `pattern_events.parquet`        | 一個 detector 在一天成立（原始候選） | `Code`, `confirmed_at`（= 該日，當日收盤可知）, `pattern_id`, `subtype_id`, `window_start_date`, `pivot`, `support`, `lower`, `subtype_retained`, `union_day_retained`（PR17 的 20 日冷卻旗標，只看過去） |
+| `pattern_unknown_spans.parquet` | 連續且原因相同的未知區間             | `Code`, `pattern_id`, `subtype_id`, `start_date`, `end_date`, `reason`（detector 自己的原因字串，例如 `incomplete_cup_search`）                                                                           |
+
+- **為什麼用寬表而不是「股票 × 日 × 型態」長表**：擴充規則 5（每天一列放寬表、事件放長表）；長表約 1 億列且幾乎全是 0。`read_states(path, long=True)` 需要時展開成 `Code, Date, pattern, state`。
+- **何時可知**：第 t 日的狀態只由第 t 日以前（含）的列算出，`confirmed_at` 就是該日；測試把序列在多個位置截斷，檢查之前的每個狀態、事件與已結束的未知區間完全不變，並檢查只改未來價格不改過去狀態。
+- **缺值**：`-1` 是未知（暖機、回看視窗內有缺列或無效列），不是 0。日期缺報價的列（停牌、缺資料）仍在表內，某些 detector 對這種列給的是它自己的已知 `0`（與 PR17 相同）；需要時用 `adjusted-daily-v1` 的 `Quality` 另外判斷。
+- **不含**：資格門檻（`base_eligible`）、跨股排名、控制組、任何未來報酬或結果標籤。這些仍是各研究自己的覆蓋層。事件表保留 PR17 原始（未冷卻）候選與兩個冷卻旗標；`details_json`（含 H1 的來源事件）不存，要的話用 `compute_stock(..., detail=True)` 重算。
+- **時點：三件事要分開看**。（1）**公式有沒有偷看未來**：測試把 detector 輸入截斷，只能證明公式不往後看；它不證明價格序列本身是當時可知的。（2）**單一整段 as-of 截止**：`read_adjusted_daily(..., as_of=截止日)` 鎖定的是「截止日當天已知的還原歷史」，但整段歷史是用截止日那一版的除權息一次還原；裡面每個較早的 t0，其還原價與公司行為版本不一定等於 t0 當時的版本，所以不能說每個 t0 都是逐日時點資料（PIT）。（3）**最新世代的表**：用最新世代還原價算的狀態，之後的除權息會改寫整段歷史，過去某日的狀態可能和當時不同，不是逐日 PIT 輸入。要固定截止日，先用 `as_of=` 取價再呼叫 `pattern_state_v1.compute_stock`，不要截斷最新表；要逐日 PIT 必須另行逐日重建。
+- **與 PR17 的關係**：detector、指標準備、冷卻全部直接呼叫 PR17 原模組，沒有複製。對照：`uv run python -m scripts.pattern_state compare --reference <parts 目錄> [--codes … | --all --workers 4] [--expect-fingerprint <sha>]` 以釘住的世代 `2026-10-15-20261015T161626Z`、截止日 2026-10-12 重算，與 PR17 存的 `pattern_states`、`detector_unknowns`、`raw_events` 逐列比較（狀態、未知原因、事件的日期／子型態／窗口起點／`pivot`／`support`／`lower` 浮點完全相等／`details_json`／冷卻旗標）。不比較 `event_id`、`definition_id`、`input_id`、`base_eligible`、`eligibility_reason`（PR17 的執行身分與資格覆蓋層，不是 detector 輸出）。**參考來源與身分**：正式全市場核對 `compare --all` 只接受「已核實的執行身分」（parts 旁的 `phase-stock-result.json` 逐檔相符）或事先釘住並明確傳入的 `--expect-fingerprint <sha>`（指紋相符），兩者皆無就拒絕（非 0）；傳了 `--expect-fingerprint` 但指紋不同，任何模式都拒絕。探測（`--codes` 或預設 20 檔）可接受沒有身分的目錄，但輸出的 `reference.verification` 為 `unverified` 並附聲明，不能當正式等價證據。`compare` / `measure` 必須用 `--reference <parts 目錄>` 明確指定 PR17 參考（沒有預設位置），並在比對前（`research_core/pattern_state_reference_v1.py`）逐檔雜湊成清單（相對檔名、大小、SHA-256）再雜湊成「參考指紋」；若 parts 旁有該次執行的 `phase-stock-result.json`，要求 parts 的股票與各檔 SHA-256 完全等於它列的（`prices.parquet` 已依 `own-price-retirement-receipt.json` 退場，改核對退場計畫列的摘要），不符就拒絕比對。輸出會記錄參考指紋、執行身分（`input_id`、`source_id`）、程式 HEAD、所讀價格世代、截止日與世代 `status_sha256`。**現有 1,942 檔證據的來源**：本機主 checkout 的 `D:/Project/stock-research/.tmp/pattern-scan-execution/full-2010-20261016-retention-v3/parts`（27,188 檔、4,535,163,557 bytes，指紋 `d8b23bcf0b33f3e20fcd2649f4cf6a835e04274be3f4f6233305d747d2825a60`，雜湊約 113 秒，執行身分核對通過：1,942 檔、`input_id` 5c48eb99…、`source_id` a3cfc677…；價格世代 `2026-10-15-20261015T161626Z`，截止日 2026-10-12）。**這份 parts 目前只在該 `.tmp`（被 Git 忽略的本機拋棄區）內，尚未移交到受管位置**；乾淨 checkout 或雲端無法重查，指紋只能讓人確認「同一份」。結果：20 檔探測名單 12 個型態全部相同（2,261,805 個狀態格、250,151 個未知列、34,347 個事件，0 差異）；全部 1,942 檔（`compare --reference <parts 目錄> --all --workers 4`，2,082 秒）12 個型態全部相同：223,215,825 個狀態格、20,149,346 個未知列、3,364,780 個事件，0 差異。
+- **實測（2026-12-14，20 檔探測，20 邏輯核心、64 GB 的機器，其間無生產者寫入）**：
+
+| 項目                     | 串行 1 worker         | 2 workers        | 4 workers        |
+| ------------------------ | --------------------- | ---------------- | ---------------- |
+| wall                     | 77.3 秒（3.87 秒/檔） | 42.4 秒（1.82×） | 26.6 秒（2.91×） |
+| 外推 1,942 檔            | 約 2.1 小時           | 約 69 分鐘       | 約 43 分鐘       |
+| 每個程序峰值 working set | 209 MB                | 164–172 MB       | 148–168 MB       |
+| 結果與串行相同           | -                     | 三個檔案值相同   | 三個檔案值相同   |
+
+串行時各階段加總：B1 27.0 秒、H1 16.7 秒、B3 12.6 秒、指標準備 9.0 秒、P1 4.1 秒、R1 2.1 秒、其餘每項不到 1 秒，讀價格 1.9 秒、寫檔 0.2 秒。輸出 3 個檔共 1.57 MB／20 檔，外推全市場約 150 MB。程序讀取量（Windows 程序計數器，含快取，不是實體磁碟）：串行 253 MB；worker 數越多越大（483 MB、942 MB），因為每批次都重讀同一世代的 actions；寫入量約 1.6 MB。
+
+- **每日增量**：沒有捷徑。每個世代的還原價可能整段改寫（`adjusted-daily-v1` 也是每次整段重算），所以型態狀態也整個世代重建，約等於上面的全量成本。另以 20 檔、尾端 1,000 與 1,500 個 session 重算，最後 20 個交易日的狀態與完整重算全部相同（40 次檢查 0 個狀態欄不同），但事件表在 10 次檢查中不同，所以不採用尾端重算。結論：放在 `adjusted-daily-v1` 更新之後另跑，不併入 20:30 那次；之後可用 `technical_daily_v1` 的精簡版指標與 B1、H1 的熱點最佳化降低成本，每次最佳化都要重做上述與 PR17 的逐列比對。
+- **發布**：本 PR 只含程式、測試、契約與量測，沒有寫入 `derived/`。`update`（單一 writer、鎖、原子切換 `current.json`、hold／prune）依 `adjusted-daily-v1` 的做法，在 owner 合併後另做，才會有可讀的世代。
+
 ### 共用資料的擴充規則
 
 這些規則適用於所有維護中的共用家族；新 session 要放資料到共用區、或幫既有家族加欄位時照做。
