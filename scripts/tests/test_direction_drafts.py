@@ -333,9 +333,11 @@ def check_gate(draft: Draft) -> list[str]:
         errors.append("GATE: stage is agreed but owner_purpose is still pending")
     section = draft.sections.get("⑧", "")
     for choice in draft.front.get("open_choices") or []:
-        line = next((ln for ln in section.splitlines() if re.search(rf"\b{re.escape(str(choice))}\b", ln) and "- [" in ln), None)
-        if line is None or not line.lstrip().startswith("- [x]") or not has_url(line):
-            errors.append(f"GATE: stage is agreed but ⑧ choice {choice} is not ticked with a source link")
+        line = next((ln for ln in section.splitlines() if re.search(rf"\b{re.escape(str(choice))}\b", ln) and ln.lstrip().startswith("- ")), None)
+        ticked = line is not None and line.lstrip().startswith("- [x]") and has_url(line)
+        decided = line is not None and re.match(rf"-\s+{re.escape(str(choice))}\s*決定[：:]\s*\S", line.lstrip()) and PENDING not in line
+        if not (ticked or decided):
+            errors.append(f"GATE: stage is agreed but ⑧ choice {choice} has neither a `- [x]` source link nor a `- {choice} 決定：…` record")
     return errors
 
 
@@ -852,6 +854,24 @@ def test_closeout_rejects_delivery_column_inside_frozen_draft(tmp_path: Path) ->
     assert edited != text
     draft.write_text(edited, encoding="utf-8")
     assert any("frozen draft" in e for e in validate_draft(draft, root))
+
+
+@pytest.mark.parametrize(
+    ("choice", "ok"),
+    [
+        ("- C1 決定：固定觀察點 L20；放棄 L10，因為太短", True),
+        ("- [x] C1 固定觀察點 L20 —— 來源 https://example.invalid/pull/1#c3", True),
+        ("- C1 待確認", False),
+        ("- C1 決定：", False),
+        ("- C1 決定：待確認", False),
+        ("- [ ] C1 固定觀察點 L20", False),
+    ],
+)
+def test_agreed_choice_accepts_decision_or_tick_but_not_pending(tmp_path: Path, choice: str, ok: bool) -> None:
+    root, draft, _ = agreed_copy(tmp_path)
+    text = re.sub(r"^- \[x\] C1.*$", choice, draft.read_text(encoding="utf-8"), flags=re.M)
+    draft.write_text(text, encoding="utf-8")
+    assert (validate_draft(draft, root) == []) is ok
 
 
 def test_fixture_drafts_are_text_files_without_python_modules() -> None:
