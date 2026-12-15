@@ -11,7 +11,9 @@ chains where exactly that rule fails.
 Every bar from L1's low X to the breakout (or to the 60-session deadline of a no-breakout near
 miss) must be valid: each structure is internally gap-free, but the stretches between them are
 not, so a chain that would complete only by stitching over a missing bar is unknown (state -1,
-reason `missing_or_invalid_bar_in_pattern`), never an event and never a near miss.
+reason `missing_or_invalid_bar_in_pattern`), never an event and never a near miss. The same holds
+when the 60-session deadline is reached with no visible breakout but the chain contains a missing
+bar (written on the deadline day): only a fully observed chain without a breakout is a 0.
 """
 
 from __future__ import annotations
@@ -94,9 +96,13 @@ def _candidates(bars: Bars, ss: StructureSet) -> tuple[list[DetectorEvent], list
             if deadline >= n or (tb is not None and tb <= deadline):
                 continue
             hit = next((l1 for l1 in l1s if all(_chain_flags(ss, l1, t, l2, deadline))), None)
-            if hit is not None and bars.complete(hit.x, deadline):
-                misses.append(NearMiss(PATTERN_ID, "LW", deadline, "no_breakout_in_60", hit.x, _event(hit, t, l2, deadline).details))
-                break
+            if hit is None:
+                continue
+            if not bars.complete(hit.x, deadline):
+                unknown.append(deadline)  # a missing bar may hide the breakout: not a proven negative
+                continue
+            misses.append(NearMiss(PATTERN_ID, "LW", deadline, "no_breakout_in_60", hit.x, _event(hit, t, l2, deadline).details))
+            break
     return events, misses, unknown
 
 

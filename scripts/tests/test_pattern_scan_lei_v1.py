@@ -125,6 +125,21 @@ def test_w_bottom_does_not_stitch_across_a_missing_bar_between_structures() -> N
     assert not w_bottom.scan(mid).events
 
 
+def test_w_bottom_no_visible_breakout_with_a_gap_in_the_chain_is_unknown_not_false() -> None:
+    rows = [*zigzag([110.0, 100.0, 110.0, 101.0, 109.0]), *[(109.0, 109.4, 108.6, 109.0)] * 70]
+    clean = bars_from_ohlc(rows)
+    (miss,) = [m for m in w_bottom.near_misses(clean) if m.failed_rule == "no_breakout_in_60"]
+    deadline, l2_z = miss.decision_day, detail(miss)["l2_z"]
+    assert w_bottom.scan(clean).states[deadline, 0] == 0  # fully observed, no breakout: a proven negative
+    for hole in (l2_z + 1, deadline - 1):
+        gapped = bars_from_ohlc(rows, gaps=(hole,))
+        result = w_bottom.scan(gapped)
+        assert not result.events and result.states[deadline, 0] == -1 and (result.states == -1).sum() == 1
+        assert result.unknown_reasons == (("LW", deadline, "missing_or_invalid_bar_in_pattern"),)
+        assert not [m for m in w_bottom.near_misses(gapped) if m.failed_rule == "no_breakout_in_60"]
+        assert_same_day_truncation(lambda b: w_bottom.scan(b), rows, (hole,), hole)
+
+
 def test_w_bottom_requires_a_second_bottom_not_below_the_first() -> None:
     bars = bars_from_ohlc(zigzag([110.0, 100.0, 110.0, 98.0, 112.0]))
     assert not w_bottom.scan(bars).events
@@ -244,7 +259,7 @@ def test_a_missing_bar_between_c_and_the_reclaim_is_unknown_never_stitched(side:
     result = two_b.scan(mid, side)
     assert not fired(result)
     assert cell(side, "strict", 5, 3) in unknown_cells(result) and cell(side, "loose", 5, 3) in unknown_cells(result)
-    assert {sid for sid, d, _ in result.unknown_reasons if d == len(rows) - 1} == unknown_cells(result)
+    assert {sid for sid, d, _ in result.unknown_reasons if d == C_BAR + 1} == unknown_cells(result)  # on the first missing bar itself
     assert (result.states == -1).sum() == len(result.unknown_reasons)
     assert not two_b.near_misses(mid, side)  # an undeterminable case is never a negative example
 
@@ -262,6 +277,31 @@ def test_a_missing_bar_before_a_late_reclaim_or_before_the_deadline_is_unknown()
     # a reclaim that arrives before the missing bar still counts (the later hole is past the event)
     early = two_b.scan(bars_from_ohlc(bounce_rows(7, [96.0], [101.0, 101.5, 102.0]), gaps=(C_BAR + 3,)))
     assert cell("bottom", "strict", 5, 3) in fired(early)
+
+
+def assert_same_day_truncation(scan_fn: Any, rows: list[tuple[float, float, float, float]], gaps: tuple[int, ...], start: int) -> Any:
+    """Extend the data one bar at a time: every already decided day keeps its state and its reason."""
+    full = scan_fn(bars_from_ohlc(rows, gaps=gaps))
+    full_reasons = {(sid, day): why for sid, day, why in full.unknown_reasons}
+    for end in range(start, len(rows)):
+        cut = scan_fn(bars_from_ohlc(rows[: end + 1], gaps=tuple(g for g in gaps if g <= end)))
+        assert np.array_equal(cut.states[: end + 1], full.states[: end + 1]), end
+        assert {(sid, day): why for sid, day, why in cut.unknown_reasons} == {k: v for k, v in full_reasons.items() if k[1] <= end}, end
+    return full
+
+
+@pytest.mark.parametrize("side", ["bottom", "top"])
+@pytest.mark.parametrize(
+    ("reclaim", "gap_offset"),
+    [([97.0, 101.0], 1), ([96.5, 97.0, 98.0, 101.0, 101.5], 2), ([96.5, 97.0, 97.5, 98.0, 98.5, 99.0], 1), ([96.5, 97.0, 97.5, 98.0, 98.5, 99.0], 2)],
+)
+def test_unknown_sits_on_the_first_missing_bar_and_never_moves_with_later_data(side: str, reclaim: list[float], gap_offset: int) -> None:
+    rows = bounce_rows(7, [96.0], reclaim)
+    rows = rows if side == "bottom" else mirror(rows)
+    gap = C_BAR + gap_offset
+    full = assert_same_day_truncation(lambda b: two_b.scan(b, side), rows, (gap,), gap)
+    assert unknown_cells(full) and {day for _, day, _ in full.unknown_reasons} == {gap}
+    assert (full.states[gap] == -1).any() and not (full.states[gap + 1 :] == -1).any()
 
 
 def test_deviation_flavor_needs_the_close_at_c_below_half_of_sma240() -> None:

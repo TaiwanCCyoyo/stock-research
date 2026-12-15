@@ -13,7 +13,9 @@ Bottom view (the top 2B is the exact mirror, with highs and lows swapped):
   (`b_is_structure`), loose = the rebound A.x -> B spans at most 8 kept bars (`bounce_too_long`).
   Event day = the reclaim close. Bottom variants also have a deviation flavor: the close at C
   is at most 0.5 * SMA240 (`deviation`). When several A's give the same subtype/day the most
-  recent A wins. A near miss is a candidate with exactly one rule false (decision day = the
+  recent A wins. An unknown (missing bar after C) is written on the first missing bar itself, a date fixed
+  as soon as that bar exists, so adding later bars never moves or rewrites an already decided day.
+  A near miss is a candidate with exactly one rule false (decision day = the
   reclaim close, or C + n_CA when there is none).
 """
 
@@ -58,6 +60,7 @@ class _Base:
     top_inside: bool
     kept_bounce: int
     recover: tuple[int, ...]  # reclaim close for n_CA = 2, 3, 5 (-1 none within n_CA; -2 not decidable yet; -3 a bar is missing first)
+    gap_day: tuple[int, ...]  # for -3 only: the first missing bar after C, the day the unknown is written on (else -1)
     deviation: bool
 
 
@@ -87,6 +90,7 @@ def _bases(bars: Bars, ss: StructureSet, side: str) -> list[_Base]:
             continue
         b = a.z + 1 + int(len(window) - 1 - np.argmax(window[::-1]))
         recover = []
+        gap_day = []
         for n_ca in CA_GRID:
             stop = min(c + n_ca, n - 1)
             hits = np.flatnonzero(cl[c + 1 : stop + 1] > level)
@@ -95,13 +99,19 @@ def _bases(bars: Bars, ss: StructureSet, side: str) -> list[_Base]:
             last_needed = reclaim if reclaim is not None else stop
             if last_needed > c and not bars.complete(c + 1, last_needed):
                 recover.append(_GAP)
-            elif reclaim is not None:
+                prefix = bars.invalid_prefix
+                gap_day.append(int(np.searchsorted(prefix, prefix[c + 1], side="right")) - 1)  # first missing bar from C+1
+                continue
+            gap_day.append(-1)
+            if reclaim is not None:
                 recover.append(reclaim)
             else:
                 recover.append(-1 if c + n_ca <= n - 1 else -2)  # -2: not decidable yet
         top_inside = any(s.x > a.x and s.z < c for s in other)
         deviation = side == "bottom" and bool(np.isfinite(sma240[c]) and bars.values("Close")[c] <= DEVIATION_MAX_RATIO * sma240[c])
-        result.append(_Base(a, c, b, (float(hi[b]) - level) / a.atr, top_inside, int(ss.kept_rank[b] - ss.kept_rank[a.x]), tuple(recover), deviation))
+        result.append(
+            _Base(a, c, b, (float(hi[b]) - level) / a.atr, top_inside, int(ss.kept_rank[b] - ss.kept_rank[a.x]), tuple(recover), tuple(gap_day), deviation)
+        )
     return result
 
 
@@ -158,7 +168,7 @@ def scan(bars: Bars, side: str = "bottom", structures: StructureSet | None = Non
         for i_ca, n_ca in enumerate(CA_GRID):
             if base.recover[i_ca] != _GAP:
                 continue
-            day = min(base.c + n_ca, len(bars) - 1)
+            day = base.gap_day[i_ca]  # the first missing bar: fixed once seen, so later data never moves it
             for mode in MODES:
                 for n_bc in BC_GRID:
                     others = {k: v for k, v in _rules(base, mode, n_bc, i_ca).items() if k != "reclaim_window"}
