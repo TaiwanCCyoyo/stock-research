@@ -49,7 +49,7 @@ TYPES: tuple[tuple[str, str], ...] = (
     ("S13", "確認的前低（1.5 倍 ATR 轉折低點）S13"),
 )
 TYPE_IDS = tuple(t for t, _ in TYPES)
-PROPOSAL_TYPES = frozenset({entry_rows.LS_ID, entry_rows.LP_ID})  # not in the merged #172 mission; pending its amendment
+PROPOSAL_TYPES = frozenset({entry_rows.LS_ID, entry_rows.LP_ID})  # rows added to the mission by #180; detector rules still await chart confirmation
 LINE_COLORS = {
     "SMA5": "#e07b00", "SMA10": "#b8860b", "SMA20": "#2f6fdb", "SMA60": "#7a3fc8", "SMA120": "#555555",
     "EMA20": "#3aa0c8", "EMA60": "#b04fa8", "EMA120": "#8a8a8a",
@@ -546,7 +546,8 @@ def render_html(
     follow = "、".join(html.escape(title) for t, title in TYPES if t not in PROPOSAL_TYPES)
     proposal = "、".join(html.escape(title) for t, title in TYPES if t in PROPOSAL_TYPES)
     parts.append(
-        f"<div class='note'><ul>{stamp}<li>依已合併 #172 的定義：{follow}</li><li>提案（待 mission 修訂，尚未是已合併的定義）：{proposal}</li></ul></div>"
+        f"<div class='note'><ul>{stamp}<li>依已合併 #172 的定義：{follow}</li>"
+        f"<li>提案（mission 已在 #180 列入這兩列，偵測規則仍待 owner 看圖確認）：{proposal}</li></ul></div>"
     )
     parts.append(
         "<p class='note'>怎麼看：每種型態有「系統認為成立」和「差一點、系統認為不成立」各 5 張。請只告訴我哪幾張<b>看起來不對</b>。"
@@ -559,11 +560,11 @@ def render_html(
     parts.append(f"<table><tr><th>型態</th><th>成立圖</th><th>不成立圖</th><th>掃過的股票中成立筆數</th><th>掃過的股票中差一點筆數</th></tr>{rows}</table>")
     cache: dict[str, pd.DataFrame] = {}
     for type_id, title in TYPES:
-        tag = "（提案，待 mission 修訂）" if type_id in PROPOSAL_TYPES else ""
+        tag = "（提案，待看圖確認）" if type_id in PROPOSAL_TYPES else ""
         parts.append(f"<h2 id='{type_id}'>{html.escape(title)}{tag}</h2>")
         if rates is not None:
             parts.append(
-                f"<p class='note'>出現頻率：本次掃描股票的每檔每年中位數約 {rates[type_id]:.1f} 次（只算偵測器的成立事件、不含冷卻；不外推到全體股票）。</p>"
+                f"<p class='note'>出現頻率：掃描樣本中每檔每年中位數約 {rates[type_id]:.1f} 次（只算偵測器的成立事件、不含冷卻；不外推到全體股票）。</p>"
             )
         for polarity, heading in (("pos", "系統認為成立"), ("neg", "系統認為不成立（差一點）")):
             cases = chosen.get((type_id, polarity), [])

@@ -89,7 +89,11 @@ def main(argv: Sequence[str] | None = None) -> int:
                 summary,
                 seen,
                 rates,
-                {"程式版本（commit）": code_commit(), "產生時間": datetime.now().astimezone().isoformat(timespec="seconds")},
+                {
+                    "程式版本（commit）": code_commit(),
+                    "產生時間": datetime.now().astimezone().isoformat(timespec="seconds"),
+                    "適用範圍": "只對應上列 commit 與共用資料世代；舊版例圖與舊頻率數字不作為本版證據",
+                },
             ),
             encoding="utf-8",
         )

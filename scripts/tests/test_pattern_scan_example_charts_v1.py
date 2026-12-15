@@ -92,7 +92,8 @@ def test_sampling_is_seeded_prefers_distinct_stocks_and_pages_are_self_contained
         all(f"id='{t}'" in page for t in charts.TYPE_IDS)
         and page.count("每檔每年中位數約") == len(charts.TYPE_IDS)
         and "平均每檔" not in page
-        and "提案（待 mission 修訂" in page
+        and "提案（mission 已在 #180 列入" in page
+        and "掃描樣本中每檔每年中位數" in page
         and "id='LS_bottom'" in page
     )
     assert set(rates) == set(charts.TYPE_IDS) and all(r >= 0 for r in rates.values())
