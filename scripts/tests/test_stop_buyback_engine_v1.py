@@ -662,3 +662,34 @@ def test_buyback_status_separates_not_run_no_signal_and_data_ended() -> None:
     rows = pd.DataFrame(engine.event_rows(short, 1))
     out = engine.summarize(rows).query("buyback_id == 'K2'").iloc[0]
     assert out["n_buyback_data_ended"] == 1 and out["n_buyback_not_found"] == 0 and out["n_buyback"] == 0
+
+
+def test_formal_trigger_rate_excludes_cross_boundary_signal() -> None:
+    # signal on day 504, fill on 505: raw signal counts it, the formal trigger rate must not
+    moves = [100] * 503 + [92, 120, 120, 120]
+    series = build(moves, top={-5: 105.0})
+    evaluation = engine.evaluate_event(series, T0, None, m2_state="not_high", stop_ids=("S01",), buyback_ids=("K3",))
+    assert evaluation.stops["S01"].status == "triggered"
+    rows = pd.DataFrame(engine.event_rows(evaluation, "edge"))
+    out = engine.summarize(rows).query("buyback_id == 'none'").iloc[0]
+    assert out["trigger_rate"] == 0.0 and out["signal_rate_raw"] == 1.0
+    inside = pd.DataFrame([row(is_high=False, in_window=True, retained=False, exit_cat="exit_no_2x", m2_state="not_high")])
+    both = engine.summarize_group(pd.concat([pd.DataFrame(rows).query("buyback_id == 'none'"), inside]))
+    assert both["trigger_rate"] == 0.5 and both["signal_rate_raw"] == 1.0
+
+
+def test_summarize_requires_valid_m2_state_column() -> None:
+    rows = pd.DataFrame([row(kill=False, retained=True, exit_cat="no_exit")])
+    with pytest.raises(ValueError, match="m2_state"):
+        engine.summarize(rows.drop(columns=["m2_state"]))
+    with pytest.raises(ValueError, match="m2_state"):
+        engine.summarize_group(rows.drop(columns=["m2_state"]))
+    with pytest.raises(ValueError, match="invalid m2_state"):
+        engine.summarize(rows.assign(m2_state="bogus"))
+    with pytest.raises(ValueError, match="invalid m2_state"):
+        engine.summarize(rows.assign(m2_state=None))
+
+
+def test_event_evaluation_requires_m2_state() -> None:
+    with pytest.raises(TypeError):
+        engine.EventEvaluation(T0, None, {}, {})  # type: ignore[call-arg]

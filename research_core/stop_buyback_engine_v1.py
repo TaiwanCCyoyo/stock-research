@@ -243,7 +243,7 @@ class EventEvaluation:
     day_2: int | None
     stops: dict[str, StopOutcome]
     buybacks: dict[tuple[str, str], BuybackOutcome]
-    m2_state: str = "not_high"
+    m2_state: str
 
 
 def resolve_m2_state(day_2: int | None, m2_state: str | None) -> str:
@@ -744,7 +744,12 @@ def _quantiles(values: pd.Series) -> dict[str, float | None]:
 def summarize_group(group: pd.DataFrame) -> dict[str, Any]:
     """All M8 metrics for one (stop, buy-back) group; rates carry ``_lo``/``_hi`` bounds that
     treat unknown events as the worst/best case. Zero denominators give None, never 0."""
-    excluded_m2 = group["m2_state"] if "m2_state" in group.columns else pd.Series(None, index=group.index, dtype=object)
+    if "m2_state" not in group.columns:
+        raise ValueError("rows have no m2_state column; M2 state must be explicit for aggregation")
+    excluded_m2 = group["m2_state"]
+    invalid = sorted({repr(v) for v in excluded_m2[~excluded_m2.isin(M2_STATES)]})
+    if invalid:
+        raise ValueError(f"invalid m2_state value(s) in rows: {', '.join(invalid)}")
     n_m2_unknown, n_m2_censored = int(excluded_m2.eq("unknown").sum()), int(excluded_m2.eq("censored").sum())
     group = group.loc[~excluded_m2.isin(M2_EXCLUDED)]
     result: dict[str, Any] = {
@@ -762,7 +767,10 @@ def summarize_group(group: pd.DataFrame) -> dict[str, Any]:
     def put(name: str, value: tuple[float | None, float | None, float | None]) -> None:
         result[name], result[f"{name}_lo"], result[f"{name}_hi"] = value
 
-    put("trigger_rate", _rate(_count(g, stop_status="triggered"), _count(g, stop_status="unknown"), n))
+    # formal trigger = exit FILLED inside the window; a close signal whose fill is after the window is "no exit"
+    put("trigger_rate", _rate(_count(g, stop_status="triggered", in_window=True), _count(g, stop_status="unknown"), n))
+    # diagnostic only: raw close-signal rate, includes signals whose fill falls outside the window
+    put("signal_rate_raw", _rate(_count(g, stop_status="triggered"), _count(g, stop_status="unknown"), n))
     kill_true, kill_unknown = _count(high, kill=True), _count(high, kill=None)
     put("kill_rate", _rate(kill_true, kill_unknown, n_high))
     put("signal_before_2x_rate", _rate(_count(high, signal_before_2x=True), _count(high, signal_before_2x=None), n_high))
