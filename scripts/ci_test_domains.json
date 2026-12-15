@@ -566,6 +566,19 @@
                 "scripts/tests/test_strength_flag_counts_v1.py"
             ]
         },
+        "pattern_stops": {
+            "paths": [
+                "research_core/pattern_stops_events_v1.py",
+                "research_core/pattern_stops_grades_v1.py",
+                "research_core/pattern_stops_inference_v1.py",
+                "research_core/pattern_stops_alignment_v1.py"
+            ],
+            "tests": [
+                "scripts/tests/test_pattern_stops_events_v1.py",
+                "scripts/tests/test_pattern_stops_grades_v1.py",
+                "scripts/tests/test_pattern_stops_inference_v1.py"
+            ]
+        },
         "multi_timeframe_ma": {
             "paths": [
                 "research_core/multi_timeframe_ma_core_v1.py",
@@ -950,6 +963,9 @@
         "scripts/tests/test_pattern_scan_summary_store_v1.py",
         "scripts/tests/test_pattern_scan_transport_v1.py",
         "scripts/tests/test_pattern_sources.py",
+        "scripts/tests/test_pattern_stops_events_v1.py",
+        "scripts/tests/test_pattern_stops_grades_v1.py",
+        "scripts/tests/test_pattern_stops_inference_v1.py",
         "scripts/tests/test_prepare_derived_cache_inputs.py",
         "scripts/tests/test_prepared_stock_input_v1.py",
         "scripts/tests/test_price_basis.py",
