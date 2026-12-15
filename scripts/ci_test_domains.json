@@ -564,6 +564,10 @@
                 "scripts/tests/test_strength_flag_counts_v1.py"
             ]
         },
+        "stop_buyback_engine": {
+            "paths": ["research_core/stop_buyback_engine_v1.py"],
+            "tests": ["scripts/tests/test_stop_buyback_engine_v1.py"]
+        },
         "pattern_stops": {
             "paths": [
                 "research_core/pattern_stops_events_v1.py",
@@ -1028,6 +1032,7 @@
         "scripts/tests/test_start_research_web.py",
         "scripts/tests/test_stock_feature_pool_v1.py",
         "scripts/tests/test_stock_feature_pool_v2.py",
+        "scripts/tests/test_stop_buyback_engine_v1.py",
         "scripts/tests/test_strategy_map_capture.py",
         "scripts/tests/test_strength_flag_counts_v1.py",
         "scripts/tests/test_strength_flags_v1.py",
