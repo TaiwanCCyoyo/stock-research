@@ -310,3 +310,59 @@ def test_compare_has_no_default_reference_location() -> None:
     assert not hasattr(pattern_state, "PR17_PARTS")
     with pytest.raises(SystemExit):
         pattern_state.main(["compare"])
+
+
+def _all_args(parts: Path, **extra: Any) -> Any:
+    import argparse
+
+    return argparse.Namespace(reference=str(parts), all=True, codes=None, workers=1, **extra)
+
+
+def test_compare_all_refuses_when_run_result_is_missing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    from scripts import pattern_state
+
+    parts = _make_reference(tmp_path, with_result=False)
+    _stub_compare(monkeypatch, pattern_state, parts)
+    assert pattern_state.cmd_compare(_all_args(parts)) == 2
+    assert capsys.readouterr().out == ""
+
+
+def test_compare_all_passes_with_verified_identity(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    import json
+
+    from scripts import pattern_state
+
+    parts = _make_reference(tmp_path)
+    _stub_compare(monkeypatch, pattern_state, parts)
+    assert pattern_state.cmd_compare(_all_args(parts)) == 0
+    assert json.loads(capsys.readouterr().out)["reference"]["verification"] == "run_identity"
+
+
+def test_compare_all_accepts_matching_pinned_fingerprint_and_refuses_a_wrong_one(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    import json
+
+    from scripts import pattern_state
+
+    parts = _make_reference(tmp_path, with_result=False)
+    _stub_compare(monkeypatch, pattern_state, parts)
+    pinned = pattern_state.reference.describe(parts)["fingerprint"]
+    assert pattern_state.cmd_compare(_all_args(parts, expect_fingerprint=pinned)) == 0
+    assert json.loads(capsys.readouterr().out)["reference"]["verification"] == "pinned_fingerprint"
+    assert pattern_state.cmd_compare(_all_args(parts, expect_fingerprint="0" * 64)) == 2
+    assert capsys.readouterr().out == ""
+
+
+def test_probe_without_identity_is_marked_unverified(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    import argparse
+    import json
+
+    from scripts import pattern_state
+
+    parts = _make_reference(tmp_path, with_result=False)
+    _stub_compare(monkeypatch, pattern_state, parts)
+    args = argparse.Namespace(reference=str(parts), all=False, codes=["1101"], workers=1)
+    assert pattern_state.cmd_compare(args) == 0
+    described = json.loads(capsys.readouterr().out)["reference"]
+    assert described["verification"] == "unverified" and "not formal equivalence evidence" in described["notice"]

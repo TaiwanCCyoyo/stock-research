@@ -78,13 +78,38 @@ def _describe_reference(path: Path) -> dict[str, Any]:
     return described
 
 
+def _reference_status(described: dict[str, Any], expected: str | None) -> str:
+    """`run_identity` (verified against its run result), `pinned_fingerprint` (equals a pre-agreed hash) or `unverified`."""
+    if described["run_identity"] is not None:
+        return "run_identity"
+    if expected is not None and described["fingerprint"] == expected:
+        return "pinned_fingerprint"
+    return "unverified"
+
+
 def cmd_compare(args: argparse.Namespace) -> int:
     parts_root = Path(args.reference)
+    expected = getattr(args, "expect_fingerprint", None)
     try:
         described = _describe_reference(parts_root)
     except reference.ReferenceMismatch as error:
         LOGGER.error("reference refused: %s", error)
         return 2
+    if expected is not None and described["fingerprint"] != expected:
+        LOGGER.error("reference refused: fingerprint %s differs from --expect-fingerprint %s", described["fingerprint"], expected)
+        return 2
+    status = _reference_status(described, expected)
+    if args.all and status == "unverified":
+        LOGGER.error(
+            "reference refused: compare --all is the formal full-market check and needs a verified run identity (%s beside the parts) "
+            "or --expect-fingerprint <sha> pinned beforehand",
+            reference.RUN_RESULT_NAME,
+        )
+        return 2
+    described["verification"] = status
+    if status == "unverified":
+        described["notice"] = "UNVERIFIED reference: only fingerprinted, not checked against a run result; this is a probe, not formal equivalence evidence"
+        LOGGER.warning(described["notice"])
     codes = json.loads(UNIVERSE.read_text(encoding="utf-8"))["codes"] if args.all else (args.codes or probe_codes())
     parts = check.part_directories(parts_root, codes)
     root = shared_data_root()
@@ -198,6 +223,7 @@ def main(argv: list[str] | None = None) -> int:
     sub = parser.add_subparsers(dest="command", required=True)
     compare = sub.add_parser("compare")
     compare.add_argument("--reference", required=True, help="PR17 parts directory (the run's phase-stock-result.json is expected beside it)")
+    compare.add_argument("--expect-fingerprint", help="fingerprint pinned beforehand: a different one is refused; a match lets --all run without a run result")
     compare.add_argument("--codes", nargs="*")
     compare.add_argument("--all", action="store_true", help="every PR17 universe stock (1,942)")
     compare.add_argument("--workers", type=int, default=1)
