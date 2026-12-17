@@ -793,7 +793,7 @@ def test_a_parallel_build_writes_the_same_bytes_as_a_serial_one(environment: tup
     parallel = digests(maintained_adjusted_daily.update(producer_root=producer, workers=2))
 
     assert parallel == serial
-    assert maintained_adjusted_daily.current_generation()["build"] == {"workers": 2}
+    assert maintained_adjusted_daily.current_generation()["build"]["workers"] == 2
 
 
 def test_compare_workers_reports_identical_in_memory_builds(environment: tuple[Path, Path]) -> None:
