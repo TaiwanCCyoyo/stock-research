@@ -5,7 +5,8 @@ update   build a new generation (3 price bases + technical-daily.v1) from live p
 status   print the current generation's status and the generations studies hold
 hold     keep a generation through later updates while a study still reads it
 release  drop a study's hold so the next update can prune that generation
-measure  time N symbols x 3 bases + technical tables without writing anything
+measure  time N symbols x 3 bases + technical tables without writing anything; with --workers 1,4
+         also check that every worker count builds byte-identical files
 """
 
 from __future__ import annotations
@@ -60,6 +61,9 @@ def main() -> int:
     update_parser.add_argument("--no-wait", action="store_true", help="fail at once when the producer is busy")
     update_parser.add_argument("--force", action="store_true", help="rebuild even when inputs and code are unchanged since the current generation")
     update_parser.add_argument(
+        "--workers", type=int, default=None, metavar="N", help="build processes (default: 4, fewer on a smaller machine); the files do not depend on it"
+    )
+    update_parser.add_argument(
         "--time-limit",
         type=float,
         default=DEFAULT_TIME_LIMIT_MINUTES,
@@ -76,6 +80,12 @@ def main() -> int:
     release.add_argument("--holder", required=True)
     measure = sub.add_parser("measure")
     measure.add_argument("--codes", type=int, default=50, help="number of symbols, taken evenly across the sorted list")
+    measure.add_argument(
+        "--workers",
+        default=None,
+        metavar="N[,N...]",
+        help="one count: time with that many processes; several (e.g. 1,4): build each in memory and compare SHA-256",
+    )
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     LOGGER.info("starting %s pid=%d code_commit=%s", args.command, os.getpid(), _startup_commit())
@@ -98,7 +108,13 @@ def main() -> int:
         waited = time.monotonic() - run_started
         LOGGER.info("producer idle after waiting %.0fs", waited)
         try:
-            result = family.update(producer_root=producer_data_root(), skip_unchanged=not args.force, waited_seconds=waited, finish_by=finish_by)
+            result = family.update(
+                producer_root=producer_data_root(),
+                skip_unchanged=not args.force,
+                waited_seconds=waited,
+                finish_by=finish_by,
+                workers=args.workers or family.default_workers(),
+            )
         except family.BuildBudgetError as error:
             LOGGER.error("finished update: deferred after %.0fs (%s); exit %d", time.monotonic() - run_started, error, EXIT_DEFERRED)
             return EXIT_DEFERRED
@@ -124,10 +140,16 @@ def main() -> int:
         everything = sorted(bars["Code"].unique())
         step = max(1, len(everything) // args.codes)
         chosen = everything[::step][: args.codes]
-        summary = family.compute(bars, actions, codes=chosen)
+        counts = [family.default_workers()] if args.workers is None else [int(value) for value in str(args.workers).split(",")]
+        if len(counts) > 1:
+            comparison = family.compare_workers(bars, actions, chosen, counts)
+            print(json.dumps({"symbols_total": len(everything), **comparison}, ensure_ascii=False, indent=2))  # noqa: T201 - CLI receipt on stdout
+            return 0 if comparison["identical"] else 1
+        summary = family.compute(bars, actions, codes=chosen, workers=counts[0])
         elapsed = time.monotonic() - loaded
         result = {
             "symbols_measured": len(chosen),
+            "workers": counts[0],
             "symbols_total": len(everything),
             "load_seconds": round(loaded - started, 1),
             "compute_seconds": round(elapsed, 1),
