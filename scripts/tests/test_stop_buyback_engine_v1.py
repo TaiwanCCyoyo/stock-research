@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import replace
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -33,6 +34,8 @@ def build(
     pre: dict[int, float] | None = None,
     highs: list[tuple[float, int]] | None = None,
     atr: float | None = None,
+    support: float | None = None,
+    resistance: float | None = None,
 ) -> StockSeries:
     """Flat 100 up to t0 (anchor 100), then ``moves`` (offsets 1..), then flat at the last value.
 
@@ -55,6 +58,13 @@ def build(
     raw_open, raw_high, raw_low, raw_close = (close.copy() for _ in range(4))
     for offset, (o, h, low, c) in (raw or {}).items():
         raw_open[T0 + offset], raw_high[T0 + offset], raw_low[T0 + offset], raw_close[T0 + offset] = o, h, low, c
+
+    def at_t0(value: float | None) -> np.ndarray | None:
+        if value is None:
+            return None
+        out = np.full(n, np.nan)
+        out[T0] = value
+        return out
 
     def column(values: dict[int, float] | None) -> np.ndarray | None:
         if values is None:
@@ -82,6 +92,7 @@ def build(
         high_price=np.array([p for p, _ in (highs or [])], dtype=float),
         high_confirmed=np.array([T0 + c for _, c in (highs or [])], dtype=np.int64),
         atr14=None if atr is None else np.full(n, float(atr)),
+        support_line=at_t0(support), resistance_line=at_t0(resistance),
     )  # fmt: skip
 
 
@@ -931,7 +942,7 @@ def one(table: pd.DataFrame, stop: str, conf: str, mode: str, buyback: str = "no
     return pick.iloc[0]
 
 
-PIVOTS = {"highs": [(500.0, -5)], "lows": [(1.0, -5)]}  # usable references that never confirm
+NEVER: dict[str, Any] = {"atr": 5.0, "highs": [(500.0, -5)], "lows": [(1.0, -5)], "resistance": 600.0}  # usable references, never confirmed
 
 
 def _two_events() -> list[tuple[object, StockSeries, int | None, str]]:
@@ -943,7 +954,7 @@ def _two_events() -> list[tuple[object, StockSeries, int | None, str]]:
 def test_confirmed_event_rows_cover_every_combination_and_column() -> None:
     _, conf_rows = confirmed_rows(_two_events(), ALL_STOPS, buyback_ids=engine.BUYBACK_IDS)
     combos = len(engine.STOP_IDS) * len(engine.CONFIRMATION_IDS) * len(engine.HOLD_MODES)
-    assert combos == 140 and len(conf_rows) == 2 * combos * (1 + len(engine.BUYBACK_IDS)) == 1120
+    assert combos == 180 and len(conf_rows) == 2 * combos * (1 + len(engine.BUYBACK_IDS)) == 1440
     assert set(conf_rows.columns) == set(engine.CONFIRMED_ROW_COLUMNS)
     assert conf_rows.groupby(["stop_id", "conf_id", "hold_mode"]).ngroups == combos
 
@@ -993,7 +1004,7 @@ def test_lines_are_compared_only_where_every_line_can_be_judged() -> None:
     no_atr = build([150, 125], highs=[(105.0, -5)], lows=[(90.0, -5)])  # T3 has no reference, the other lines do
     _, conf_rows = confirmed_rows([*_two_events(), (3, no_atr, None, "not_high")], ("S03", "S10"))
     common = engine.common_event_rows(conf_rows)
-    assert set(common["event_id"]) == {1, 2} and set(common["conf_id"]) == set(engine.CONFIRMATION_IDS)
+    assert set(common["event_id"]) == {1, 2} and set(common["conf_id"]) == set(engine.COMMON_LINES)
     assert set(engine.common_event_rows(conf_rows, ("T1", "T4"))["event_id"]) == {1, 2, 3}
     frontier = engine.confirmed_frontier_table(conf_rows)
     assert (frontier["n_events"] == 2).all() and (frontier["n_common_events"] == 2).all()
@@ -1037,11 +1048,11 @@ def test_confirmed_rows_keep_the_m2_state_and_the_window_policy() -> None:
 
 @pytest.mark.parametrize("conf_id", engine.CONFIRMATION_IDS)
 def test_data_ending_before_any_confirmation_is_unknown_not_unconfirmed(conf_id: str) -> None:
-    short = confirmation(build([99, 98], pad=40, atr=5.0, highs=PIVOTS["highs"], lows=PIVOTS["lows"]), conf_id)
+    short = confirmation(build([99, 98], pad=40, **NEVER), conf_id)
     assert (short.status, short.reason, off(short.unknown_day)) == ("unknown", "data_ended", 41)
-    full = confirmation(build([99, 98], atr=5.0, highs=PIVOTS["highs"], lows=PIVOTS["lows"]), conf_id)
+    full = confirmation(build([99, 98], **NEVER), conf_id)
     assert full.status == "not_confirmed"
-    none = confirmation(build([], pad=0, atr=5.0, highs=PIVOTS["highs"], lows=PIVOTS["lows"]), conf_id)
+    none = confirmation(build([], pad=0, **NEVER), conf_id)
     assert (none.status, off(none.unknown_day)) == ("unknown", 1)
 
 
@@ -1129,6 +1140,62 @@ def test_first_leg_before_2x_is_reported_for_high_events() -> None:
     assert pd.isna(table.loc["S01", "leg1_before_2x_rate"])
 
 
+# --- support and resistance from volume by price (S14, T6) -------------------------------------
+
+
+def test_s14_exits_below_the_support_line_fixed_at_t0() -> None:
+    series = build([97, 96, 95.5, 120], opens={4: 94.0}, support=96.0)
+    outcome = engine.evaluate_stop(series, T0, "S14")  # 96 itself is not below the line
+    assert (outcome.status, off(outcome.signal_day), off(outcome.fill_day), outcome.ret) == ("triggered", 3, 4, pytest.approx(-0.06))
+    moved = series.support.copy()
+    moved[T0 + 1 :] = 150.0  # later values are never read
+    assert engine.evaluate_stop(replace(series, support_line=moved), T0, "S14") == outcome
+
+
+def test_t6_confirms_above_the_resistance_line_fixed_at_t0() -> None:
+    series = build([104, 105, 106], resistance=105.0)
+    outcome = confirmation(series, "T6")
+    assert (outcome.status, off(outcome.day)) == ("confirmed", 3)
+
+
+def test_missing_lines_are_no_reference_and_a_missing_close_is_unknown() -> None:
+    plain = build([90, 120])
+    assert engine.evaluate_stop(plain, T0, "S14").status == "no_reference"
+    assert confirmation(plain, "T6").status == "no_reference"
+    gap = build([99, 99, 80], support=96.0, resistance=105.0, closes_nan=(2,))
+    stop, line = engine.evaluate_stop(gap, T0, "S14"), confirmation(gap, "T6")
+    assert (stop.status, off(stop.unknown_day), line.status, off(line.unknown_day)) == ("unknown", 2, "unknown", 2)
+
+
+def test_lines_on_the_wrong_side_of_the_price_are_rejected() -> None:
+    with pytest.raises(ValueError, match="support line"):
+        engine.evaluate_stop(build([99], support=100.0), T0, "S14")
+    with pytest.raises(ValueError, match="resistance line"):
+        confirmation(build([99], resistance=99.0), "T6")
+
+
+def test_t6_is_compared_separately_and_never_shrinks_the_other_lines_sample() -> None:
+    with_line = [(event_id, replace(series, resistance_line=np.full(series.n, 105.0)), day_2, state) for event_id, series, day_2, state in _two_events()]
+    no_line = build([150, 125], atr=5.0, highs=[(105.0, -5)], lows=[(90.0, -5)])  # T1-T5 can be judged, T6 cannot
+    _, conf_rows = confirmed_rows([*with_line, (3, no_line, None, "not_high")], ("S10",))
+    main = engine.confirmed_frontier_table(conf_rows)
+    assert set(main["conf_id"]) == set(engine.COMMON_LINES) and (main["n_events"] == 3).all()
+    six = engine.confirmed_frontier_table(conf_rows, conf_ids=engine.CONFIRMATION_IDS)
+    assert set(six["conf_id"]) == set(engine.CONFIRMATION_IDS) and (six["n_events"] == 2).all()
+
+
+def test_from_frame_reads_the_lines() -> None:
+    series = build([95], support=96.0, resistance=105.0)
+    frame = pd.DataFrame({
+        "Close": series.close, "Open": series.open, "Volume": series.volume, "SMA5": series.sma5, "SMA10": series.sma10, "SMA20": series.sma20,
+        "SMA60": series.sma60, "RawOpen": series.raw_open, "RawHigh": series.raw_high, "RawLow": series.raw_low, "RawClose": series.raw_close,
+        "SupportLine": series.support, "ResistanceLine": series.resistance,
+    })  # fmt: skip
+    loaded = StockSeries.from_frame(frame)
+    assert loaded.support[T0] == 96.0 and loaded.resistance[T0] == 105.0
+    assert engine.evaluate_stop(loaded, T0, "S14").status == "triggered"
+
+
 # --- against an independent day-by-day simulation --------------------------------------------
 
 
@@ -1142,6 +1209,7 @@ def _walk(seed: int) -> StockSeries:
         close=close, open=open_, volume=rng.lognormal(7, 0.5, n), sma5=sma[5], sma10=sma[10], sma20=sma[20], sma60=sma[60],
         raw_open=open_, raw_high=np.maximum(open_, close), raw_low=np.minimum(open_, close), raw_close=close,
         high_price=np.array([close[T0] * rng.uniform(0.98, 1.2)]), high_confirmed=np.array([T0 - 3]), atr14=np.full(n, close[T0] * 0.03),
+        support_line=np.full(n, close[T0] * rng.uniform(0.8, 0.99)), resistance_line=np.full(n, close[T0] * rng.uniform(1.01, 1.2)),
     )  # fmt: skip
 
 
@@ -1158,6 +1226,7 @@ def _simulate(series: StockSeries, stop: str, conf: str, mode: str) -> tuple[int
             "S04": price < series.sma20[d],
             "S10": price <= 0.85 * top,
             "S07a": (half or leg1 is not None) and price < series.sma20[d],
+            "S14": price < series.support[T0],
         }[stop]
         if confirmed and mode == "W60":
             half, out = False, price < series.sma60[d]
@@ -1174,6 +1243,7 @@ def _simulate(series: StockSeries, stop: str, conf: str, mode: str) -> tuple[int
                 "T1": price > series.high_price[0],
                 "T3": price >= anchor + 2 * series.atr[T0],
                 "T4": (np.diff(line) > 0).all() and price > line[-1],
+                "T6": price > series.resistance[T0],
                 "T5": price > close[d - 20 : d].max() and series.volume[d] >= 1.5 * series.volume[d - 20 : d].mean(),
             }[conf]
         )
@@ -1184,9 +1254,9 @@ def test_every_combination_matches_a_day_by_day_simulation() -> None:
     split = 0
     for seed in range(25):
         series = _walk(seed)
-        for stop in ("S01", "S04", "S07a", "S10"):
+        for stop in ("S01", "S04", "S07a", "S10", "S14"):
             base = engine.evaluate_stop(series, T0, stop)
-            for conf in ("T1", "T3", "T4", "T5"):
+            for conf in ("T1", "T3", "T4", "T5", "T6"):
                 for mode in engine.HOLD_MODES:
                     outcome = engine.apply_confirmation(series, T0, base, confirmation(series, conf), mode).outcome
                     want = _simulate(series, stop, conf, mode)

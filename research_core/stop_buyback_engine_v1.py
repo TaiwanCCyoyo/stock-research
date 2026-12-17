@@ -1,4 +1,4 @@
-"""Stop (S01-S13) and buy-back (K1-K3) engine for the pattern-stops study (WP3/WP4).
+"""Stop (S01-S14) and buy-back (K1-K3) engine for the pattern-stops study (WP3/WP4).
 
 Pure functions over one stock's aligned daily arrays; no reader, no benchmark,
 no outcome label and no market data are touched here. Rules follow
@@ -40,7 +40,15 @@ Confirmation lines (M6b, a secondary comparison)
   ``no_reference``; missing prices, or data ending before ``t0+504`` while still unconfirmed,
   are ``unknown``. Both leave the with/without comparison on both sides.
 * Comparing different lines uses only the events on which all of them can be judged
-  (``common_event_rows``).
+  (``common_event_rows``). That set is built from T1-T5; T6 is compared with them separately on
+  the events where all six can be judged, because a stock near its half-year high has no band
+  above it and would shrink everyone's sample.
+
+Support and resistance from volume by price
+-------------------------------------------
+S14 (close below support) and T6 (close above resistance) take their line as an input: the value
+of ``support_line`` / ``resistance_line`` at ``t0``, fixed for the whole event, NaN when there is
+none. ``lines_at`` of ``volume-by-price.v1`` produces them; later values are never read.
 """
 
 from __future__ import annotations
@@ -57,7 +65,7 @@ from numpy.typing import NDArray
 LOGGER = logging.getLogger(__name__)
 DEFINITION_ID = "stop-buyback-engine.v1"
 
-STOP_IDS = ("S01", "S02", "S03", "S04", "S05", "S06", "S07a", "S07b", "S08", "S09", "S10", "S11", "S12", "S13")
+STOP_IDS = ("S01", "S02", "S03", "S04", "S05", "S06", "S07a", "S07b", "S08", "S09", "S10", "S11", "S12", "S13", "S14")
 BUYBACK_IDS = ("K1", "K2", "K3")
 NO_BUYBACK = "none"
 FIXED_STOP_PCT = {"S01": 0.07, "S02": 0.10, "S03": 0.15}
@@ -74,7 +82,8 @@ PIVOT_K = 1.5
 TWO_LEG_STOPS = ("S07a", "S07b")
 M2_STATES = ("high", "not_high", "unknown", "censored")
 M2_EXCLUDED = ("unknown", "censored")
-CONFIRMATION_IDS = ("T1", "T2", "T3", "T4", "T5")
+CONFIRMATION_IDS = ("T1", "T2", "T3", "T4", "T5", "T6")
+COMMON_LINES = ("T1", "T2", "T3", "T4", "T5")
 HOLD_MODES = ("BE", "W60")
 UNDECIDED_CONFIRMATION = ("no_reference", "unknown")
 T3_ATR_MULTIPLE = 2.0
@@ -123,6 +132,8 @@ class StockSeries:
     high_price: _FloatArray = field(default_factory=lambda: np.empty(0))
     high_confirmed: NDArray[np.int64] = field(default_factory=lambda: np.empty(0, dtype=np.int64))
     atr14: _FloatArray | None = None
+    support_line: _FloatArray | None = None
+    resistance_line: _FloatArray | None = None
     limit_down_ret: float = DEFAULT_LIMIT_DOWN_RET
     n: int = field(init=False)
     locked_down: NDArray[np.bool_] = field(init=False)
@@ -131,6 +142,8 @@ class StockSeries:
     bottom_ref: _FloatArray = field(init=False)
     top_ref: _FloatArray = field(init=False)
     atr: _FloatArray = field(init=False)
+    support: _FloatArray = field(init=False)
+    resistance: _FloatArray = field(init=False)
 
     def __post_init__(self) -> None:
         n = len(np.asarray(self.close))
@@ -144,6 +157,8 @@ class StockSeries:
             ("bottom_ref", "bottom_structure_low"),
             ("top_ref", "top_structure_high"),
             ("atr", "atr14"),
+            ("support", "support_line"),
+            ("resistance", "resistance_line"),
         ):
             value = getattr(self, name)
             object.__setattr__(self, target, nan.copy() if value is None else _float_array(value, n, name))
@@ -177,7 +192,8 @@ class StockSeries:
         limit_down_ret: float = DEFAULT_LIMIT_DOWN_RET,
     ) -> StockSeries:
         """Columns: Close, Open, Volume, SMA5/10/20/60, RawOpen/High/Low/Close; optional
-        TrustNet, InstitutionalCovered, BottomStructureLow, TopStructureHigh, ATR14.
+        TrustNet, InstitutionalCovered, BottomStructureLow, TopStructureHigh, ATR14,
+        SupportLine, ResistanceLine (read at the event day only).
         Pivots need ``kind``, ``k``, ``price`` and ``confirmation_index``."""
 
         def optional(name: str) -> Any:
@@ -209,6 +225,8 @@ class StockSeries:
             high_price=highs["price"].to_numpy(dtype=float),
             high_confirmed=highs["confirmation_index"].to_numpy(dtype=np.int64),
             atr14=optional("ATR14"),
+            support_line=optional("SupportLine"),
+            resistance_line=optional("ResistanceLine"),
             limit_down_ret=limit_down_ret,
         )
 
@@ -384,6 +402,16 @@ def _s13_reference(series: StockSeries, t0: int, days: NDArray[np.int64]) -> _Fl
     return out
 
 
+def _line_at(values: _FloatArray, t0: int, anchor: float, side: int) -> float | None:
+    """The volume-by-price line at t0, or None. ``side`` is -1 for support and 1 for resistance."""
+    line = float(values[t0])
+    if np.isnan(line):
+        return None
+    if not (np.isfinite(line) and line > 0 and (line - anchor) * side > 0):
+        raise ValueError("a support line must lie below the t0 close and a resistance line above it")
+    return line
+
+
 def _stop_condition(series: StockSeries, t0: int, stop_id: str, days: NDArray[np.int64]) -> tuple[NDArray[np.int8], bool]:
     """Three-valued trigger per signal day and whether any reference level existed."""
     close = series.close[days]
@@ -418,6 +446,9 @@ def _stop_condition(series: StockSeries, t0: int, stop_id: str, days: NDArray[np
         present = _valid(reference)
         cond = np.where(present, _less(close, np.where(present, reference, np.nan)), 0).astype(np.int8)
         return np.where(~_valid(close) & present, -1, cond).astype(np.int8), bool(present.any())
+    if stop_id == "S14":
+        line = _line_at(series.support, t0, float(anchor), -1)
+        return _less(close, np.full(len(days), np.nan if line is None else line)), line is not None
     raise ValueError(f"unknown stop id {stop_id!r}")
 
 
@@ -742,6 +773,11 @@ def evaluate_confirmation(series: StockSeries, t0: int, conf_id: str) -> Confirm
         if not (np.isfinite(atr) and atr > 0):
             return ConfirmationOutcome(conf_id, "no_reference", "no_atr14_at_t0")
         kind, day = _resolve(_tri(_valid(close), close >= anchor + T3_ATR_MULTIPLE * atr), t0 + 1)
+    elif conf_id == "T6":
+        line = _line_at(series.resistance, t0, anchor, 1)
+        if line is None:
+            return ConfirmationOutcome(conf_id, "no_reference", "no_resistance_band_at_t0")
+        kind, day = _resolve(_less(np.full(len(days), line), close), t0 + 1)
     else:
         kind, day = _resolve(_t4_condition(series, days) if conf_id == "T4" else _t5_condition(series, days), t0 + 1)
     if kind == "trigger":
@@ -1194,7 +1230,7 @@ def _undecided_counts(rows: pd.DataFrame) -> dict[str, int]:
     return {f"n_conf_{status}": _count(known, conf_status=status) for status in UNDECIDED_CONFIRMATION}
 
 
-def common_event_rows(rows: pd.DataFrame, conf_ids: Sequence[str] = CONFIRMATION_IDS) -> pd.DataFrame:
+def common_event_rows(rows: pd.DataFrame, conf_ids: Sequence[str] = COMMON_LINES) -> pd.DataFrame:
     """Rows of ``conf_ids`` on the events where every one of those lines can be judged.
 
     Lines lose different events, so ranking one against another is only fair on this set (M6b).
@@ -1313,12 +1349,12 @@ def frontier_table(summary: pd.DataFrame, *, exclude_stop_ids: Iterable[str] = E
 def confirmed_frontier_table(
     rows: pd.DataFrame,
     *,
-    conf_ids: Sequence[str] = CONFIRMATION_IDS,
+    conf_ids: Sequence[str] = COMMON_LINES,
     exclude_stop_ids: Iterable[str] = EXCLUDED_FROM_MAIN_FRONTIER,
 ) -> pd.DataFrame:
     """Secondary frontier of the stop x confirmation x mode combinations (M6b), from
     ``confirmed_event_rows`` output and only on the events where all ``conf_ids`` can be judged
-    (``n_common_events``). It is kept apart from the main P2/P3 frontier: it has its own dominance
+    (``n_common_events``). Pass ``CONFIRMATION_IDS`` for the separate table with T6. It is kept apart from the main P2/P3 frontier: it has its own dominance
     set and every row carries ``secondary=True``, which ``select_best`` ignores so these
     combinations can never be the reported "best". S07b is excluded for the same coverage reason
     as in the main frontier."""
