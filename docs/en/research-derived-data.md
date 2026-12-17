@@ -87,7 +87,7 @@
     - 保留時間大過整個預算時（例如上一次因磁碟壅塞重建了 85 分鐘，保留變成 127.5 分鐘），等待預算是 0：producer 一開始就閒置就照樣開工並記一行警告，忙則結束碼 1 等重試。若改成延後，每次重試讀到的都是同一筆舊紀錄，永遠不會再有新世代來更新估值。
     - 這只限制「等多久、要不要開工」。已經開始的重建不會被這段程式中止；若真的超過排程上限，仍會被工作排程器結束，`current.json` 不動，留下的建置中目錄由下一次更新清掉。
     - `status.json` 的 `timings_seconds` 增加 `wait`（等 producer）、`verify_inputs`、`hash`、`as_of_inputs`；`load`、`compute_write`、`total` 定義不變（`total` 仍是 `update` 內的時間，不含等待）。log 結尾多一行 `timings_seconds ...`（含發布 `publish` 與刪舊世代 `prune`），以及 `finished update in Ns (waited Ns)`；建置進度每 250 檔附已用秒數。
-    - `status.json` 新增 `io`：`input_file_bytes`／`input_bytes_total`（讀的 producer 檔案大小）、`written_file_bytes`／`written_bytes_total`（新世代每個檔案的大小）、`process_io`（Windows 行程 I/O 計數的差值，含快取讀取與 SHA-256 重讀；非 Windows 為 null）與 `process_io_scope`。log 有對應的 `io_bytes ...` 一行。`maintain_adjusted_daily status` 一併印出 `io`。之前的世代沒有這兩組新欄位。
+    - `status.json` 新增 `io`：`input_file_bytes`／`input_bytes_total`（讀的 producer 檔案大小）、`written_file_bytes`／`written_bytes_total`（新世代真的寫出的檔案大小；重用的見下方分區版面）、`process_io`（Windows 行程 I/O 計數的差值，含快取讀取與 SHA-256 重讀；非 Windows 為 null）與 `process_io_scope`。log 有對應的 `io_bytes ...` 一行。`maintain_adjusted_daily status` 一併印出 `io`。之前的世代沒有這兩組新欄位。
     - 排程上限不需要改。若之後把 `ExecutionTimeLimit` 調整，`.cmd` 裡同步加 `--time-limit <分鐘>`。
 
     **平行重建（2026-12-17，擁有者同意）。** 各檔股票的計算互不相依，`update` 現在用多個行程同時算，主行程仍依原本的代號順序一檔一檔寫進同一組 Parquet，所以**輸出檔案和單行程逐位元相同**，`current.json`、SHA-256、hold／prune 與讀取端都不受影響。
@@ -96,6 +96,16 @@
     - 量測（2026-12-17，4 核心 Linux 沙盒、合成資料 100 檔，**不是擁有者的電腦**）：寫進記憶體的完整建置 1 個行程 49.7 秒、4 個 14.1 秒，兩者 18 個輸出的 SHA-256 全部相同；只算不寫時 1／2／3／4 個行程為 52.5／22.6／16.9／11.7 秒，每個子行程約 235 MB。
     - 在真實資料上確認：`uv run python -m scripts.maintain_adjusted_daily measure --codes 200 --workers 1,4` 會各建一次（只在記憶體，不寫檔），印出秒數與每個輸出的 SHA-256，`identical` 為 true 才回 0。只給一個數字（例如 `--workers 4`）則只量時間。
     - 排程不用改；若想換行程數，`.cmd` 的 `update` 後面加 `--workers <N>`。
+
+    **分區版面：每天只寫有變的部分（2026-12-17，擁有者同意；選用，預設不變）。** 單檔版面每天把 2–3 GB 全部重寫一次，可是一般交易日新增一天後，往年的每一列都逐位元不變；只有碰到除權息的那檔股票，參考因子還原價、技術指標、轉折點與日條件會整段歷史重算（原始價與永久還原價不變）。`update --layout partitioned-v1` 把每個表拆成「代號前兩碼 × 年份」的小 Parquet（`<表>/b<前兩碼>-y<年>.parquet`；轉折點不分年），表的位置改成 `<表>/manifest.json`，列出每個分片的列數、大小與 SHA-256，並存寫入時的 Arrow schema（整張表沒有任何列、因此沒有分片時，讀取端仍回傳與單檔相同欄位型別的空表）。
+
+    - 寫新世代時，每個分片先在記憶體算好 SHA-256；前一個分區世代有同名、同大小、同 SHA-256 的分片，而且那個檔案重新算過仍是同一個 SHA-256，就用硬連結（`os.link`）放進新世代，否則照常寫出。`actions.parquet`／`calendar.parquet` 同樣處理。連結失敗（例如檔案系統不支援）就照常寫，只多寫，不會錯。
+    - 讀取端（`read_adjusted_daily`、`read_technical`、`read_official_quotes` 與 as-of 讀取）兩種版面回傳**完全相同**的列、欄、型別與順序：先驗 manifest 的 SHA-256，再只讀 `codes`／as-of 會用到的分片、逐一驗 SHA-256，最後依 `Code`、`Date` 排序（轉折點保留寫入順序）。`current.json` 的原子切換、hold／prune 不變；prune 舊世代時，被新世代連結的分片仍留在新世代裡。分片可能被兩個世代共用，**不要就地修改世代裡的任何檔案**（本來就不該）。
+    - 直接讀檔的兩處：安全覆蓋率掃描（`security_coverage_sources`）改用 `table_files()` 取得每個實體檔逐一驗證後掃描，兩種版面結果相同；凍結的 PR17 綁定（`pattern_scan_shared_prices_v4`）只認 `raw.parquet`，遇到分區世代會明確拒絕，研究照舊釘住單檔世代。
+    - `status.json`：`layout`（`name`、`bucket`、`period`、`manifest_schema`，只有分區世代才有）、`build.reused_from`（連結來源世代）、`io.reused_file_bytes`／`io.reused_bytes_total`（連結、沒寫的位元組）、`io.generation_bytes_total`（＝寫入＋連結）；`io.written_bytes_total` 從此只算真的寫的。log 的 `io_bytes` 行多了 `reused=`。換版面（或第一次用分區）的那一天沒有可連結的前一代，會整份寫出；之後才開始省。`--no-reuse` 強制全寫。
+    - 量測（2026-12-17，Linux 沙盒、合成資料 100 檔、2010–2025，**不是擁有者的電腦**；`.tmp` 外的量測腳本，不在 repo）：一般交易日單檔寫 178.5 MB，分區寫 14.1 MB、連結 200.7 MB；最後一天有 5 檔除權息時分區寫 22.3 MB。分區世代總大小 214.9 MB，比單檔多約 20%（每個分片各自壓縮、各有檔頭；合成資料平均每個前兩碼只有 1 檔，真實市場約 20 檔，比例會小一些）；重建時間 18.1 → 23.7 秒（多了分片雜湊）。除權息旺季（7–8 月）同一天很多檔除權息時，那些前兩碼的整段歷史會重寫，當天省得較少。
+    - 用真實資料確認：`uv run python -m scripts.maintain_adjusted_daily compare-layouts --scratch <共用根目錄以外的空資料夾>` 會在那個資料夾做三次完整重建（單檔、分區冷建、分區再建一次並連結），再逐個前兩碼用讀取端讀出比對每一格（`check_exact`），並確認第二次分區建置的 manifest 與冷建相同；`identical` 為 true 才回 0。不會碰共用資料，但會讀 producer（照樣遵守 producer 忙碌的規則），需要約三次重建的時間與空間。
+    - 啟用方式（擁有者自己決定時機）：先跑上面的比對，再把 `.cmd` 的 `update` 後面加 `--layout partitioned-v1`。要回到單檔，拿掉這個參數即可，下一次更新會整份寫出單檔世代。
 
     2026-12-02 起排程以 `wscript.exe` 執行隱藏啟動器 `D:\StockData\stock-research\scheduled\run_hidden.vbs`（與 `StockResearch-MomentumForwardLog` 共用）：它用 `WScript.Shell.Run` 視窗模式 0 執行指定的 `.cmd`、等它結束並回傳結束碼，所以登入中不會跳出主控台視窗，工作排程器仍看得到成敗，重試設定照常運作。啟動器與 `.cmd` 刻意放在 checkout 外，因為前瞻紀錄在 primary checkout 不乾淨（有未追蹤檔案）時會拒絕執行。`shared_derived_update.cmd` 執行的指令與原本直接用 `cmd.exe /c` 時相同：
 
