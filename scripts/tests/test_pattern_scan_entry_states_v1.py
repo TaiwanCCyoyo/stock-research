@@ -80,6 +80,14 @@ def test_ma1_is_the_first_day_and_can_start_again_after_one_day_off() -> None:
     assert _days(es.price_states(frame)["ma1"]) == [71, 74]
 
 
+def test_ma1_with_one_average_missing_yesterday_cannot_start_today() -> None:
+    frame = _frame(np.full(80, 100.0))
+    frame.loc[frame.index[70:72], ["SMA5", "SMA10", "SMA20", "SMA60"]] = [[99.0, 100.0, 98.0, np.nan], [103.0, 102.0, 101.0, 100.0]]
+    frame.loc[frame.index[72], ["SMA5", "SMA10", "SMA20", "SMA60"]] = [103.0, 102.0, 101.0, 100.0]
+    # day 70: SMA5 < SMA10 is known, but SMA60 is not, so the day is unknown and day 71 cannot be a first day
+    assert es.price_states(frame)["ma1"].iloc[69:73].tolist() == [0, -1, -1, 0]
+
+
 def test_flat_prices_never_count_as_above_their_average() -> None:
     states = es.price_states(_frame(np.full(200, 33.35)))
     assert not (states == 1).any().any()

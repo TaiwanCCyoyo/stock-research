@@ -46,8 +46,10 @@ def _above(a: _Floats, b: _Floats) -> _States:
 
 
 def _all(*states: _States) -> _States:
+    """1 where every part holds; unknown where any part is unknown, even if another part fails,
+    because a first day must follow a day known in full (card: any average warming up → unknown)."""
     stacked = np.vstack(states)
-    return np.where((stacked == 0).any(axis=0), 0, np.where((stacked == -1).any(axis=0), -1, 1)).astype(np.int8)
+    return np.where((stacked == -1).any(axis=0), -1, np.where((stacked == 0).any(axis=0), 0, 1)).astype(np.int8)
 
 
 def _lag(values: _Floats, days: int) -> _Floats:
