@@ -40,10 +40,8 @@ def _side(close: float, edges: np.ndarray, band: int) -> str:
 
 
 def _line_gap(estimate: float | None, real: float | None, width: float) -> float:
-    """Bands between the two lines: 0 when both are absent, infinite when only one is."""
-    if estimate is None or real is None:
-        return 0.0 if estimate is real else float("inf")
-    return round(abs(estimate - real) / width)
+    """Bands between the two lines; NaN unless both exist."""
+    return float("nan") if estimate is None or real is None else round(abs(estimate - real) / width)
 
 
 def compare_stock(path: Path, end: str) -> list[dict[str, Any]]:
@@ -82,7 +80,8 @@ def compare_stock(path: Path, end: str) -> list[dict[str, Any]]:
         truth = vbp.Profile(edges, real)
         for line in ("support", "resistance"):
             expected = getattr(truth, line)(close)
-            row |= {f"{line}_none": expected is None, f"{line}_gap": _line_gap(getattr(profile, line)(close), expected, float(edges[1] - edges[0]))}
+            drawn = getattr(profile, line)(close)
+            row |= {f"{line}_count": (drawn is not None) + (expected is not None), f"{line}_gap": _line_gap(drawn, expected, float(edges[1] - edges[0]))}
         rows.append(row)
     LOGGER.info("compared %s windows=%d", path.name, len(rows))
     return rows
@@ -115,12 +114,13 @@ def main() -> None:
             "same_side_of_close": round(float(table[f"{name}_side"].mean()), 3),
         }
     for name in ("support", "resistance"):
-        gap = table[f"{name}_gap"]
+        count, gap = table[f"{name}_count"], table[f"{name}_gap"].dropna()
         result[name] = {
-            "no_line_in_minutes": round(float(table[f"{name}_none"].mean()), 3),
-            "only_one_has_a_line": round(float(np.isinf(gap).mean()), 3),
-            "same_line": round(float(gap.eq(0).mean()), 3),
-            "within_one_band": round(float(gap.le(1).mean()), 3),
+            "both_have_a_line": round(float(count.eq(2).mean()), 3),
+            "only_one_has_a_line": round(float(count.eq(1).mean()), 3),
+            "neither_has_a_line": round(float(count.eq(0).mean()), 3),
+            "same_band_when_both": round(float(gap.eq(0).mean()), 3),
+            "within_one_band_when_both": round(float(gap.le(1).mean()), 3),
         }
     sys.stdout.write(json.dumps(result, ensure_ascii=False, indent=1) + "\n")
 
