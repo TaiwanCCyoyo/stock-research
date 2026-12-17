@@ -509,8 +509,9 @@ def update(
     When the reserve exceeds even what was left before waiting (one slow earlier build makes
     the estimate larger than the whole budget), the build starts anyway, because deferring
     would only repeat on every retry and no new build would ever correct the estimate. This
-    limits waiting and starting only; a build that has started is not stopped. `waited_seconds` (time the caller spent waiting for an idle
-    producer) is recorded beside the build's own phase timings.
+    limits waiting and starting only; a build that has started is not stopped.
+    `waited_seconds` (time the caller spent waiting for an idle producer) is recorded beside
+    the build's own phase timings.
     """
     started = time.monotonic()
     family = family_dir(root)
