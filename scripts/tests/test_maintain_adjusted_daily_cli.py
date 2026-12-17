@@ -20,7 +20,7 @@ def test_wait_deadline_options() -> None:
     assert cli._wait_deadline("22:15", True, NOON) is None
 
 
-def _run(monkeypatch: pytest.MonkeyPatch, argv: list[str], waits: list[Any], updates: list[Any]) -> int:
+def _run(monkeypatch: pytest.MonkeyPatch, argv: list[str], waits: list[Any], updates: list[Any], reserve: float = 1800.0) -> int:
     monkeypatch.setattr(sys, "argv", ["maintain_adjusted_daily", *argv])
     monkeypatch.setattr(cli, "wait_for_producer_idle", lambda deadline: waits.append(deadline))
     monkeypatch.setattr(cli, "producer_data_root", lambda: "root")
@@ -31,7 +31,7 @@ def _run(monkeypatch: pytest.MonkeyPatch, argv: list[str], waits: list[Any], upd
 
     monkeypatch.setattr(cli.family, "update", update)
     monkeypatch.setattr(cli, "_startup_commit", lambda: "abc123")
-    monkeypatch.setattr(cli.family, "build_reserve_seconds", lambda: 1800.0)
+    monkeypatch.setattr(cli.family, "build_reserve_seconds", lambda: reserve)
     return cli.main()
 
 
@@ -102,3 +102,13 @@ def test_time_limit_zero_disables_the_budget(monkeypatch: pytest.MonkeyPatch) ->
     _run(monkeypatch, ["update", "--time-limit", "0"], waits, updates)
     assert updates[0]["finish_by"] is None
     assert waits[0].strftime("%H:%M") == "22:00"
+
+
+def test_a_reserve_larger_than_the_budget_checks_once_then_builds(monkeypatch: pytest.MonkeyPatch) -> None:
+    waits: list[Any] = []
+    updates: list[Any] = []
+    before = cli.producer_time()
+    assert _run(monkeypatch, ["update"], waits, updates, reserve=1.5 * 85 * 60) == 0
+    assert waits[0] <= cli.producer_time(), "no time is spent waiting: the producer is checked once"
+    assert waits[0] >= before
+    assert len(updates) == 1 and updates[0]["finish_by"] is not None

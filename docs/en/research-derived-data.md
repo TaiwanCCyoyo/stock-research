@@ -83,7 +83,9 @@
     **時間預算與分段紀錄（2026-12-17，擁有者同意）。** 2026-12-17 的每日檢查報告這個工作跑了 7392 秒、超過 2 小時上限。原本 `update` 先等 producer 閒置到 22:00（最多 90 分鐘），等待和重建都沒有時間預算，兩段相加就可能超過工作排程器的 `ExecutionTimeLimit`。現在：
 
     - `--time-limit MINUTES`（預設 120，等於排程上限；0 關閉）是整次執行的預算。開始時讀現行世代 `status.json` 的 `timings_seconds.total`，取 1.5 倍、至少 20 分鐘（沒有紀錄時 45 分鐘）當**重建保留時間**。等 producer 的期限是「22:00（或 `--wait-until`）」與「開始時間＋上限－保留時間」較早的那個。
-    - 等完、確認輸入有變之後，若剩下的預算不夠保留時間，就**不開始重建**、`current.json` 不動，記一行 `deferred` 並以結束碼 **3** 結束（producer 等到期限仍忙仍是 1）。工作排程器把非 0 視為失敗，依「每 30 分鐘重試、最多 3 次」重跑，每次重跑都是新的 2 小時預算；都沒跑成時，隔天 20:30 照常建世代。這樣不會在重建到一半被砍。
+    - 等完、確認輸入有變之後，若**等待**把剩下的預算吃到不夠保留時間，就**不開始重建**、`current.json` 不動，記一行 `deferred` 並以結束碼 **3** 結束（producer 等到期限仍忙仍是 1）。工作排程器把非 0 視為失敗，依「每 30 分鐘重試、最多 3 次」重跑，每次重跑都是新的 2 小時預算；都沒跑成時，隔天 20:30 照常建世代。
+    - 保留時間大過整個預算時（例如上一次因磁碟壅塞重建了 85 分鐘，保留變成 127.5 分鐘），等待預算是 0：producer 一開始就閒置就照樣開工並記一行警告，忙則結束碼 1 等重試。若改成延後，每次重試讀到的都是同一筆舊紀錄，永遠不會再有新世代來更新估值。
+    - 這只限制「等多久、要不要開工」。已經開始的重建不會被這段程式中止；若真的超過排程上限，仍會被工作排程器結束，`current.json` 不動，留下的建置中目錄由下一次更新清掉。
     - `status.json` 的 `timings_seconds` 增加 `wait`（等 producer）、`verify_inputs`、`hash`、`as_of_inputs`；`load`、`compute_write`、`total` 定義不變（`total` 仍是 `update` 內的時間，不含等待）。log 結尾多一行 `timings_seconds ...`（含發布 `publish` 與刪舊世代 `prune`），以及 `finished update in Ns (waited Ns)`；建置進度每 250 檔附已用秒數。
     - `status.json` 新增 `io`：`input_file_bytes`／`input_bytes_total`（讀的 producer 檔案大小）、`written_file_bytes`／`written_bytes_total`（新世代每個檔案的大小）、`process_io`（Windows 行程 I/O 計數的差值，含快取讀取與 SHA-256 重讀；非 Windows 為 null）與 `process_io_scope`。log 有對應的 `io_bytes ...` 一行。`maintain_adjusted_daily status` 一併印出 `io`。之前的世代沒有這兩組新欄位。
     - 排程上限不需要改。若之後把 `ExecutionTimeLimit` 調整，`.cmd` 裡同步加 `--time-limit <分鐘>`。
