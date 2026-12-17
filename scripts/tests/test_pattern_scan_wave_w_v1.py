@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from itertools import pairwise
 
 import numpy as np
@@ -47,21 +48,30 @@ def test_the_size_is_measured_in_atr() -> None:
     pd.testing.assert_frame_equal(_flags(close * 8, atr=8.0), _flags(close))
 
 
-def test_push_drops_the_biggest_day() -> None:
-    steady, jump = np.array([0.0, 2, 4, 6, 8, 10]), np.array([0.0, 0, 0, 10, 10, 10])
-    assert ww.push(steady, 0, 5) == pytest.approx(2.0)  # 8 left over four steps of 2
-    assert ww.push(-steady, 0, 5) == pytest.approx(2.0)
-    assert ww.push(jump, 0, 5) == 0.0
-    assert ww.push(steady, 0, 2) == 0.0  # two steps are too few
-    assert ww.push(np.array([0.0, 6, 5, 6, 5, 6]), 0, 5) == pytest.approx(0.0)
+def test_push_drops_the_two_biggest_days() -> None:
+    steady = np.array([0.0, 2, 4, 6, 8, 10])
+    assert ww.push(steady, 0, 5) == pytest.approx(6 / math.sqrt(12))  # three steps of 2 are left
+    assert ww.push(-steady, 0, 5) == pytest.approx(6 / math.sqrt(12))
+    assert ww.push(steady, 0, 3) == 0.0  # three steps are too few
+    assert ww.push(np.array([0.0, 0, 5, 10, 10, 10]), 0, 5) == 0.0
+    assert ww.push(np.array([0.0, 6, 5, 11, 10, 11, 10]), 0, 6) < 0
 
 
+def test_a_leg_made_by_two_days_fails_but_a_steady_trickle_after_them_is_a_known_limit() -> None:
+    assert ww.push(np.array([50, 60, 70, 70.1]), 0, 3) <= ww.MIN_PUSH
+    assert ww.push(np.array([50, 60, 70, 70.1, 70.0, 70.1]), 0, 5) <= ww.MIN_PUSH
+    assert ww.push(np.array([50, 60, 70, 70.1, 70.2]), 0, 4) > ww.MIN_PUSH  # 99% from two days still passes; see the card
+
+
+@pytest.mark.parametrize("days", [1, 2])
 @pytest.mark.parametrize("leg", [(5, 10), (10, 15), (15, 20)], ids=["rise_to_neck", "fall_to_right_foot", "rise_to_crossing"])
-def test_one_leg_made_of_a_single_day_keeps_the_w_but_not_wv2(leg: tuple[int, int]) -> None:
+def test_one_leg_made_of_one_or_two_days_keeps_the_w_but_not_wv2(leg: tuple[int, int], days: int) -> None:
     close = _path(60, 50, 55, 50.5, 57)
     assert (_flags(close)["wv2"] == 1).sum() == 1
     start, end = leg
     close[start + 1 : end] = close[start]
+    if days == 2:
+        close[end - 1] = (close[start] + close[end]) / 2
     flags = _flags(close)
     assert (flags["wv1"] == 1).sum() == 1 and not (flags["wv2"] == 1).any()
 

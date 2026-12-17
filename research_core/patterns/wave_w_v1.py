@@ -1,12 +1,12 @@
 """Double bottoms by size, path and background (`wave-w.v1`).
 
 A W completes on the day the close first exceeds the neck, a past close that had a higher
-close before it. The lowest closes on either side of the neck are the two feet. Nothing has a
-fixed number of days: the size is the rise from the shallower foot to the neck, in ATR14 of the
-neck day. Rules follow `tasks/20261105-pattern-stops-high-multiples/cards/wave-w.md`:
+close before it. The lowest closes on either side of the neck are the two feet. The size is the
+rise from the shallower foot to the neck, in ATR14 of the neck day, with no limit on the days.
+Rules follow `tasks/20261105-pattern-stops-high-multiples/cards/wave-w.md`:
 
 - `wv1` medium W: both feet at least 2 ATR14 below the neck, at most 20% apart in depth;
-- `wv2` wv1, and each of its three legs still moves the same way without its biggest day;
+- `wv2` wv1, and each of its three legs still moves the same way without its two biggest days;
 - `wv3` / `wv4` wv2 while the large wave is still falling / already rising;
 - `wv5` wv2 with a smaller W (at least 1 ATR14) completed inside the right foot.
 
@@ -29,6 +29,7 @@ SMALL_DEPTH = 1.0
 MEDIUM_DEPTH = 2.0
 MAX_GAP = 0.2
 MIN_PUSH = 1.0
+DROPPED_DAYS = 2
 FAST, SLOW = 32, 128
 TREND = 1.0
 EPS = 1e-10
@@ -80,16 +81,17 @@ def double_bottoms(close: _Floats, atr14: _Floats, min_depth: float = SMALL_DEPT
 
 
 def push(close: _Floats, start: int, end: int) -> float:
-    """How far a leg still moves towards its end without its biggest such day.
+    """How steadily a leg still moves towards its end without its two biggest such days.
 
     The remaining net move divided by the root of the summed squares of the remaining steps;
-    0 for a leg of fewer than three steps or one that does not move otherwise.
+    0 for a leg of fewer than four steps or one that does not move otherwise. It says nothing
+    about how far the remaining days go: tiny steps all in one direction still score high.
     """
     leg = close[start : end + 1]
     steps = np.diff(leg) * np.sign(leg[-1] - leg[0])
-    if len(steps) < 3:
+    if len(steps) < DROPPED_DAYS + 2:
         return 0.0
-    rest = np.delete(steps, int(steps.argmax()))
+    rest = np.sort(steps)[:-DROPPED_DAYS]
     square = float(rest @ rest)
     return float(rest.sum()) / math.sqrt(square) if square > 0 else 0.0
 
