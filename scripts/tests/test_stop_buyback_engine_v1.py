@@ -992,12 +992,37 @@ def test_events_whose_confirmation_is_unknown_leave_both_sides_even_when_the_sto
     assert (summary["n_events"], summary["n_unknown"], summary["n_conf_unknown"]) == (1, 0, 1)
 
 
-def test_comparison_needs_unique_event_ids() -> None:
+def test_comparison_refuses_sides_that_do_not_pair_one_to_one() -> None:
     base_rows, conf_rows = confirmed_rows(_two_events(), ("S10",), ("T3",))
-    with pytest.raises(ValueError, match="event_id"):
+    engine.confirmation_comparison(base_rows, conf_rows)  # the well-formed pair is accepted
+    only_a = base_rows.loc[base_rows["event_id"] == 1]
+    with pytest.raises(ValueError, match="same events"):
+        engine.confirmation_comparison(only_a, conf_rows)  # A against A/B
+    with pytest.raises(ValueError, match="same events"):
+        engine.confirmation_comparison(base_rows, conf_rows.loc[conf_rows["event_id"] == 1])
+    with pytest.raises(ValueError, match="more than once"):
+        engine.confirmation_comparison(base_rows, pd.concat([conf_rows, conf_rows.iloc[:1]]))
+    with pytest.raises(ValueError, match="more than once"):
         engine.confirmation_comparison(base_rows.assign(event_id=1), conf_rows)
     with pytest.raises(ValueError, match="event_id"):
-        engine.confirmation_comparison(base_rows.assign(event_id=None), conf_rows)
+        engine.confirmation_comparison(base_rows, conf_rows.assign(event_id=None))
+    partial = conf_rows.loc[~((conf_rows["event_id"] == 2) & (conf_rows["hold_mode"] == "BE"))]
+    with pytest.raises(ValueError, match="lack events"):
+        engine.confirmation_comparison(base_rows, partial)
+    with pytest.raises(ValueError, match="M2 state"):
+        engine.confirmation_comparison(base_rows, conf_rows.assign(m2_state=np.where(conf_rows["event_id"] == 1, "unknown", "not_high")))
+    with pytest.raises(ValueError, match="no rows without"):
+        engine.confirmation_comparison(base_rows.loc[base_rows["buyback_id"] != "K1"], conf_rows)
+
+
+def test_common_events_and_summaries_refuse_duplicates_and_missing_lines() -> None:
+    _, conf_rows = confirmed_rows(_two_events(), ("S10",))
+    with pytest.raises(ValueError, match="more than once"):
+        engine.common_event_rows(pd.concat([conf_rows, conf_rows.iloc[:1]]))
+    with pytest.raises(ValueError, match="lack confirmation lines"):
+        engine.common_event_rows(conf_rows.loc[conf_rows["conf_id"] != "T2"])
+    with pytest.raises(ValueError, match="more than once"):
+        engine.summarize_confirmed(pd.concat([conf_rows, conf_rows.iloc[:1]]))
 
 
 def test_lines_are_compared_only_where_every_line_can_be_judged() -> None:

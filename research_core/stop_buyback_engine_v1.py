@@ -1219,6 +1219,22 @@ def summarize(rows: pd.DataFrame, by: Sequence[str] = ("stop_id", "buyback_id"))
 CONFIRMED_KEYS = ("stop_id", "conf_id", "hold_mode", "buyback_id")
 
 
+def _one_row_per_event(rows: pd.DataFrame, keys: Sequence[str], side: str) -> set[Any]:
+    """The event ids of ``rows`` after checking that every combination of ``keys`` holds each
+    event exactly once, and that each event has one M2 state. Raises instead of pairing unevenly."""
+    if int(rows["event_id"].isna().sum()):
+        raise ValueError(f"{side}: every row needs an event_id")
+    if int(rows.duplicated(["event_id", *keys]).sum()):
+        raise ValueError(f"{side}: an event appears more than once in one combination")
+    events = set(rows["event_id"])
+    sizes = rows.groupby(list(keys), sort=False).size()
+    if len(sizes) and (sizes != len(events)).any():
+        raise ValueError(f"{side}: some combinations lack events that others have")
+    if int((rows.groupby("event_id", sort=False)["m2_state"].nunique() > 1).sum()):
+        raise ValueError(f"{side}: an event has more than one M2 state")
+    return events
+
+
 def _decided(rows: pd.DataFrame) -> pd.DataFrame:
     """Rows whose confirmation could be judged (M6b): the rest leave every denominator."""
     return rows.loc[~rows["conf_status"].isin(UNDECIDED_CONFIRMATION)]
@@ -1237,8 +1253,9 @@ def common_event_rows(rows: pd.DataFrame, conf_ids: Sequence[str] = COMMON_LINES
     It depends on the lines alone, not on any stop, so every stop and buy-back shares it.
     ``rows`` is ``confirmed_event_rows`` output of one event set with a unique ``event_id``."""
     rows = rows.loc[rows["conf_id"].isin(conf_ids)]
-    if int(rows["event_id"].isna().sum()):
-        raise ValueError("event_id is required to build a common event set")
+    if set(rows["conf_id"]) != set(conf_ids):
+        raise ValueError(f"rows lack confirmation lines {sorted(set(conf_ids) - set(rows['conf_id']))}")
+    _one_row_per_event(rows, CONFIRMED_KEYS, "confirmed rows")
     judged = rows.loc[~rows["conf_line_status"].isin(UNDECIDED_CONFIRMATION)]
     lines = judged.groupby("event_id", sort=False)["conf_id"].nunique()
     return rows.loc[rows["event_id"].isin(lines.index[lines == len(set(conf_ids))])]
@@ -1253,6 +1270,8 @@ def summarize_confirmed(rows: pd.DataFrame, by: Sequence[str] = CONFIRMED_KEYS) 
     records = []
     for key, group in rows.groupby(list(by), sort=False):
         keys = key if isinstance(key, tuple) else (key,)
+        if int(group.duplicated("event_id").sum()):
+            raise ValueError(f"{key}: an event appears more than once")
         decided = _decided(group)
         metrics = summarize_group(decided)
         included = decided.loc[decided["stop_status"].isin(INCLUDED_STATUSES) & ~decided["m2_state"].isin(M2_EXCLUDED)]
@@ -1277,11 +1296,17 @@ def confirmation_comparison(base_rows: pd.DataFrame, confirmed_rows: pd.DataFram
 
     Both sides use the same events: those whose confirmation is ``no_reference`` or ``unknown``
     leave both and are only counted. Events never confirmed stay in with the stop's own result.
-    ``event_id`` must be set and unique. Differences between two lines in this table mix in
-    different events; use ``confirmed_frontier_table`` to compare lines. Bounds are reported for the deltas (lo/hi use each side's
-    worst/best case independently, so they are conservative)."""
-    if int(base_rows["event_id"].isna().sum()) or int(base_rows.duplicated(["event_id", "stop_id", "buyback_id"]).sum()):
-        raise ValueError("event_id must be set and unique per event")
+    Both inputs must hold the same events, each once per combination and with the same M2 state;
+    anything else raises rather than comparing unequal samples. Differences between two lines in
+    this table mix in different events; use ``confirmed_frontier_table`` to compare lines. Bounds
+    are reported for the deltas (lo/hi use each side's worst/best case independently, so they are
+    conservative)."""
+    events = _one_row_per_event(base_rows, ("stop_id", "buyback_id"), "rows without a confirmation")
+    if _one_row_per_event(confirmed_rows, CONFIRMED_KEYS, "rows with a confirmation") != events:
+        raise ValueError("both sides must hold the same events")
+    states = base_rows.drop_duplicates("event_id").set_index("event_id")["m2_state"]
+    if not confirmed_rows.drop_duplicates("event_id").set_index("event_id")["m2_state"].reindex(states.index).equals(states):
+        raise ValueError("an event has a different M2 state on the two sides")
     records = []
     base_groups = {key: group for key, group in base_rows.groupby(["stop_id", "buyback_id"], sort=False)}
     for key, group in confirmed_rows.groupby(list(CONFIRMED_KEYS), sort=False):
@@ -1289,8 +1314,11 @@ def confirmation_comparison(base_rows: pd.DataFrame, confirmed_rows: pd.DataFram
         decided = _decided(group)
         ids = decided["event_id"]
         base_group = base_groups.get((stop_id, buyback_id))
-        paired = base_group.loc[base_group["event_id"].isin(ids)] if base_group is not None else group.iloc[0:0]
-        without, with_ = summarize_group(paired), summarize_group(decided)
+        if base_group is None:
+            raise ValueError(f"no rows without a confirmation for {stop_id} with {buyback_id}")
+        without, with_ = summarize_group(base_group.loc[base_group["event_id"].isin(ids)]), summarize_group(decided)
+        if without["n_events"] != with_["n_events"]:
+            raise AssertionError(f"{key}: the two sides counted different events")  # cannot happen after the checks above
         records.append({
             "stop_id": stop_id,
             "conf_id": conf_id,
