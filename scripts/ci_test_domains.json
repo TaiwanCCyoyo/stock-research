@@ -973,6 +973,7 @@
         "scripts/tests/test_pattern_scan_storage_profile_v2.py",
         "scripts/tests/test_pattern_scan_summary_store_v1.py",
         "scripts/tests/test_pattern_scan_transport_v1.py",
+        "scripts/tests/test_pattern_scan_wave_w_v1.py",
         "scripts/tests/test_pattern_sources.py",
         "scripts/tests/test_pattern_state_v1.py",
         "scripts/tests/test_pattern_stops_events_v1.py",
