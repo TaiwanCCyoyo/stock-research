@@ -32,13 +32,13 @@ class _Later:
         return datetime.now(timezone.utc) + timedelta(minutes=self.offset)
 
 
-def _producer(root: Path, until: pd.Timestamp) -> Path:
+def _producer(root: Path, until: pd.Timestamp, dates: pd.DatetimeIndex = DATES) -> Path:
     root.mkdir(parents=True, exist_ok=True)
     rng = np.random.default_rng(11)
     rows = []
     for position, code in enumerate(CODES):
         close = 40.0 + 10 * position
-        for day in DATES:
+        for day in dates:
             close = max(5.0, round(close * (1 + rng.normal(0, 0.02)), 2))
             volume = float(rng.integers(100, 5000))  # drawn every day, so both producers agree
             if day > until or (code == "2603" and day.day == 15):
@@ -89,6 +89,29 @@ def _same(read: Any, builds: dict[str, Any], **kwargs: Any) -> None:
     pd.testing.assert_frame_equal(actual, expected, check_exact=True)
     if isinstance(expected, pd.DataFrame):
         assert actual.index.equals(expected.index)
+
+
+def test_a_table_with_no_rows_reads_like_the_single_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Too little history for any confirmed pivot: the partitioned table has no parts at all."""
+    monkeypatch.setattr(run_receipt, "assert_producer_idle", lambda now=None: None)
+    monkeypatch.setattr(maintained_adjusted_daily, "assert_producer_idle", lambda now=None: None)
+    monkeypatch.setattr(live_producer, "running_producer_tasks", lambda: [])
+    short = DATES[:3]
+    producer = _producer(tmp_path / "producer", cast(pd.Timestamp, short[-1]), dates=short)
+    roots = {"single": tmp_path / "single", "partitioned": tmp_path / "partitioned"}
+    for root in roots.values():
+        root.mkdir()
+    maintained_adjusted_daily.update(producer_root=producer, root=roots["single"])
+    maintained_adjusted_daily.update(producer_root=producer, root=roots["partitioned"], layout=parts.LAYOUT)
+    status = maintained_adjusted_daily.current_generation(roots["partitioned"])
+    manifest = read_json(Path(status["path"]) / status["technical"]["tables"]["pivots"]["file"])
+    assert manifest["parts"] == []
+    selections: list[dict[str, Any]] = [{}, {"codes": ["2330"]}, {"columns": ["kind"]}]
+    for selection in selections:
+        expected = maintained_adjusted_daily.read_technical("pivots", root=roots["single"], **selection)[0]
+        actual = maintained_adjusted_daily.read_technical("pivots", root=roots["partitioned"], **selection)[0]
+        assert expected.empty
+        pd.testing.assert_frame_equal(actual, expected, check_exact=True)
 
 
 @pytest.mark.parametrize("basis", maintained_adjusted_daily.BASES)

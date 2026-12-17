@@ -18,6 +18,7 @@ which is what makes sharing one file between generations safe; prune only remove
 
 from __future__ import annotations
 
+import base64
 import hashlib
 import logging
 import os
@@ -153,6 +154,8 @@ class PartWriter:
             "bucket": BUCKET_RULE,
             "period": PERIOD_RULE if self.by_year else None,
             "parts": [{key: part[key] for key in ("file", "bucket", "year", "rows", "bytes", "sha256")} for part in self.parts],
+            # A table with no rows has no parts; its readers still get the stored column types.
+            "arrow_schema": base64.b64encode(self.schema.serialize().to_pybytes()).decode("ascii"),
         }
         path = self.directory / MANIFEST
         write_json(path, manifest)
@@ -170,6 +173,11 @@ class PartWriter:
 
     def reused_files(self) -> list[str]:
         return [f"{self.directory.name}/{part['file']}" for part in self.parts if part["reused"]]
+
+
+def manifest_schema(manifest: dict[str, Any]) -> pa.Schema:
+    """The Arrow schema the parts were written with, recorded in the manifest."""
+    return pa.ipc.read_schema(pa.py_buffer(base64.b64decode(manifest["arrow_schema"])))
 
 
 def cast_bucket(bucket: str | None) -> str:

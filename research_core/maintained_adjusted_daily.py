@@ -1059,7 +1059,7 @@ def _read_rows(
         # Read nothing from one part, so an empty result has exactly the stored column types.
         chosen, filters = manifest["parts"][:1], pc.field("Code").isin(pa.array([], type=pa.string()))
     tables = [_read_verified(path.parent / part["file"], part, lambda source: pq.read_table(source, columns=needed, filters=filters)) for part in chosen]
-    table = pa.concat_tables(tables) if tables else pa.schema([]).empty_table()
+    table = pa.concat_tables(tables) if tables else parts.manifest_schema(manifest).empty_table()
     if by_year and table.num_rows:
         table = table.sort_by([("Code", "ascending"), ("Date", "ascending")])
     return table if columns is None else table.select(columns)
