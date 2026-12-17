@@ -237,7 +237,7 @@ def test_s07b_outside_institutional_coverage_is_not_applicable() -> None:
     assert engine.evaluate_stop(outside, T0, "S07b").status == "not_applicable"
     never = build([110] * 10 + [108, 107, 107, 104])
     assert engine.evaluate_stop(never, T0, "S07b").status == "not_applicable"
-    rows = engine.event_rows(engine.evaluate_event(outside, T0), "e")
+    rows = engine.event_rows(engine.evaluate_event(outside, T0, m2_state="not_high"), "e")
     assert {r["stop_status"] for r in rows if r["stop_id"] == "S07b"} == {"not_applicable"}
 
 
@@ -296,7 +296,7 @@ DAY_2 = 10
 
 def classify(series: StockSeries, stop: str = "S01", day_2: int | None = DAY_2) -> dict:
     outcome = engine.evaluate_stop(series, T0, stop, None if day_2 is None else T0 + day_2)
-    return engine.classify_stop(outcome, T0, None if day_2 is None else T0 + day_2)
+    return engine.classify_stop(outcome, T0, None if day_2 is None else T0 + day_2, None if day_2 is not None else "not_high")
 
 
 def test_kill_when_fill_on_or_before_day_2() -> None:
@@ -321,9 +321,9 @@ def test_fill_after_window_is_no_exit_but_signal_in_window() -> None:
     series = build(moves, opens={504: np.nan, 503: np.nan})  # signal 503, fills at 505
     outcome = engine.evaluate_stop(series, T0, "S01")
     assert off(outcome.signal_day) == 503 and off(outcome.fill_day) == 505
-    cls = engine.classify_stop(outcome, T0, None)
+    cls = engine.classify_stop(outcome, T0, None, "not_high")
     assert cls["retained"] is True and cls["exit_cat"] == "no_exit" and cls["in_window"] is False
-    on_edge = engine.classify_stop(engine.evaluate_stop(build([100] * 502 + [92] * 30), T0, "S01"), T0, None)
+    on_edge = engine.classify_stop(engine.evaluate_stop(build([100] * 502 + [92] * 30), T0, "S01"), T0, None, "not_high")
     assert on_edge["exit_cat"] == "exit_no_2x" and on_edge["retained"] is False  # signal 503, fill 504
 
 
@@ -448,6 +448,7 @@ def row(**kwargs: object) -> dict[str, object]:
     base.update(
         event_id=0,
         stop_id="S01",
+        m2_state="high",
         buyback_id="none",
         stop_status="triggered",
         is_high=True,
@@ -589,6 +590,114 @@ def test_validation_errors() -> None:
         engine.evaluate_stop(series, T0, "S01", T0 + 600)
     with pytest.raises(ValueError):
         engine.evaluate_buyback(series, "K1", engine.StopOutcome("S01", "not_triggered"))
+
+
+# --- review fixes: explicit M2 state, window boundary, buy-back status ---------------------------
+
+
+def test_day_2_none_alone_is_rejected_and_state_must_match_day_2() -> None:
+    series = build([92, 92])
+    with pytest.raises(ValueError):
+        engine.evaluate_event(series, T0, stop_ids=("S01",))
+    with pytest.raises(ValueError):
+        engine.evaluate_event(series, T0, T0 + 5, m2_state="unknown", stop_ids=("S01",))
+    with pytest.raises(ValueError):
+        engine.evaluate_event(series, T0, None, m2_state="high", stop_ids=("S01",))
+    with pytest.raises(ValueError):
+        engine.evaluate_event(series, T0, None, m2_state="bogus", stop_ids=("S01",))
+
+
+def test_m2_unknown_event_with_filled_exit_and_buyback_stays_out_of_formal_denominators() -> None:
+    # exit and buy-back both fill, but the M2 label is unknown: it must not become a known not-high event
+    series = build([92, 92, 92, 106, 106], top={-5: 105.0})
+    unknown = engine.evaluate_event(series, T0, None, m2_state="unknown", stop_ids=("S01",))
+    assert unknown.stops["S01"].status == "triggered" and unknown.buybacks[("S01", "K3")].status == "found"
+    censored = engine.evaluate_event(series, T0, None, m2_state="censored", stop_ids=("S01",))
+    high = engine.evaluate_event(series, T0, T0 + 8, m2_state="high", stop_ids=("S01",))
+    rows = pd.DataFrame(engine.event_rows(unknown, 1) + engine.event_rows(censored, 2) + engine.event_rows(high, 3))
+    assert set(rows.loc[rows["event_id"] == 1, "m2_state"]) == {"unknown"}
+    assert rows.loc[rows["event_id"] == 1, "is_high"].isna().all()
+    summary = engine.summarize(rows)
+    k3 = summary.loc[summary["buyback_id"] == "K3"].iloc[0]
+    assert (k3["n_m2_unknown"], k3["n_m2_censored"]) == (1, 1)
+    assert k3["n_events"] == 1 and k3["n_high"] == 1 and k3["n_buyback"] == 1  # only the known high event counts
+    assert k3["buyback_on_non_high_share"] == 0.0 and k3["n_rescued"] == 1
+
+
+def test_window_boundary_exit_after_window_does_not_produce_formal_buyback() -> None:
+    # signal on day 504 (close below the 7% line), exit fill 505 (outside), buy-back signal 505 / fill 506
+    moves = [100] * 503 + [92, 120, 120, 120]
+    series = build(moves, top={-5: 105.0})
+    evaluation = engine.evaluate_event(series, T0, None, m2_state="not_high", stop_ids=("S01",), buyback_ids=("K3",))
+    stop = evaluation.stops["S01"]
+    assert (off(stop.signal_day), off(stop.fill_day)) == (504, 505)
+    bb = evaluation.buybacks[("S01", "K3")]
+    assert bb.status == "found" and off(bb.fill_day) == 506
+    rows = pd.DataFrame(engine.event_rows(evaluation, "edge"))
+    k3 = rows.loc[rows["buyback_id"] == "K3"].iloc[0]
+    assert k3["exit_cat"] == "no_exit" and not k3["in_window"] and k3["bb_status"] == "out_of_window_exit"
+    assert pd.isna(k3["extra_cost"]) and k3["bb_diag_status"] == "found" and pd.notna(k3["bb_diag_extra_cost"])
+    out = engine.summarize(rows).query("buyback_id == 'K3'").iloc[0]
+    assert out["n_buyback"] == 0 and out["n_buyback_diag_out_of_window"] == 1 and out["extra_cost_mean"] is None
+    assert out["n_no_exit"] == 1 and out["buyback_on_non_high_share"] is None
+
+
+def test_exit_in_window_but_buyback_fill_after_window_is_diagnostic_only() -> None:
+    # signal 502, exit 503 (in window); buy-back signal 504, fill 505 (outside)
+    moves = [100] * 501 + [92, 92, 120, 120, 120, 120]
+    series = build(moves, top={-5: 105.0})
+    evaluation = engine.evaluate_event(series, T0, None, m2_state="not_high", stop_ids=("S01",), buyback_ids=("K3",))
+    assert off(evaluation.stops["S01"].fill_day) == 503 and off(evaluation.buybacks[("S01", "K3")].fill_day) == 505
+    k3 = pd.DataFrame(engine.event_rows(evaluation, 1)).query("buyback_id == 'K3'").iloc[0]
+    assert k3["exit_cat"] == "exit_no_2x" and k3["bb_status"] == "found_after_window" and pd.isna(k3["extra_cost"])
+    out = engine.summarize(pd.DataFrame([k3.to_dict()])).iloc[0]
+    assert out["n_buyback"] == 0 and out["n_buyback_diag_out_of_window"] == 1 and out["n_exit_no_2x"] == 1
+
+
+def test_buyback_status_separates_not_run_no_signal_and_data_ended() -> None:
+    complete = build([92, 92, 92, 92])  # window complete, no K1 signal (volume flat)
+    ended = build([92, 92, 92], pad=3)  # series stops before the 60-session K2 window closes
+    run_only_k1 = engine.evaluate_event(complete, T0, T0 + 8, m2_state="high", stop_ids=("S01",), buyback_ids=("K1",))
+    status = {r["buyback_id"]: r["bb_status"] for r in engine.event_rows(run_only_k1, 1)}
+    assert status["K1"] == "not_found" and status["K2"] == "not_run" and status["K3"] == "not_run"
+    not_run = [r for r in engine.event_rows(run_only_k1, 1) if r["buyback_id"] == "K2"][0]
+    assert not_run["kill"] is True and not_run["rescued"] is None and not_run["net_killed"] is None
+    short = engine.evaluate_event(ended, T0, T0 + 8, m2_state="high", stop_ids=("S01",), buyback_ids=("K2",))
+    assert short.buybacks[("S01", "K2")].status == "data_ended"
+    rows = pd.DataFrame(engine.event_rows(short, 1))
+    out = engine.summarize(rows).query("buyback_id == 'K2'").iloc[0]
+    assert out["n_buyback_data_ended"] == 1 and out["n_buyback_not_found"] == 0 and out["n_buyback"] == 0
+
+
+def test_formal_trigger_rate_excludes_cross_boundary_signal() -> None:
+    # signal on day 504, fill on 505: raw signal counts it, the formal trigger rate must not
+    moves = [100] * 503 + [92, 120, 120, 120]
+    series = build(moves, top={-5: 105.0})
+    evaluation = engine.evaluate_event(series, T0, None, m2_state="not_high", stop_ids=("S01",), buyback_ids=("K3",))
+    assert evaluation.stops["S01"].status == "triggered"
+    rows = pd.DataFrame(engine.event_rows(evaluation, "edge"))
+    out = engine.summarize(rows).query("buyback_id == 'none'").iloc[0]
+    assert out["trigger_rate"] == 0.0 and out["signal_rate_raw"] == 1.0
+    inside = pd.DataFrame([row(is_high=False, in_window=True, retained=False, exit_cat="exit_no_2x", m2_state="not_high")])
+    both = engine.summarize_group(pd.concat([pd.DataFrame(rows).query("buyback_id == 'none'"), inside]))
+    assert both["trigger_rate"] == 0.5 and both["signal_rate_raw"] == 1.0
+
+
+def test_summarize_requires_valid_m2_state_column() -> None:
+    rows = pd.DataFrame([row(kill=False, retained=True, exit_cat="no_exit")])
+    with pytest.raises(ValueError, match="m2_state"):
+        engine.summarize(rows.drop(columns=["m2_state"]))
+    with pytest.raises(ValueError, match="m2_state"):
+        engine.summarize_group(rows.drop(columns=["m2_state"]))
+    with pytest.raises(ValueError, match="invalid m2_state"):
+        engine.summarize(rows.assign(m2_state="bogus"))
+    with pytest.raises(ValueError, match="invalid m2_state"):
+        engine.summarize(rows.assign(m2_state=None))
+
+
+def test_event_evaluation_requires_m2_state() -> None:
+    with pytest.raises(TypeError):
+        engine.EventEvaluation(T0, None, {}, {})  # type: ignore[call-arg]
 
 
 # --- confirmation lines and holding modes (M6b) --------------------------------------------
@@ -801,7 +910,7 @@ def _two_event_rows() -> tuple[pd.DataFrame, pd.DataFrame]:
     base_rows: list[dict] = []
     conf_rows: list[dict] = []
     for event_id, series, day_2 in ((1, killed, T0 + 4), (2, exit_, None)):
-        base = engine.evaluate_event(series, T0, day_2)
+        base = engine.evaluate_event(series, T0, day_2, m2_state="not_high" if day_2 is None else "high")
         base_rows += engine.event_rows(base, event_id)
         confirmed = engine.evaluate_confirmed_event(series, T0, day_2, base=base)
         conf_rows += engine.confirmed_event_rows(confirmed, event_id)
@@ -840,7 +949,7 @@ def test_summary_and_comparison_report_deltas_against_the_unwrapped_stop() -> No
 
 def test_t1_no_reference_events_leave_both_sides_of_the_comparison() -> None:
     series = build([150, 125], atr=5.0)  # no pivot highs at all: T1 is no_reference
-    base = engine.evaluate_event(series, T0, None)
+    base = engine.evaluate_event(series, T0, None, m2_state="not_high")
     confirmed = engine.evaluate_confirmed_event(series, T0, None, base=base)
     conf_rows = pd.DataFrame(engine.confirmed_event_rows(confirmed, 1))
     base_rows = pd.DataFrame(engine.event_rows(base, 1))

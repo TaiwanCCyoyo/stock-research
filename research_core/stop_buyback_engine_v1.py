@@ -17,6 +17,18 @@ Conventions
   decision unknown. A signal can still be certain to be "not a kill" when it
   can only occur on or after ``day_2``.
 * Only the first stop trigger and the first buy-back are recorded.
+* The M2 outcome state is an explicit input (``M2_STATES``): ``high`` (needs ``day_2``),
+  ``not_high`` (known never to reach 2x), ``unknown`` and ``censored``. ``day_2=None`` alone
+  never means ``not_high``. Unknown and censored events are left out of every formal
+  denominator (kill, rescue, buy-back, retention) and reported as ``n_m2_unknown`` and
+  ``n_m2_censored``.
+* Window policy (M8): an exit fill after ``t0+504`` is no exit in the window, so its
+  buy-back is diagnostic only (``bb_status == "out_of_window_exit"``). An exit inside the
+  window whose buy-back fill lands after ``t0+504`` is not a formal buy-back either
+  (``"found_after_window"``); both keep ``bb_diag_status`` and ``bb_diag_extra_cost``.
+* Buy-back status keeps ``not_run`` (K not selected), ``not_found`` (window complete, no
+  signal) and ``data_ended`` (series ended before the buy-back window closed; unknown, never
+  a known no-buy-back) apart.
 * ``no_reference`` events (no usable structure/pivot level) are excluded from
   that stop's denominators and counted separately.
 """
@@ -24,7 +36,7 @@ Conventions
 from __future__ import annotations
 
 import logging
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -49,6 +61,8 @@ K1_VOLUME_DAYS = 20
 K2_LOOKBACK = 20
 DEFAULT_LIMIT_DOWN_RET = -0.095
 PIVOT_K = 1.5
+M2_STATES = ("high", "not_high", "unknown", "censored")
+M2_EXCLUDED = ("unknown", "censored")
 CONFIRMATION_IDS = ("T1", "T2", "T3", "T4", "T5")
 HOLD_MODES = ("BE", "W60")
 T3_ATR_MULTIPLE = 2.0
@@ -229,7 +243,7 @@ class StopOutcome:
 
 @dataclass(frozen=True)
 class BuybackOutcome:
-    """First buy-back after a triggered stop; status found | not_found | unknown."""
+    """First buy-back after a triggered stop; status found | not_found | data_ended | unknown."""
 
     buyback_id: str
     status: str
@@ -249,6 +263,20 @@ class EventEvaluation:
     day_2: int | None
     stops: dict[str, StopOutcome]
     buybacks: dict[tuple[str, str], BuybackOutcome]
+    m2_state: str
+
+
+def resolve_m2_state(day_2: int | None, m2_state: str | None) -> str:
+    """Validate the explicit M2 state; ``day_2=None`` alone is never read as ``not_high``."""
+    if m2_state is None:
+        if day_2 is None:
+            raise ValueError("m2_state is required when day_2 is None (not_high, unknown or censored)")
+        return "high"
+    if m2_state not in M2_STATES:
+        raise ValueError(f"unknown m2_state {m2_state!r}")
+    if (m2_state == "high") != (day_2 is not None):
+        raise ValueError("day_2 must be given exactly when m2_state is 'high'")
+    return m2_state
 
 
 # --- three-valued helpers ---------------------------------------------------------
@@ -530,6 +558,8 @@ def evaluate_buyback(series: StockSeries, buyback_id: str, stop: StopOutcome) ->
     if kind == "unknown":
         return BuybackOutcome(buyback_id, "unknown", "missing_evidence", unknown_day=day)
     if kind == "none":
+        if f + width - 1 > series.n - 1:
+            return BuybackOutcome(buyback_id, "data_ended", "series_ended_before_window_closed")
         return BuybackOutcome(buyback_id, "not_found")
     assert day is not None
     fill = fill_after(series, day)
@@ -553,9 +583,11 @@ def evaluate_event(
     t0: int,
     day_2: int | None = None,
     *,
+    m2_state: str | None = None,
     stop_ids: Sequence[str] = STOP_IDS,
     buyback_ids: Sequence[str] = BUYBACK_IDS,
 ) -> EventEvaluation:
+    state = resolve_m2_state(day_2, m2_state)
     stops = {stop_id: evaluate_stop(series, t0, stop_id, day_2) for stop_id in stop_ids}
     buybacks = {
         (stop_id, buyback_id): evaluate_buyback(series, buyback_id, outcome)
@@ -563,7 +595,7 @@ def evaluate_event(
         if outcome.status == "triggered" and outcome.fill_day is not None
         for buyback_id in buyback_ids
     }
-    return EventEvaluation(t0, day_2, stops, buybacks)
+    return EventEvaluation(t0, day_2, stops, buybacks, state)
 
 
 # --- confirmation lines and post-confirmation holding modes (M6b) ----------------------
@@ -609,6 +641,7 @@ class ConfirmedEvaluation:
     confirmations: dict[str, ConfirmationOutcome]
     combos: dict[tuple[str, str, str], ConfirmedStop]
     buybacks: dict[tuple[str, str, str, str], BuybackOutcome]
+    m2_state: str
 
 
 def _latest_confirmed(price: _FloatArray, confirmed: NDArray[np.int64], t0: int) -> float | None:
@@ -778,6 +811,7 @@ def evaluate_confirmed_event(
     t0: int,
     day_2: int | None = None,
     *,
+    m2_state: str | None = None,
     stop_ids: Sequence[str] = STOP_IDS,
     conf_ids: Sequence[str] = CONFIRMATION_IDS,
     modes: Sequence[str] = HOLD_MODES,
@@ -786,7 +820,13 @@ def evaluate_confirmed_event(
 ) -> ConfirmedEvaluation:
     """All stop x confirmation x mode combinations (and their buy-backs) for one event.
 
-    Pass ``base`` (from ``evaluate_event``) to reuse the unwrapped stop outcomes."""
+    Pass ``base`` (from ``evaluate_event``) to reuse the unwrapped stop outcomes and its M2 state."""
+    if base is not None:
+        if (base.t0, base.day_2) != (t0, day_2) or m2_state not in (None, base.m2_state):
+            raise ValueError("base must be the same event with the same M2 state")
+        state = base.m2_state
+    else:
+        state = resolve_m2_state(day_2, m2_state)
     stops = base.stops if base is not None else {stop_id: evaluate_stop(series, t0, stop_id, day_2) for stop_id in stop_ids}
     confirmations = {conf_id: evaluate_confirmation(series, t0, conf_id) for conf_id in conf_ids}
     combos: dict[tuple[str, str, str], ConfirmedStop] = {}
@@ -799,20 +839,27 @@ def evaluate_confirmed_event(
                 if combo.outcome.status == "triggered" and combo.outcome.fill_day is not None:
                     for buyback_id in buyback_ids:
                         buybacks[(stop_id, conf_id, mode, buyback_id)] = evaluate_buyback(series, buyback_id, combo.outcome)
-    return ConfirmedEvaluation(t0, day_2, stops, confirmations, combos, buybacks)
+    return ConfirmedEvaluation(t0, day_2, stops, confirmations, combos, buybacks, state)
 
 
 # --- fill-clock classification (M8) ---------------------------------------------------
 
 
-def classify_stop(outcome: StopOutcome, t0: int, day_2: int | None) -> dict[str, Any]:
+def classify_stop(outcome: StopOutcome, t0: int, day_2: int | None, m2_state: str | None = None) -> dict[str, Any]:
     """Fill-clock metrics for one stop on one event.
 
     kill: high event whose exit fill is on or before day_2. retained: no exit fill over
-    t0+1..min(day_2, t0+504). A signal on day_2 (or later) is never a kill. ``None`` = unknown."""
-    high = day_2 is not None
-    result: dict[str, Any] = {"is_high": high, "kill": None, "retained": None, "exit_cat": "unknown", "signal_before_2x": None, "in_window": None}
+    t0+1..min(day_2, t0+504). A signal on day_2 (or later) is never a kill. ``None`` = unknown.
+    Unknown/censored M2 events carry no high/not-high classification at all (``is_high`` None)."""
+    state = resolve_m2_state(day_2, m2_state)
+    high = state == "high"
+    result: dict[str, Any] = {
+        "is_high": True if high else (False if state == "not_high" else None),
+        "kill": None, "retained": None, "exit_cat": "unknown", "signal_before_2x": None, "in_window": None,
+    }  # fmt: skip
     status = outcome.status
+    if state in M2_EXCLUDED:
+        return result
     if status in ("no_reference", "not_applicable"):
         return result
     if status == "triggered":
@@ -855,8 +902,8 @@ def classify_buyback(buyback: BuybackOutcome | None, stop_class: dict[str, Any],
             rescued = False
         elif buyback.status == "found":
             rescued = buyback.fill_day <= day_2  # type: ignore[operator]
-        elif buyback.status == "not_found":
-            rescued = False
+        elif buyback.status in ("not_found", "data_ended"):
+            rescued = False  # data_ended: the series still reaches day_2, so no earlier buy-back exists
         else:
             rescued = False if buyback.unknown_day is not None and buyback.unknown_day >= day_2 else None  # type: ignore[operator]
     captured: bool | None = None
@@ -869,26 +916,28 @@ def classify_buyback(buyback: BuybackOutcome | None, stop_class: dict[str, Any],
 
 
 ROW_COLUMNS = (
-    "event_id", "stop_id", "buyback_id", "stop_status", "is_high", "kill", "retained", "exit_cat", "signal_before_2x",
+    "event_id", "m2_state", "stop_id", "buyback_id", "stop_status", "is_high", "kill", "retained", "exit_cat", "signal_before_2x",
     "in_window", "stop_ret", "stop_ret_vs_open1", "stop_ret_unlocked", "delayed_fill", "possibly_locked", "bb_status",
-    "rescued", "captured", "net_killed", "extra_cost",
+    "rescued", "captured", "net_killed", "extra_cost", "bb_diag_status", "bb_diag_extra_cost",
 )  # fmt: skip
 
 
 def _variant_rows(
     event_id: Any,
-    stop_id: str,
     outcome: StopOutcome,
     t0: int,
     day_2: int | None,
-    buyback_for: Any,
-    extra: dict[str, Any] | None = None,
+    m2_state: str,
+    buybacks: Mapping[str, BuybackOutcome],
+    extra: Mapping[str, Any] | None = None,
 ) -> list[dict[str, Any]]:
     """One row per (no buy-back + each buy-back) for one effective stop outcome."""
-    stop_class = classify_stop(outcome, t0, day_2)
+    stop_class = classify_stop(outcome, t0, day_2, m2_state)
+    out_of_window_exit = outcome.status == "triggered" and outcome.fill_day is not None and outcome.fill_day > t0 + WINDOW
     base = {
         "event_id": event_id,
-        "stop_id": stop_id,
+        "m2_state": m2_state,
+        "stop_id": outcome.stop_id,
         "stop_status": outcome.status,
         "is_high": stop_class["is_high"],
         "kill": stop_class["kill"],
@@ -904,13 +953,22 @@ def _variant_rows(
     }
     rows: list[dict[str, Any]] = []
     variants: list[tuple[str, BuybackOutcome | None]] = [(NO_BUYBACK, None)]
-    variants += [(bb_id, buyback_for(bb_id)) for bb_id in BUYBACK_IDS]
+    variants += [(bb_id, buybacks.get(bb_id)) for bb_id in BUYBACK_IDS]
     for buyback_id, buyback in variants:
         buyback_class = classify_buyback(buyback, stop_class, day_2)
         if buyback_id == NO_BUYBACK:
             bb_status = "none_requested"
         elif outcome.status == "triggered":
-            bb_status = buyback.status if buyback is not None else "unknown"
+            if buyback is None:
+                bb_status = "not_run"  # this K was not selected/run: neither found nor known-absent
+                if stop_class["kill"] is True:
+                    buyback_class = {"rescued": None, "captured": None, "net_killed": None}
+            elif out_of_window_exit:
+                bb_status = "out_of_window_exit"  # no formal exit in the window, so no formal buy-back
+            elif buyback.status == "found" and (buyback.fill_day is None or buyback.fill_day > t0 + WINDOW):
+                bb_status = "found_after_window"
+            else:
+                bb_status = buyback.status
         else:
             bb_status = "unknown" if outcome.status == "unknown" else "not_applicable"
         rows.append({
@@ -918,7 +976,9 @@ def _variant_rows(
             "buyback_id": buyback_id,
             "bb_status": bb_status,
             **buyback_class,
-            "extra_cost": buyback.extra_cost if buyback is not None else None,
+            "extra_cost": buyback.extra_cost if buyback is not None and bb_status == "found" else None,
+            "bb_diag_status": None if buyback is None else buyback.status,
+            "bb_diag_extra_cost": None if buyback is None else buyback.extra_cost,
             **(extra or {}),
         })
     return rows
@@ -928,7 +988,8 @@ def event_rows(evaluation: EventEvaluation, event_id: Any = None) -> list[dict[s
     """Flatten one event to one row per stop x (no buy-back + each buy-back)."""
     rows: list[dict[str, Any]] = []
     for stop_id, outcome in evaluation.stops.items():
-        rows += _variant_rows(event_id, stop_id, outcome, evaluation.t0, evaluation.day_2, lambda bb_id, s=stop_id: evaluation.buybacks.get((s, bb_id)))
+        buybacks = {bb_id: bb for (stop, bb_id), bb in evaluation.buybacks.items() if stop == stop_id}
+        rows += _variant_rows(event_id, outcome, evaluation.t0, evaluation.day_2, evaluation.m2_state, buybacks)
     return rows
 
 
@@ -953,15 +1014,8 @@ def confirmed_event_rows(evaluation: ConfirmedEvaluation, event_id: Any = None) 
             "fill_day": outcome.fill_day,
             "fill_price": outcome.fill_price,
         }
-        rows += _variant_rows(
-            event_id,
-            stop_id,
-            outcome,
-            evaluation.t0,
-            evaluation.day_2,
-            lambda bb_id, key=(stop_id, conf_id, mode): evaluation.buybacks.get((*key, bb_id)),
-            extra,
-        )
+        buybacks = {bb_id: bb for bb_id in BUYBACK_IDS if (bb := evaluation.buybacks.get((stop_id, conf_id, mode, bb_id))) is not None}
+        rows += _variant_rows(event_id, outcome, evaluation.t0, evaluation.day_2, evaluation.m2_state, buybacks, extra)
     return rows
 
 
@@ -995,7 +1049,17 @@ def _quantiles(values: pd.Series) -> dict[str, float | None]:
 def summarize_group(group: pd.DataFrame) -> dict[str, Any]:
     """All M8 metrics for one (stop, buy-back) group; rates carry ``_lo``/``_hi`` bounds that
     treat unknown events as the worst/best case. Zero denominators give None, never 0."""
+    if "m2_state" not in group.columns:
+        raise ValueError("rows have no m2_state column; M2 state must be explicit for aggregation")
+    excluded_m2 = group["m2_state"]
+    invalid = sorted({repr(v) for v in excluded_m2[~excluded_m2.isin(M2_STATES)]})
+    if invalid:
+        raise ValueError(f"invalid m2_state value(s) in rows: {', '.join(invalid)}")
+    n_m2_unknown, n_m2_censored = int(excluded_m2.eq("unknown").sum()), int(excluded_m2.eq("censored").sum())
+    group = group.loc[~excluded_m2.isin(M2_EXCLUDED)]
     result: dict[str, Any] = {
+        "n_m2_unknown": n_m2_unknown,
+        "n_m2_censored": n_m2_censored,
         "n_no_reference": _count(group, stop_status="no_reference"),
         "n_not_applicable": _count(group, stop_status="not_applicable"),
     }
@@ -1008,7 +1072,10 @@ def summarize_group(group: pd.DataFrame) -> dict[str, Any]:
     def put(name: str, value: tuple[float | None, float | None, float | None]) -> None:
         result[name], result[f"{name}_lo"], result[f"{name}_hi"] = value
 
-    put("trigger_rate", _rate(_count(g, stop_status="triggered"), _count(g, stop_status="unknown"), n))
+    # formal trigger = exit FILLED inside the window; a close signal whose fill is after the window is "no exit"
+    put("trigger_rate", _rate(_count(g, stop_status="triggered", in_window=True), _count(g, stop_status="unknown"), n))
+    # diagnostic only: raw close-signal rate, includes signals whose fill falls outside the window
+    put("signal_rate_raw", _rate(_count(g, stop_status="triggered"), _count(g, stop_status="unknown"), n))
     kill_true, kill_unknown = _count(high, kill=True), _count(high, kill=None)
     put("kill_rate", _rate(kill_true, kill_unknown, n_high))
     put("signal_before_2x_rate", _rate(_count(high, signal_before_2x=True), _count(high, signal_before_2x=None), n_high))
@@ -1043,6 +1110,10 @@ def summarize_group(group: pd.DataFrame) -> dict[str, Any]:
     found = g.loc[g["bb_status"].eq("found")]
     result["n_buyback"] = len(found)
     result["n_buyback_unknown"] = _count(g, bb_status="unknown")
+    result["n_buyback_not_run"] = _count(g, bb_status="not_run")
+    result["n_buyback_not_found"] = _count(g, bb_status="not_found")
+    result["n_buyback_data_ended"] = _count(g, bb_status="data_ended")
+    result["n_buyback_diag_out_of_window"] = _count(g, bb_status="out_of_window_exit") + _count(g, bb_status="found_after_window")
     for key, value in _quantiles(found["extra_cost"]).items():
         result[f"extra_cost_{key}"] = value
     result["buyback_on_non_high_share"] = _count(found, is_high=False) / len(found) if len(found) else None
