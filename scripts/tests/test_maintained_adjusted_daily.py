@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import shutil
@@ -777,3 +778,30 @@ def test_status_records_phase_timings_and_bytes(environment: tuple[Path, Path]) 
     assert io["written_file_bytes"] == {path.name: path.stat().st_size for path in generation.iterdir() if path.name != "status.json"}
     assert io["written_bytes_total"] == sum(io["written_file_bytes"].values()) == result["io"]["written_bytes_total"]
     assert (io["process_io"] is None) == (sys.platform != "win32")
+
+
+def test_a_parallel_build_writes_the_same_bytes_as_a_serial_one(environment: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch) -> None:
+    producer, _ = environment
+
+    def digests(result: dict[str, object]) -> dict[str, str]:
+        generation = Path(str(maintained_adjusted_daily.current_generation()["path"]))
+        assert generation.name == result["generation"]
+        return {path.name: hashlib.sha256(path.read_bytes()).hexdigest() for path in sorted(generation.iterdir()) if path.name != "status.json"}
+
+    serial = digests(maintained_adjusted_daily.update(producer_root=producer, workers=1))
+    monkeypatch.setattr(maintained_adjusted_daily, "datetime", _Later(1))  # a distinct generation id
+    parallel = digests(maintained_adjusted_daily.update(producer_root=producer, workers=2))
+
+    assert parallel == serial
+    assert maintained_adjusted_daily.current_generation()["build"] == {"workers": 2}
+
+
+def test_compare_workers_reports_identical_in_memory_builds(environment: tuple[Path, Path]) -> None:
+    producer, _ = environment
+    bars, actions, _, _ = maintained_adjusted_daily.load_inputs(producer)
+    codes = sorted(bars["Code"].unique().tolist())
+
+    report = maintained_adjusted_daily.compare_workers(bars, actions, codes, [1, 2])
+
+    assert report["identical"] is True and report["symbols"] == len(codes)
+    assert set(report["runs"]) == {"1", "2"}

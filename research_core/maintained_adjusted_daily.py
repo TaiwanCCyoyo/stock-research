@@ -36,14 +36,18 @@ a symbol's first..last quote need no stored row: they are calendar positions wit
 
 from __future__ import annotations
 
+import hashlib
 import logging
+import multiprocessing
 import os
 import re
 import shutil
 import sys
 import time
 import uuid
+from collections import deque
 from collections.abc import Callable, Iterator, Sequence
+from concurrent.futures import Future, ProcessPoolExecutor
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
@@ -93,6 +97,9 @@ RAW_QUOTE_COLUMNS = {"RawOpen": "Open", "RawHigh": "High", "RawLow": "Low", "Raw
 # 1.5x the last published build's total, never less than 20 minutes, and 45 minutes when no
 # generation records one yet (2026-10-19 measured 755 s; the 2026-12-16 run is thought to
 # have rebuilt for about 33 minutes after waiting, which is why the floor is generous).
+# Symbols submitted ahead per worker: keeps every worker busy while capping the parent's memory.
+IN_FLIGHT_PER_WORKER = 4
+DEFAULT_WORKERS = 4
 BUILD_RESERVE_FACTOR = 1.5
 BUILD_RESERVE_FLOOR_SECONDS = 20 * 60.0
 BUILD_RESERVE_UNKNOWN_SECONDS = 45 * 60.0
@@ -159,12 +166,60 @@ def session_calendar(bars: pd.DataFrame) -> pd.DatetimeIndex:
     return pd.DatetimeIndex(sorted(bars["Date"].unique()))
 
 
-def compute(bars: pd.DataFrame, actions: pd.DataFrame, writers: dict[str, Any] | None = None, *, codes: Sequence[str] | None = None) -> dict[str, Any]:
+def _symbol_tables(code: str, raw: pd.DataFrame, events: pd.DataFrame, calendar: pd.DatetimeIndex, cutoff: pd.Timestamp) -> dict[str, pd.DataFrame]:
+    """One symbol's rows for every basis and technical table, keyed like the writers.
+
+    Top-level and free of shared state so a worker process computes exactly what the serial
+    loop does; the caller writes the results in symbol order either way.
+    """
+    tables: dict[str, pd.DataFrame] = {}
+    for basis in BASES:
+        frame = _prepare_symbol(code, raw, events, calendar, basis, cutoff)
+        tables[basis] = frame
+        if basis == technical_daily_v1.BASIS:
+            prepared = frame.set_index("Date")
+            daily, pivots = technical_daily_v1.compute_technical(code, prepared)
+            conditions = daily_conditions_v1.compute_conditions(code, prepared, daily, pivots)
+            tables.update({"daily": daily, "pivots": pivots, "conditions": conditions})
+    return tables
+
+
+def _ordered_symbol_tables(
+    jobs: Iterator[tuple[str, pd.DataFrame, pd.DataFrame]], calendar: pd.DatetimeIndex, cutoff: pd.Timestamp, workers: int
+) -> Iterator[tuple[str, dict[str, pd.DataFrame]]]:
+    """Yield `(code, tables)` in the jobs' order, computed serially or by `workers` processes.
+
+    At most `workers * IN_FLIGHT_PER_WORKER` symbols are submitted ahead of the one being
+    written, which bounds the parent's memory; results are consumed strictly in order, so the
+    files are written exactly as the serial loop writes them.
+    """
+    if workers <= 1:
+        for code, raw, events in jobs:
+            yield code, _symbol_tables(code, raw, events, calendar, cutoff)
+        return
+    pending: deque[tuple[str, Future[dict[str, pd.DataFrame]]]] = deque()
+    # spawn on every platform: the scheduled build runs on Windows, where it is the only
+    # start method, and tests on other platforms then exercise the same path.
+    with ProcessPoolExecutor(max_workers=workers, mp_context=multiprocessing.get_context("spawn")) as pool:
+        for code, raw, events in jobs:
+            pending.append((code, pool.submit(_symbol_tables, code, raw, events, calendar, cutoff)))
+            if len(pending) >= workers * IN_FLIGHT_PER_WORKER:
+                done, future = pending.popleft()
+                yield done, future.result()
+        while pending:
+            done, future = pending.popleft()
+            yield done, future.result()
+
+
+def compute(
+    bars: pd.DataFrame, actions: pd.DataFrame, writers: dict[str, Any] | None = None, *, codes: Sequence[str] | None = None, workers: int = 1
+) -> dict[str, Any]:
     """Prepare every symbol for every basis and its technical tables; stream into `writers`.
 
     `writers` maps each basis and each `TECHNICAL_TABLES` name to an open ParquetWriter.
     Returns calendar, cutoff and per-basis and per-table counts. Without writers it only
-    measures.
+    measures. `workers > 1` computes symbols in that many processes; the output is written in
+    the same symbol order with the same calls, so the files are byte-identical to `workers=1`.
     """
     calendar = session_calendar(bars)
     cutoff = cast(pd.Timestamp, calendar.max())
@@ -175,10 +230,11 @@ def compute(bars: pd.DataFrame, actions: pd.DataFrame, writers: dict[str, Any] |
     counts: dict[str, dict[str, Any]] = {basis: {"rows": 0, "valid_rows": 0, "quality_reasons": {}} for basis in BASES}
     technical: dict[str, dict[str, Any]] = {name: {"rows": 0} for name in TECHNICAL_TABLES}
     started = time.monotonic()
-    for position, code in enumerate(selected, 1):
-        raw, events = by_code[code], events_by_code.get(code, empty_events)
+    jobs = ((code, by_code[code], events_by_code.get(code, empty_events)) for code in selected)
+    LOGGER.info("Computing %d symbols with %d worker(s)", len(selected), workers)
+    for position, (_, tables) in enumerate(_ordered_symbol_tables(jobs, calendar, cutoff, workers), 1):
         for basis in BASES:
-            frame = _prepare_symbol(code, raw, events, calendar, basis, cutoff)
+            frame = tables[basis]
             tally = counts[basis]
             tally["rows"] += len(frame)
             tally["valid_rows"] += int(frame["Quality"].sum())
@@ -186,15 +242,11 @@ def compute(bars: pd.DataFrame, actions: pd.DataFrame, writers: dict[str, Any] |
                 tally["quality_reasons"][str(reason)] = tally["quality_reasons"].get(str(reason), 0) + int(count)
             if writers is not None:
                 writers[basis].write_table(pa.Table.from_pandas(frame, schema=ARROW_SCHEMA, preserve_index=False))
-            if basis == technical_daily_v1.BASIS:
-                prepared = frame.set_index("Date")
-                daily, pivots = technical_daily_v1.compute_technical(code, prepared)
-                conditions = daily_conditions_v1.compute_conditions(code, prepared, daily, pivots)
-                tables = {"daily": daily, "pivots": pivots, "conditions": conditions}
-                for name, table in tables.items():
-                    technical[name]["rows"] += len(table)
-                    if writers is not None:
-                        writers[name].write_table(pa.Table.from_pandas(table, schema=TECHNICAL_TABLES[name][1], preserve_index=False))
+        for name, (_, schema) in TECHNICAL_TABLES.items():
+            table = tables[name]
+            technical[name]["rows"] += len(table)
+            if writers is not None:
+                writers[name].write_table(pa.Table.from_pandas(table, schema=schema, preserve_index=False))
         if position % 250 == 0:
             LOGGER.info("Prepared %d/%d symbols in %.0fs", position, len(selected), time.monotonic() - started)
     after_cutoff = int(pd.to_datetime(actions["ex_date"]).gt(cutoff).sum())
@@ -216,6 +268,41 @@ def compute(bars: pd.DataFrame, actions: pd.DataFrame, writers: dict[str, Any] |
             "tables": technical,
         },
     }
+
+
+def default_workers() -> int:
+    """Build processes when none is named: 4, or fewer on a machine with fewer logical processors.
+
+    2026-12-17, synthetic 100-symbol input on a 4-processor Linux sandbox (not the owner's PC):
+    1 worker 52.5 s, 2 workers 22.6 s, 3 workers 16.9 s, 4 workers 11.7 s; each worker peaked
+    near 235 MB and the parent near 280 MB. Re-measure on the real machine with
+    `maintain_adjusted_daily measure --workers 1,4`.
+    """
+    return max(1, min(DEFAULT_WORKERS, os.cpu_count() or 1))
+
+
+def compare_workers(bars: pd.DataFrame, actions: pd.DataFrame, codes: Sequence[str], worker_counts: Sequence[int]) -> dict[str, Any]:
+    """Build `codes` once per worker count into memory and compare every output's SHA-256.
+
+    Writes nothing to disk. `identical` is true when every count produced the same bytes for
+    every basis and technical table, which is the equivalence a parallel build must keep.
+    """
+    runs: dict[str, Any] = {}
+    for count in worker_counts:
+        sinks = {name: pa.BufferOutputStream() for name in (*BASES, *TECHNICAL_TABLES)}
+        writers: dict[str, Any] = {basis: pq.ParquetWriter(sinks[basis], ARROW_SCHEMA, compression="zstd") for basis in BASES}
+        writers.update({name: pq.ParquetWriter(sinks[name], schema, compression="zstd") for name, (_, schema) in TECHNICAL_TABLES.items()})
+        started = time.monotonic()
+        try:
+            compute(bars, actions, writers, codes=codes, workers=count)
+        finally:
+            for writer in writers.values():
+                writer.close()
+        seconds = time.monotonic() - started
+        digests = {name: hashlib.sha256(sink.getvalue().to_pybytes()).hexdigest() for name, sink in sinks.items()}
+        runs[str(count)] = {"seconds": round(seconds, 1), "per_symbol_seconds": round(seconds / max(1, len(codes)), 3), "sha256": digests}
+    reference = next(iter(runs.values()))["sha256"] if runs else {}
+    return {"symbols": len(codes), "runs": runs, "identical": all(run["sha256"] == reference for run in runs.values())}
 
 
 def _write_as_of_inputs(directory: Path, bars: pd.DataFrame, actions: pd.DataFrame) -> dict[str, Any]:
@@ -496,6 +583,7 @@ def update(
     skip_unchanged: bool = False,
     waited_seconds: float | None = None,
     finish_by: float | None = None,
+    workers: int = 1,
 ) -> dict[str, Any]:
     """Build a complete new generation from live producer data and make it current.
 
@@ -511,7 +599,8 @@ def update(
     would only repeat on every retry and no new build would ever correct the estimate. This
     limits waiting and starting only; a build that has started is not stopped.
     `waited_seconds` (time the caller spent waiting for an idle producer) is recorded beside
-    the build's own phase timings.
+    the build's own phase timings. `workers` is passed to `compute`; it changes only how long
+    the build takes, never the files.
     """
     started = time.monotonic()
     family = family_dir(root)
@@ -568,7 +657,7 @@ def update(
         writers: dict[str, Any] = {basis: pq.ParquetWriter(staging / f"{basis}.parquet", ARROW_SCHEMA, compression="zstd") for basis in BASES}
         writers.update({name: pq.ParquetWriter(staging / file, schema, compression="zstd") for name, (file, schema) in TECHNICAL_TABLES.items()})
         try:
-            summary = compute(bars, actions, writers)
+            summary = compute(bars, actions, writers, workers=workers)
         finally:
             for writer in writers.values():
                 writer.close()
@@ -608,6 +697,7 @@ def update(
                 "total": round(time.monotonic() - started, 1),
             },
             "io": io,
+            "build": {"workers": workers},
         }
         write_json(staging / "status.json", status)
         final = family / "generations" / generation
