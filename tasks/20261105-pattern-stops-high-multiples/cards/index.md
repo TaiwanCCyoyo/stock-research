@@ -41,7 +41,7 @@
 | KD 高檔鈍化                                       | [kd-high-passivation.md](kd-high-passivation.md)                 | M3 KD                                | 不用（可要求） | 4        |
 | REV 月營收創 36 個月新高                          | [monthly-revenue-36m-high.md](monthly-revenue-36m-high.md)       | M3 月營收                            | 不用           | 5        |
 | INST 法人連買                                     | [institutional-buy-streak.md](institutional-buy-streak.md)       | M3 法人連買                          | 不用           | 5        |
-| VA／S14／T6 壓力支撐（分價量）                    | [volume-by-price.md](volume-by-price.md)                         | M3 VA；M5 S14；M6b T6                | 不用           | 6        |
+| VA／S14／T6 壓力支撐（分價量）                    | [volume-by-price.md](volume-by-price.md)                         | M3 VA；M5 S14；M6b T6                | 不用           | 7        |
 | S06 季線連 3 日                                   | [stop-s06-ma60-3days.md](stop-s06-ma60-3days.md)                 | M5 S06                               | 不用           | 3        |
 | S07a／S07b 老王分批                               | [stop-s07-laowang-staged.md](stop-s07-laowang-staged.md)         | M5 S07a、S07b                        | 不用           | 5        |
 | S08 雷公 20 日線拐頭                              | [stop-s08-ma20-turn.md](stop-s08-ma20-turn.md)                   | M5 S08                               | 不用           | 3        |

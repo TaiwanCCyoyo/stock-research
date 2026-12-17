@@ -3,6 +3,7 @@
 Read-only check of the calculation, not a study result: it reads no future price and no
 outcome. Minute bars start 2018-12-07 and are unadjusted, so windows holding a raw close
 move above 10.5% (ex-rights, splits) are skipped and prices stay raw on both sides.
+The two lines (`support`, `resistance`) are compared at each sampled close, in bands.
 
     uv run python -m scripts.check_volume_by_price --codes 40 --workers 6
 """
@@ -38,6 +39,13 @@ def _side(close: float, edges: np.ndarray, band: int) -> str:
     return "below" if close < edges[band] else "above" if close > edges[band + 1] else "inside"
 
 
+def _line_gap(estimate: float | None, real: float | None, width: float) -> float:
+    """Bands between the two lines: 0 when both are absent, infinite when only one is."""
+    if estimate is None or real is None:
+        return 0.0 if estimate is real else float("inf")
+    return round(abs(estimate - real) / width)
+
+
 def compare_stock(path: Path, end: str) -> list[dict[str, Any]]:
     """One row per sampled day: the heaviest band from minutes, from the Low-High spread and from closes."""
     minutes = read_stable(path, pd.read_csv)
@@ -71,6 +79,10 @@ def compare_stock(path: Path, end: str) -> list[dict[str, Any]]:
         for name, estimate in (("spread", profile.volume), ("close", at(window["Close"].to_numpy(), window["Volume"].to_numpy()))):
             gap = abs(int(estimate.argmax()) - int(real.argmax()))
             row |= {f"{name}_gap": gap, f"{name}_side": _side(close, edges, int(estimate.argmax())) == _side(close, edges, int(real.argmax()))}
+        truth = vbp.Profile(edges, real)
+        for line in ("support", "resistance"):
+            expected = getattr(truth, line)(close)
+            row |= {f"{line}_none": expected is None, f"{line}_gap": _line_gap(getattr(profile, line)(close), expected, float(edges[1] - edges[0]))}
         rows.append(row)
     LOGGER.info("compared %s windows=%d", path.name, len(rows))
     return rows
@@ -101,6 +113,14 @@ def main() -> None:
             "same_band": round(float(gap.eq(0).mean()), 3),
             "within_one_band": round(float(gap.le(1).mean()), 3),
             "same_side_of_close": round(float(table[f"{name}_side"].mean()), 3),
+        }
+    for name in ("support", "resistance"):
+        gap = table[f"{name}_gap"]
+        result[name] = {
+            "no_line_in_minutes": round(float(table[f"{name}_none"].mean()), 3),
+            "only_one_has_a_line": round(float(np.isinf(gap).mean()), 3),
+            "same_line": round(float(gap.eq(0).mean()), 3),
+            "within_one_band": round(float(gap.le(1).mean()), 3),
         }
     sys.stdout.write(json.dumps(result, ensure_ascii=False, indent=1) + "\n")
 

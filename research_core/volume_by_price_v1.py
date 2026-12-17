@@ -8,9 +8,14 @@ resistance. It takes no part in any pattern's own definition. Rules follow
 Differences from `volume_profile120` in `daily-conditions.v1` (PR17's SR_c, left unchanged):
 
 - a day's volume is spread evenly over its Low-High range instead of sitting on its close;
-- volume is share-count adjusted (`RawClose * lots / Close`), so a split or stock dividend
-  inside the window does not inflate the later days;
+- volume is share-count adjusted, so a split, stock dividend or capital reduction inside the
+  window does not inflate the later days;
 - the band edges are returned, so support and resistance lines can be drawn at them.
+
+Prices and share counts use different factors. Prices come from `reference_factor_adjusted`;
+shares are `lots / restatement_factor` of `permanent_adjusted`, because a cash dividend lowers
+the price without changing the number of shares. The producer stores no share ratio, so on a day
+that is ex-right and ex-dividend at once that factor still holds the cash part.
 
 Pure functions over one stock. The window of day t is rows t-120..t-1, so every value is known
 at that day's close. No reader, no event selection and no future return lives here.
@@ -28,7 +33,7 @@ DEFINITION_ID = "volume-by-price.v1"
 WINDOW = 120
 BANDS = 20
 EPS = 1e-9
-COLUMNS = ("High", "Low", "Close", "RawClose", "VolumeLots", "Quality")
+COLUMNS = ("High", "Low", "Close", "VolumeLots", "Quality")
 
 _Floats = NDArray[np.float64]
 
@@ -95,19 +100,25 @@ class StockBars:
     shares: _Floats
 
     @classmethod
-    def from_prepared(cls, prepared: pd.DataFrame) -> StockBars:
-        """`prepared` is one stock of `reference_factor_adjusted`, rows neither dropped nor filled."""
+    def from_prepared(cls, prepared: pd.DataFrame, share_factor: pd.Series) -> StockBars:
+        """`prepared` is one stock of `reference_factor_adjusted`, rows neither dropped nor filled.
+
+        `share_factor` is `restatement_factor` of the same rows read as `permanent_adjusted`.
+        """
         missing = [name for name in COLUMNS if name not in prepared]
         if missing:
             raise ValueError(f"missing columns: {missing}")
-        high, low, close, raw, lots = (prepared[name].to_numpy(dtype=np.float64, na_value=np.nan) for name in COLUMNS[:5])
+        if not prepared.index.equals(share_factor.index):
+            raise ValueError("share_factor must have the same rows as prepared")
+        high, low, close, lots = (prepared[name].to_numpy(dtype=np.float64, na_value=np.nan) for name in COLUMNS[:4])
+        factor = share_factor.to_numpy(dtype=np.float64, na_value=np.nan)
         with np.errstate(invalid="ignore"):
             valid = prepared["Quality"].eq(True).fillna(False).to_numpy(dtype=bool)
-            for values in (high, low, close, raw):
+            for values in (high, low, close, factor):
                 valid &= np.isfinite(values) & (values > 0)
             valid &= np.isfinite(lots) & (lots >= 0) & (high >= low)
         shares = np.full(len(close), np.nan)
-        shares[valid] = raw[valid] * lots[valid] / close[valid]
+        shares[valid] = lots[valid] / factor[valid]
         return cls(high=np.where(valid, high, np.nan), low=np.where(valid, low, np.nan), close=np.where(valid, close, np.nan), shares=shares)
 
     def profile(self, day: int) -> Profile | None:
@@ -120,9 +131,9 @@ class StockBars:
         return build_profile(self.high[window], self.low[window], self.shares[window])
 
 
-def daily_zones(prepared: pd.DataFrame) -> pd.DataFrame:
+def daily_zones(prepared: pd.DataFrame, share_factor: pd.Series) -> pd.DataFrame:
     """Per row: the heaviest band, and `above_zone` (1 close above it, 0 not, -1 unknown)."""
-    bars = StockBars.from_prepared(prepared)
+    bars = StockBars.from_prepared(prepared, share_factor)
     n = len(bars.close)
     bottom, top = np.full(n, np.nan), np.full(n, np.nan)
     above = np.full(n, -1, dtype=np.int8)
