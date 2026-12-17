@@ -58,6 +58,7 @@ from research_core.artifact_store import file_digest, object_digest, publish_nor
 from research_core.artifact_store import release_os_lock as _release_os_lock
 from research_core.artifact_store import try_os_lock as _try_os_lock
 from research_core.live_producer import assert_producer_idle, read_stable, readonly_sqlite
+from research_core.research_measurement_v1 import phase_receipt, resource_sample
 from research_core.run_receipt import InputSpec, assert_inputs_unchanged, changed_inputs, code_identity, fingerprint_inputs
 from research_core.shared_data import shared_data_root
 
@@ -88,6 +89,17 @@ TECHNICAL_TABLES = {
     "conditions": ("daily_conditions.parquet", daily_conditions_v1.SCHEMA),
 }
 RAW_QUOTE_COLUMNS = {"RawOpen": "Open", "RawHigh": "High", "RawLow": "Low", "RawClose": "Close", "VolumeLots": "Volume"}
+# A build is started only when at least this much of the caller's time budget is left:
+# 1.5x the last published build's total, never less than 20 minutes, and 45 minutes when no
+# generation records one yet (2026-10-19 measured 755 s; the 2026-12-16 run is thought to
+# have rebuilt for about 33 minutes after waiting, which is why the floor is generous).
+BUILD_RESERVE_FACTOR = 1.5
+BUILD_RESERVE_FLOOR_SECONDS = 20 * 60.0
+BUILD_RESERVE_UNKNOWN_SECONDS = 45 * 60.0
+
+
+class BuildBudgetError(RuntimeError):
+    """Too little of the caller's time budget is left to finish a build; nothing was built."""
 
 
 def family_dir(root: Path | None = None) -> Path:
@@ -162,6 +174,7 @@ def compute(bars: pd.DataFrame, actions: pd.DataFrame, writers: dict[str, Any] |
     selected = sorted(by_code) if codes is None else list(codes)
     counts: dict[str, dict[str, Any]] = {basis: {"rows": 0, "valid_rows": 0, "quality_reasons": {}} for basis in BASES}
     technical: dict[str, dict[str, Any]] = {name: {"rows": 0} for name in TECHNICAL_TABLES}
+    started = time.monotonic()
     for position, code in enumerate(selected, 1):
         raw, events = by_code[code], events_by_code.get(code, empty_events)
         for basis in BASES:
@@ -183,7 +196,7 @@ def compute(bars: pd.DataFrame, actions: pd.DataFrame, writers: dict[str, Any] |
                     if writers is not None:
                         writers[name].write_table(pa.Table.from_pandas(table, schema=TECHNICAL_TABLES[name][1], preserve_index=False))
         if position % 250 == 0:
-            LOGGER.info("Prepared %d/%d symbols", position, len(selected))
+            LOGGER.info("Prepared %d/%d symbols in %.0fs", position, len(selected), time.monotonic() - started)
     after_cutoff = int(pd.to_datetime(actions["ex_date"]).gt(cutoff).sum())
     unsupported = int((~actions["event_type"].isin(sorted(price_basis.PERMANENT_FACTOR_EVENTS | price_basis.CASH_WINDOW_EVENTS))).sum())
     return {
@@ -440,11 +453,60 @@ def _unchanged_since_current(previous: str | None, root: Path | None, producer_r
         return None
 
 
-def update(*, producer_root: Path, root: Path | None = None, skip_unchanged: bool = False) -> dict[str, Any]:
+def _io_record(producer_root: Path, staging: Path, before: dict[str, Any], after: dict[str, Any]) -> dict[str, Any]:
+    """Bytes this build read and wrote: input and output file sizes, plus Windows process counters.
+
+    File sizes are what the build is designed to move; the process counters (Windows only, None
+    elsewhere) are what it actually transferred, cached reads and the SHA-256 re-read included.
+    """
+    inputs = {name: path.stat().st_size for name, path in input_paths(producer_root).items() if path.is_file()}
+    outputs = {path.name: path.stat().st_size for path in sorted(staging.iterdir()) if path.is_file()}
+    process = phase_receipt("build", before, after)["native"]
+    return {
+        "input_file_bytes": inputs,
+        "input_bytes_total": sum(inputs.values()),
+        "written_file_bytes": outputs,
+        "written_bytes_total": sum(outputs.values()),
+        "process_io": None if process is None else process["io_delta"],
+        "process_io_scope": None if process is None else process["io_scope"],
+    }
+
+
+def build_reserve_seconds(root: Path | None = None) -> float:
+    """Time a build should have left before it starts, from the current generation's measured total.
+
+    1.5x the last published build's `timings_seconds.total`, never less than 20 minutes; 45 minutes
+    when there is no current generation or it records no total. Reading it never fails a run.
+    """
+    try:
+        family = family_dir(root)
+        pointer = read_json(family / "current.json")
+        total = read_json(family / "generations" / pointer["generation"] / "status.json")["timings_seconds"]["total"]
+        measured = float(total)
+    except Exception as error:  # noqa: BLE001 - sizing the reserve must never stop the run
+        LOGGER.info("no measured build time to size the reserve (%s: %s); assuming %.0fs", type(error).__name__, error, BUILD_RESERVE_UNKNOWN_SECONDS)
+        return BUILD_RESERVE_UNKNOWN_SECONDS
+    return max(BUILD_RESERVE_FLOOR_SECONDS, BUILD_RESERVE_FACTOR * measured)
+
+
+def update(
+    *,
+    producer_root: Path,
+    root: Path | None = None,
+    skip_unchanged: bool = False,
+    waited_seconds: float | None = None,
+    finish_by: float | None = None,
+) -> dict[str, Any]:
     """Build a complete new generation from live producer data and make it current.
 
     With `skip_unchanged`, a producer that has not changed since the current generation was
     built (same fingerprinted size/time/WAL, same clean code commit) publishes nothing.
+
+    `finish_by` is a `time.monotonic()` instant the caller must be done by (a scheduled task's
+    time limit). When less than `build_reserve_seconds()` is left at the point a build would
+    start, `BuildBudgetError` is raised and nothing is built or published, so a run is deferred
+    rather than killed halfway. `waited_seconds` (time the caller spent waiting for an idle
+    producer) is recorded beside the build's own phase timings.
     """
     started = time.monotonic()
     family = family_dir(root)
@@ -468,6 +530,14 @@ def update(*, producer_root: Path, root: Path | None = None, skip_unchanged: boo
                     "path": unchanged["path"],
                     "unchanged": True,
                 }
+        if finish_by is not None:
+            reserve = build_reserve_seconds(root)
+            left = finish_by - time.monotonic()
+            if left < reserve:
+                LOGGER.error("deferred: %.0fs left of the time budget, a build needs %.0fs; nothing built, current %s kept", left, reserve, previous)
+                raise BuildBudgetError(f"{left:.0f}s left of the time budget is less than the {reserve:.0f}s a build needs")
+            LOGGER.info("time budget: %.0fs left, build reserve %.0fs", left, reserve)
+        sample = resource_sample()
         bars, actions, fingerprint, source_policy = load_inputs(producer_root)
         loaded = time.monotonic()
         asof = cast(pd.Timestamp, bars["Date"].max()).date().isoformat()
@@ -483,13 +553,17 @@ def update(*, producer_root: Path, root: Path | None = None, skip_unchanged: boo
                 writer.close()
         computed = time.monotonic()
         assert_inputs_unchanged(fingerprint)
+        verified = time.monotonic()
         for basis in BASES:
             path = staging / f"{basis}.parquet"
             summary["bases"][basis].update({"file": path.name, "bytes": path.stat().st_size, "sha256": file_digest(path)})
         for name, (file, _) in TECHNICAL_TABLES.items():
             path = staging / file
             summary["technical"]["tables"][name].update({"file": file, "bytes": path.stat().st_size, "sha256": file_digest(path)})
+        hashed = time.monotonic()
         as_of_inputs = _write_as_of_inputs(staging, bars, actions)
+        snapshotted = time.monotonic()
+        io = _io_record(producer_root, staging, sample, resource_sample())
         status = {
             "schema": SCHEMA,
             "family": FAMILY,
@@ -504,18 +578,34 @@ def update(*, producer_root: Path, root: Path | None = None, skip_unchanged: boo
             "previous_generation": previous,
             "built_at_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "timings_seconds": {
+                **({} if waited_seconds is None else {"wait": round(waited_seconds, 1)}),
                 "load": round(loaded - started, 1),
                 "compute_write": round(computed - loaded, 1),
+                "verify_inputs": round(verified - computed, 1),
+                "hash": round(hashed - verified, 1),
+                "as_of_inputs": round(snapshotted - hashed, 1),
                 "total": round(time.monotonic() - started, 1),
             },
+            "io": io,
         }
         write_json(staging / "status.json", status)
         final = family / "generations" / generation
         publish_noreplace(staging, final)
         staging = None
         _write_current(family, generation, file_digest(final / "status.json"))
+        published = time.monotonic()
         removed = _prune(family, [generation] + ([previous] if previous else []))
+        built = status["timings_seconds"]
+        timings = {**built, "publish": round(published - started - built["total"], 1), "prune": round(time.monotonic() - published, 1)}
         LOGGER.info("Published %s generation %s asof=%s codes=%d", FAMILY, generation, asof, summary["codes"])
+        LOGGER.info("timings_seconds %s", " ".join(f"{name}={value}" for name, value in timings.items()))
+        LOGGER.info(
+            "io_bytes read_inputs=%d written=%d process_read=%s process_write=%s",
+            io["input_bytes_total"],
+            io["written_bytes_total"],
+            None if io["process_io"] is None else io["process_io"].get("ReadTransferCount"),
+            None if io["process_io"] is None else io["process_io"].get("WriteTransferCount"),
+        )
         return {
             "family": FAMILY,
             "generation": generation,
@@ -524,7 +614,8 @@ def update(*, producer_root: Path, root: Path | None = None, skip_unchanged: boo
             "pruned": removed,
             "held": sorted(held_generations(root)),
             "path": str(final),
-            "timings_seconds": status["timings_seconds"],
+            "timings_seconds": timings,
+            "io": {key: io[key] for key in ("input_bytes_total", "written_bytes_total", "process_io")},
         }
     except BaseException:
         if staging is not None and staging.exists():

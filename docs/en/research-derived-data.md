@@ -80,6 +80,14 @@
         較早的截止日各有 6,707–8,534 列在最新世代裡因子已是 NaN、但在截止日其實可知：依 `prepare_prices` 的規則離線核對 `actions.parquet`，這來自截止日後 1 筆未知種類事件，以及 4（2023-06-30）、5（2020-12-31）、10（2015-12-31）檔股票的不可用因子事件（方向不符或值不一致）。PR17 的截止日離 asof 只有三天，之後只有 6 筆可用事件，所以它單獨相等證明不了多少，較早截止日才是主要證據。真實資料裡沒有截止日後同日多種事件、截止日當天沒有可用因子，或日曆與世代不同的例子；這些由 `scripts/tests/test_maintained_adjusted_daily.py` 的合成資料覆蓋。
 - **每日自動更新（擁有者 2026-10-19 同意）**：Windows 排程 `StockResearch-SharedDerivedUpdate`，週一至週五 20:30 在 primary checkout（`main`）執行 `update`，排在 producer 18:00 的每日下載之後；producer 還在跑（例如每月 1 日的長補檔）時 `update` 會拒絕，排程每 30 分鐘重試、最多 3 次。名稱刻意不用 `StockProject-*`，因為 `update` 會拒絕任何執行中的 `StockProject-*` 工作，包括它自己。紀錄寫到 `D:/StockData/stock-research/logs/adjusted-daily-update.log`。一次約 13 分鐘、每天寫一份新世代（約 1.8 GB）並刪掉最舊且未被標記使用中的一份。
 
+    **時間預算與分段紀錄（2026-12-17，擁有者同意）。** 2026-12-17 的每日檢查報告這個工作跑了 7392 秒、超過 2 小時上限。原本 `update` 先等 producer 閒置到 22:00（最多 90 分鐘），等待和重建都沒有時間預算，兩段相加就可能超過工作排程器的 `ExecutionTimeLimit`。現在：
+
+    - `--time-limit MINUTES`（預設 120，等於排程上限；0 關閉）是整次執行的預算。開始時讀現行世代 `status.json` 的 `timings_seconds.total`，取 1.5 倍、至少 20 分鐘（沒有紀錄時 45 分鐘）當**重建保留時間**。等 producer 的期限是「22:00（或 `--wait-until`）」與「開始時間＋上限－保留時間」較早的那個。
+    - 等完、確認輸入有變之後，若剩下的預算不夠保留時間，就**不開始重建**、`current.json` 不動，記一行 `deferred` 並以結束碼 **3** 結束（producer 等到期限仍忙仍是 1）。工作排程器把非 0 視為失敗，依「每 30 分鐘重試、最多 3 次」重跑，每次重跑都是新的 2 小時預算；都沒跑成時，隔天 20:30 照常建世代。這樣不會在重建到一半被砍。
+    - `status.json` 的 `timings_seconds` 增加 `wait`（等 producer）、`verify_inputs`、`hash`、`as_of_inputs`；`load`、`compute_write`、`total` 定義不變（`total` 仍是 `update` 內的時間，不含等待）。log 結尾多一行 `timings_seconds ...`（含發布 `publish` 與刪舊世代 `prune`），以及 `finished update in Ns (waited Ns)`；建置進度每 250 檔附已用秒數。
+    - `status.json` 新增 `io`：`input_file_bytes`／`input_bytes_total`（讀的 producer 檔案大小）、`written_file_bytes`／`written_bytes_total`（新世代每個檔案的大小）、`process_io`（Windows 行程 I/O 計數的差值，含快取讀取與 SHA-256 重讀；非 Windows 為 null）與 `process_io_scope`。log 有對應的 `io_bytes ...` 一行。`maintain_adjusted_daily status` 一併印出 `io`。之前的世代沒有這兩組新欄位。
+    - 排程上限不需要改。若之後把 `ExecutionTimeLimit` 調整，`.cmd` 裡同步加 `--time-limit <分鐘>`。
+
     2026-12-02 起排程以 `wscript.exe` 執行隱藏啟動器 `D:\StockData\stock-research\scheduled\run_hidden.vbs`（與 `StockResearch-MomentumForwardLog` 共用）：它用 `WScript.Shell.Run` 視窗模式 0 執行指定的 `.cmd`、等它結束並回傳結束碼，所以登入中不會跳出主控台視窗，工作排程器仍看得到成敗，重試設定照常運作。啟動器與 `.cmd` 刻意放在 checkout 外，因為前瞻紀錄在 primary checkout 不乾淨（有未追蹤檔案）時會拒絕執行。`shared_derived_update.cmd` 執行的指令與原本直接用 `cmd.exe /c` 時相同：
 
     ```bat

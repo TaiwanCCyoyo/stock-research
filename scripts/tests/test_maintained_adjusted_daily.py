@@ -6,6 +6,7 @@ import shutil
 import sqlite3
 import subprocess
 import sys
+import time
 from pathlib import Path
 from typing import cast
 
@@ -716,3 +717,50 @@ def test_skip_unchanged_rebuilds_when_the_producer_root_moved(environment: tuple
     assert "unchanged" not in second and second["generation"] != first["generation"]
     recorded = maintained_adjusted_daily.current_generation()["input_fingerprint"]["inputs"]["price_daily"]["path"]
     assert Path(recorded).parent == moved
+
+
+def test_build_reserve_follows_the_last_measured_build(environment: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch) -> None:
+    producer, shared = environment
+    assert maintained_adjusted_daily.build_reserve_seconds() == maintained_adjusted_daily.BUILD_RESERVE_UNKNOWN_SECONDS
+    maintained_adjusted_daily.update(producer_root=producer)
+    assert maintained_adjusted_daily.build_reserve_seconds() == maintained_adjusted_daily.BUILD_RESERVE_FLOOR_SECONDS, "a tiny build keeps the floor"
+    status_path = Path(maintained_adjusted_daily.current_generation()["path"]) / "status.json"
+    status = json.loads(status_path.read_text(encoding="utf-8"))
+    status["timings_seconds"]["total"] = 2000.0
+    status_path.write_text(json.dumps(status), encoding="utf-8")  # only the reserve reads it; the pointer digest is not checked here
+    assert maintained_adjusted_daily.build_reserve_seconds() == 3000.0
+
+
+def test_a_build_that_would_not_fit_the_budget_is_deferred_untouched(environment: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch) -> None:
+    producer, shared = environment
+    first = maintained_adjusted_daily.update(producer_root=producer)
+    monkeypatch.setattr(maintained_adjusted_daily, "datetime", _Later(1))
+    family = maintained_adjusted_daily.family_dir()
+    before = sorted(path.name for path in (family / "generations").iterdir())
+
+    with pytest.raises(maintained_adjusted_daily.BuildBudgetError):
+        maintained_adjusted_daily.update(producer_root=producer, finish_by=time.monotonic() + 60)
+
+    assert maintained_adjusted_daily.current_generation()["generation"] == first["generation"]
+    assert sorted(path.name for path in (family / "generations").iterdir()) == before, "no staging left behind"
+    second = maintained_adjusted_daily.update(producer_root=producer, finish_by=time.monotonic() + 3 * 3600)
+    assert second["generation"] != first["generation"]
+
+
+def test_status_records_phase_timings_and_bytes(environment: tuple[Path, Path]) -> None:
+    producer, _ = environment
+    result = maintained_adjusted_daily.update(producer_root=producer, waited_seconds=12.34)
+    status = maintained_adjusted_daily.current_generation()
+    timings = status["timings_seconds"]
+    assert timings["wait"] == 12.3
+    assert {"load", "compute_write", "verify_inputs", "hash", "as_of_inputs", "total"} <= set(timings)
+    assert {"publish", "prune"} <= set(result["timings_seconds"])
+    io = status["io"]
+    assert io["input_file_bytes"] == {
+        "price_daily": (producer / "price_daily.parquet").stat().st_size,
+        "corporate_actions": (producer / "corporate_actions.sqlite").stat().st_size,
+    }
+    generation = Path(status["path"])
+    assert io["written_file_bytes"] == {path.name: path.stat().st_size for path in generation.iterdir() if path.name != "status.json"}
+    assert io["written_bytes_total"] == sum(io["written_file_bytes"].values()) == result["io"]["written_bytes_total"]
+    assert (io["process_io"] is None) == (sys.platform != "win32")
