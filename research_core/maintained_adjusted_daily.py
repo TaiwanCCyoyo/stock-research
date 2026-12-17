@@ -504,8 +504,12 @@ def update(
 
     `finish_by` is a `time.monotonic()` instant the caller must be done by (a scheduled task's
     time limit). When less than `build_reserve_seconds()` is left at the point a build would
-    start, `BuildBudgetError` is raised and nothing is built or published, so a run is deferred
-    rather than killed halfway. `waited_seconds` (time the caller spent waiting for an idle
+    start, and waiting (`waited_seconds`) is what used up the difference, `BuildBudgetError`
+    is raised and nothing is built or published: a later run with a fresh budget can fit it.
+    When the reserve exceeds even what was left before waiting (one slow earlier build makes
+    the estimate larger than the whole budget), the build starts anyway, because deferring
+    would only repeat on every retry and no new build would ever correct the estimate. This
+    limits waiting and starting only; a build that has started is not stopped. `waited_seconds` (time the caller spent waiting for an idle
     producer) is recorded beside the build's own phase timings.
     """
     started = time.monotonic()
@@ -533,10 +537,26 @@ def update(
         if finish_by is not None:
             reserve = build_reserve_seconds(root)
             left = finish_by - time.monotonic()
-            if left < reserve:
-                LOGGER.error("deferred: %.0fs left of the time budget, a build needs %.0fs; nothing built, current %s kept", left, reserve, previous)
+            waited = waited_seconds or 0.0
+            if left < reserve <= left + waited:
+                LOGGER.error(
+                    "deferred: %.0fs left of the time budget after waiting %.0fs, a build needs %.0fs; nothing built, current %s kept",
+                    left,
+                    waited,
+                    reserve,
+                    previous,
+                )
                 raise BuildBudgetError(f"{left:.0f}s left of the time budget is less than the {reserve:.0f}s a build needs")
-            LOGGER.info("time budget: %.0fs left, build reserve %.0fs", left, reserve)
+            if left < reserve:
+                LOGGER.warning(
+                    "time budget: %.0fs left is less than the %.0fs build reserve, but waiting did not cause it (waited %.0fs); "
+                    "building anyway so a slow earlier build cannot hold every later run back",
+                    left,
+                    reserve,
+                    waited,
+                )
+            else:
+                LOGGER.info("time budget: %.0fs left, build reserve %.0fs", left, reserve)
         sample = resource_sample()
         bars, actions, fingerprint, source_policy = load_inputs(producer_root)
         loaded = time.monotonic()

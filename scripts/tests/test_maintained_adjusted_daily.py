@@ -739,12 +739,25 @@ def test_a_build_that_would_not_fit_the_budget_is_deferred_untouched(environment
     before = sorted(path.name for path in (family / "generations").iterdir())
 
     with pytest.raises(maintained_adjusted_daily.BuildBudgetError):
-        maintained_adjusted_daily.update(producer_root=producer, finish_by=time.monotonic() + 60)
+        maintained_adjusted_daily.update(producer_root=producer, finish_by=time.monotonic() + 60, waited_seconds=3600)
 
     assert maintained_adjusted_daily.current_generation()["generation"] == first["generation"]
     assert sorted(path.name for path in (family / "generations").iterdir()) == before, "no staging left behind"
     second = maintained_adjusted_daily.update(producer_root=producer, finish_by=time.monotonic() + 3 * 3600)
     assert second["generation"] != first["generation"]
+
+
+def test_one_slow_build_does_not_hold_back_every_later_run(environment: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch) -> None:
+    """The last build took 85 minutes, so the reserve (127.5 min) exceeds the 120-minute budget."""
+    producer, _ = environment
+    first = maintained_adjusted_daily.update(producer_root=producer)
+    monkeypatch.setattr(maintained_adjusted_daily, "datetime", _Later(1))
+    monkeypatch.setattr(maintained_adjusted_daily, "build_reserve_seconds", lambda root=None: 1.5 * 85 * 60)
+
+    second = maintained_adjusted_daily.update(producer_root=producer, finish_by=time.monotonic() + 120 * 60, waited_seconds=0.0)
+
+    assert second["generation"] != first["generation"], "a producer idle from the start still gets a build"
+    assert maintained_adjusted_daily.current_generation()["generation"] == second["generation"]
 
 
 def test_status_records_phase_timings_and_bytes(environment: tuple[Path, Path]) -> None:
