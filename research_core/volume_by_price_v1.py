@@ -1,7 +1,8 @@
 """Volume by price from daily bars (`volume-by-price.v1`).
 
-How much was traded at each price level over the previous 120 sessions, and where today's
-close stands against the heaviest level. Rules follow
+How much was traded at each price level over the previous 120 sessions, used to place support
+and resistance: the heaviest band below the close is support, the heaviest one above it is
+resistance. It takes no part in any pattern's own definition. Rules follow
 `tasks/20261105-pattern-stops-high-multiples/cards/volume-by-price.md`.
 
 Differences from `volume_profile120` in `daily-conditions.v1` (PR17's SR_c, left unchanged):
@@ -9,7 +10,7 @@ Differences from `volume_profile120` in `daily-conditions.v1` (PR17's SR_c, left
 - a day's volume is spread evenly over its Low-High range instead of sitting on its close;
 - volume is share-count adjusted (`RawClose * lots / Close`), so a split or stock dividend
   inside the window does not inflate the later days;
-- the band edges are returned, so a stop line can be drawn at them.
+- the band edges are returned, so support and resistance lines can be drawn at them.
 
 Pure functions over one stock. The window of day t is rows t-120..t-1, so every value is known
 at that day's close. No reader, no event selection and no future return lives here.
@@ -39,23 +40,29 @@ class Profile:
     edges: _Floats
     volume: _Floats
 
-    def _heaviest(self, volume: _Floats) -> tuple[float, float] | None:
-        if not len(volume) or volume.max() <= 0:
+    def _heaviest(self, allowed: NDArray[np.bool_]) -> tuple[float, float] | None:
+        volume = np.where(allowed, self.volume, 0.0)
+        if volume.max() <= 0:
             return None
         band = int(np.flatnonzero(volume >= volume.max() * (1 - EPS))[0])  # ties: the lower band
         return float(self.edges[band]), float(self.edges[band + 1])
 
     def heaviest(self) -> tuple[float, float]:
         """Low and high edge of the heaviest band."""
-        band = self._heaviest(self.volume)
+        band = self._heaviest(np.ones(len(self.volume), dtype=bool))
         if band is None:
             raise ValueError("a profile needs traded volume")
         return band
 
-    def support(self, anchor: float) -> float | None:
-        """Low edge of the heaviest band lying wholly at or below `anchor`; None when there is none."""
-        band = self._heaviest(self.volume[self.edges[1:] <= anchor * (1 + EPS)])
+    def support(self, price: float) -> float | None:
+        """Low edge of the heaviest band lying wholly at or below `price`; None when there is none."""
+        band = self._heaviest(self.edges[1:] <= price * (1 + EPS))
         return None if band is None else band[0]
+
+    def resistance(self, price: float) -> float | None:
+        """High edge of the heaviest band lying wholly at or above `price`; None when there is none."""
+        band = self._heaviest(self.edges[:-1] >= price * (1 - EPS))
+        return None if band is None else band[1]
 
 
 def build_profile(high: _Floats, low: _Floats, shares: _Floats, bands: int = BANDS) -> Profile | None:
@@ -129,9 +136,10 @@ def daily_zones(prepared: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame({"zone_low": bottom, "zone_high": top, "above_zone": above}, index=prepared.index)
 
 
-def stop_reference(bars: StockBars, t0: int) -> float | None:
-    """S14: one line fixed at t0, the low edge of the heaviest band below the t0 close. None: `no_reference`."""
+def lines_at(bars: StockBars, t0: int) -> tuple[float | None, float | None]:
+    """Support (S14) and resistance (T6) lines, fixed at the t0 close. None means `no_reference`."""
     profile = bars.profile(t0)
     if profile is None or not np.isfinite(bars.close[t0]):
-        return None
-    return profile.support(float(bars.close[t0]))
+        return None, None
+    anchor = float(bars.close[t0])
+    return profile.support(anchor), profile.resistance(anchor)

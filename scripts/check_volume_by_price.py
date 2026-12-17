@@ -14,6 +14,7 @@ import json
 import logging
 import sys
 from concurrent.futures import ProcessPoolExecutor
+from functools import partial
 from pathlib import Path
 from typing import Any, cast
 
@@ -30,18 +31,19 @@ SEED = 20261217
 STEP = 20
 JUMP = 0.105
 MIN_SESSIONS = 400
+STUDY_END = "2026-10-12"  # the study's last session; later days stay unread
 
 
 def _side(close: float, edges: np.ndarray, band: int) -> str:
     return "below" if close < edges[band] else "above" if close > edges[band + 1] else "inside"
 
 
-def compare_stock(path: Path) -> list[dict[str, Any]]:
+def compare_stock(path: Path, end: str) -> list[dict[str, Any]]:
     """One row per sampled day: the heaviest band from minutes, from the Low-High spread and from closes."""
     minutes = read_stable(path, pd.read_csv)
     minutes["day"] = pd.to_datetime(minutes["ts"].astype("float64").astype("int64")).dt.normalize()
     minutes = minutes.drop_duplicates("ts").sort_values("ts")
-    minutes = cast(pd.DataFrame, minutes[(minutes["Close"] > 0) & (minutes["Volume"] >= 0)])
+    minutes = cast(pd.DataFrame, minutes[(minutes["day"] <= pd.Timestamp(end)) & (minutes["Close"] > 0) & (minutes["Volume"] >= 0)])
     totals = minutes.groupby("day").agg(High=("High", "max"), Low=("Low", "min"), Close=("Close", "last"), Volume=("Volume", "sum"))
     daily = cast(pd.DataFrame, totals.astype(float))
     if len(daily) < MIN_SESSIONS:
@@ -78,6 +80,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--codes", type=int, default=40, help="stocks drawn with the fixed seed")
     parser.add_argument("--workers", type=int, default=4)
+    parser.add_argument("--end", default=STUDY_END, help="last session used")
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
     assert_producer_idle()
@@ -87,11 +90,11 @@ def main() -> None:
         raise SystemExit("no minute files under the producer root")
     picked = np.random.default_rng(SEED).choice(len(available), min(args.codes, len(available)), replace=False)
     with ProcessPoolExecutor(args.workers) as pool:
-        rows = [row for part in pool.map(compare_stock, [available[i] for i in picked]) for row in part]
+        rows = [row for part in pool.map(partial(compare_stock, end=args.end), [available[i] for i in picked]) for row in part]
     if not rows:
         raise SystemExit("no comparable window")
     table = pd.DataFrame(rows)
-    result: dict[str, Any] = {"definition": vbp.DEFINITION_ID, "seed": SEED, "stocks": int(table["code"].nunique()), "windows": len(table)}
+    result: dict[str, Any] = {"definition": vbp.DEFINITION_ID, "seed": SEED, "end": args.end, "stocks": int(table["code"].nunique()), "windows": len(table)}
     for name in ("spread", "close"):
         gap = table[f"{name}_gap"]
         result[name] = {

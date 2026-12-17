@@ -94,7 +94,7 @@ def test_price_scale_does_not_change_the_state() -> None:
     assert vbp.daily_zones(scaled)["above_zone"].tolist() == vbp.daily_zones(frame)["above_zone"].tolist()
 
 
-def test_stop_reference_takes_the_heaviest_band_below_the_anchor() -> None:
+def test_lines_are_the_heaviest_bands_below_and_above_the_anchor() -> None:
     n = vbp.WINDOW + 1
     low, high, lots = np.full(n, 10.0), np.full(n, 20.0), np.full(n, 1.0)
     low[:40], high[:40], lots[:40] = 17.0, 17.5, 9000.0  # heaviest overall, above the anchor
@@ -102,11 +102,18 @@ def test_stop_reference_takes_the_heaviest_band_below_the_anchor() -> None:
     close = np.full(n, 15.0)
     close[:40], close[40:80] = 17.2, 12.2
     bars = vbp.StockBars.from_prepared(_prepared(low, high, close, lots))
-    assert vbp.stop_reference(bars, n - 1) == pytest.approx(12.0)
+    assert vbp.lines_at(bars, n - 1) == pytest.approx((12.0, 17.5))
+    assert vbp.lines_at(bars, n - 2) == (None, None)  # not enough history
     profile = bars.profile(n - 1)
     assert profile is not None and profile.heaviest() == pytest.approx((17.0, 17.5))
-    assert profile.support(10.2) is None  # no whole band below the anchor
-    assert vbp.stop_reference(bars, n - 2) is None  # not enough history
+
+
+def test_the_band_holding_the_price_is_neither_support_nor_resistance() -> None:
+    profile = vbp.build_profile(np.array([20.0, 15.0]), np.array([10.0, 14.0]), np.array([10.0, 500.0]), bands=10)
+    assert profile is not None and profile.heaviest() == pytest.approx((14.0, 15.0))
+    assert (profile.support(14.5), profile.resistance(14.5)) == pytest.approx((10.0, 16.0))
+    assert (profile.support(15.0), profile.resistance(14.0)) == pytest.approx((14.0, 15.0))
+    assert profile.support(10.5) is None and profile.resistance(19.5) is None
 
 
 def test_missing_columns_are_rejected() -> None:
