@@ -114,15 +114,19 @@ def _metadata(path: Path, deadline: float, codes: tuple[str, ...] | None = None)
 
 
 def parquet_members(
-    path: Path,
+    path: Path | list[Path],
     markets: dict[str, set[str]],
     *,
     deadline: float,
     codes: tuple[str, ...] | None = None,
 ) -> list[dict[str, Any]]:
-    """Read only Code/Date in bounded batches, reducing before Python materialization."""
+    """Read only Code/Date in bounded batches, reducing before Python materialization.
+
+    `path` may list several files (a partitioned table's parts); a code's rows are then summed
+    across them, and its first/last dates are the extremes over all of them.
+    """
     members: dict[tuple[str, str], dict[str, Any]] = {}
-    parquet_path = safe_path(path)
+    parquet_path: Path | list[Path] = [safe_path(item) for item in path] if isinstance(path, list) else safe_path(path)
     parquet_filter = ds.field("Code").isin(list(codes)) if codes else None
     scanner = ds.dataset(parquet_path, format="parquet").scanner(columns=["Code", "Date"], filter=parquet_filter, batch_size=65_536, use_threads=False)
     for batch in scanner.to_batches():
@@ -290,12 +294,14 @@ def collect_adjusted_summary(
         maintained.hold_generation(status["generation"], holder=holder, reason="coverage metadata maintenance")
         held = True
         pinned = maintained.current_generation(generation=status["generation"])
-        path = safe_path(Path(pinned["path"]) / "reference_factor_adjusted.parquet")
         expected = pinned["bases"]["reference_factor_adjusted"]
-        if path.stat().st_size != expected["bytes"] or file_digest(path) != expected["sha256"]:
+        # One file, or the verified parts of a partitioned generation; each is checked the same way.
+        located = {"file": "reference_factor_adjusted.parquet", **expected}  # the single-file name when the record omits it
+        files = [{**item, "path": safe_path(item["path"])} for item in maintained.table_files(pinned, located)]
+        if any(item["path"].stat().st_size != item["bytes"] or file_digest(item["path"]) != item["sha256"] for item in files):
             raise ValueError("adjusted price generation failed verification")
-        members = parquet_members(path, markets, deadline=time.monotonic() + seconds_per_source, codes=codes)
-        if file_digest(path) != expected["sha256"]:
+        members = parquet_members([item["path"] for item in files], markets, deadline=time.monotonic() + seconds_per_source, codes=codes)
+        if any(file_digest(item["path"]) != item["sha256"] for item in files):
             raise ValueError("adjusted price generation changed")
         sources["adjusted_daily"] = {
             "status": "ok",
