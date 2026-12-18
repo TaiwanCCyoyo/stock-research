@@ -1,0 +1,182 @@
+{
+    "schema": "direction-discussion.v1",
+    "demo": false,
+    "source": {
+        "taskId": "20261218-volume-terrain",
+        "draftPath": "tasks/20261218-volume-terrain/direction-draft.md",
+        "revision": "ebabe6a416c86faa3c22eba371f02b8b7e21e009"
+    },
+    "ownerPurpose": "待確認：這個方向由審查者 Jean 在 PR #185 提出，擁有者還沒有用自己的話說過目的。候選說法（Jean 的提議，由代理改寫成白話，不是擁有者原話）：價格走到成交很多的價位附近時，想知道它比較常被擋回、被撐住，還是慢慢撐不住；穿過去以後，是很快縮回來，還是順著方向走得更遠、更快。往上、往下分開看。請在備註用自己的話寫一句。",
+    "purposeStatus": "pending",
+    "outcomes": [
+        {
+            "id": "supports",
+            "title": "如果成立",
+            "headline": "往▢穿過成交密集區時，依地形特徵（▢▢）分組，最高與最低的三分之一在 20 個交易日內縮回的比例相差 ▢▢%，走出的距離相差 ▢.▢ 個 ATR；接近區域時被擋回的比例相差 ▢▢%。單純穿線把它們混在一起，看不出這些差別。",
+            "decision": "「成立」要同時滿足：差距大過把特徵隨機打亂也會出現的範圍，而且多數年份差在同一邊；（▢▢）填分出差距的那個特徵，例如停留時間。之後另開一份方向草稿，只在成立的方向，把有用的特徵寫成規則（例如比 S14 更寬或更窄的停損、比 T6 更早或更晚的確立），放進 pattern-stops 的框架比較錯殺與平均賠。可能原因：大量區是很多人的成本價，接近時有人解套賣出或逢低承接；在區內停留久、量放大後才穿過，代表賣壓或買盤已被消化；區域越厚越難穿過。只有一個方向成立也算成立，另一方向照實寫。",
+            "limitation": "已看過歷史上的描述統計，不是交易規則，也不代表帳戶會賺錢。"
+        },
+        {
+            "id": "does-not-support",
+            "title": "如果不成立",
+            "headline": "往上、往下都一樣：地形特徵分組後，縮回、走出距離與被擋回的差距，都落在隨機分組也會出現的範圍內（最多 ▢▢%），區域沒有比一條線多告訴我們什麼。",
+            "decision": "#185 的三條固定線照原樣使用，不再發展「區域」；地形特徵不做成共用資料。可能原因：日 K 算的分價量只是近似；大量區的作用已經反映在均線或近期高低點；漲跌停與題材讓價位記憶不明顯。",
+            "limitation": "只代表本作定義的區域與特徵；不代表分價量沒用，也不推翻 #185。"
+        },
+        {
+            "id": "unclear",
+            "title": "如果分不出來",
+            "headline": "可判定的接近或穿過事件只有 ▢▢%，或差別只在少數年份出現、方向不一致，無法確定區域比一條線多給了資訊。",
+            "decision": "不往規則走；縮小到事件較多的方向，或用之後的新資料做前瞻紀錄再看。可能原因：穿過整個區域的事件太少；差別只在部分年份或少數股票出現。",
+            "limitation": "沒有結論不等於沒有作用，也不能把不確定寫成成立。"
+        }
+    ],
+    "choices": [
+        {
+            "id": "C1",
+            "question": "往上、往下哪個是主要？",
+            "options": [
+                {
+                    "id": "both",
+                    "label": "代理建議：兩個方向都是主要",
+                    "impact": "P2、P3 兩個方向都寫、都進頭條，工作量約兩倍，符合 Jean「不先假設兩邊對稱」的建議。"
+                },
+                {
+                    "id": "down-first",
+                    "label": "往下（支撐區）主要、往上次要",
+                    "impact": "最快回答「跌破支撐大量區後多常是假跌破、很快站回」，直接幫 pattern-stops 的 S14（跌破下方大量區就停損）；往上的答案較粗。"
+                },
+                {
+                    "id": "up-first",
+                    "label": "往上（壓力區）主要、往下次要",
+                    "impact": "最快回答「突破壓力大量區後多常走得遠」，幫 VA（站上大量區才進場）與 T6（突破上方大量區算看對）；但強勢股上方常沒有區域，事件可能偏少。"
+                }
+            ]
+        },
+        {
+            "id": "C2",
+            "question": "看哪些股票？",
+            "options": [
+                {
+                    "id": "all-stocks",
+                    "label": "代理建議：1,942 檔普通股為主，雙重強勢次要",
+                    "impact": "事件多、結論較穩；強勢股另列 P5。例：半年在 45–55 元間來回的一般股票也算進來；選強勢股為主時，只看像「一年內從 40 元漲到 100 元、站在年均線很上面」這種已經漲很多的股票。"
+                },
+                {
+                    "id": "strong-stocks",
+                    "label": "雙重強勢為主",
+                    "impact": "直接對應 pattern-stops 關心的股票；但強勢股上方常沒有區域，往上事件很少，較可能落在「分不出來」。"
+                }
+            ]
+        },
+        {
+            "id": "C3",
+            "question": "穿過之後要看多久？",
+            "options": [
+                {
+                    "id": "one-month",
+                    "label": "代理建議：一個月（20 個交易日）為主、三個月次要",
+                    "impact": "例：12 月 18 日收盤突破，就看到下個月 18 日左右前有沒有縮回、最遠走到哪。區域的影響比較不會被財報、大盤混掉。"
+                },
+                {
+                    "id": "three-months",
+                    "label": "三個月（60 個交易日）為主",
+                    "impact": "較接近波段操作的時間，但中間發生的其他事情較多，區域本身的影響較難分出來。"
+                }
+            ]
+        }
+    ],
+    "questions": [
+        {
+            "reference": "20261218-volume-terrain#Q1",
+            "question": "結果成立時，要不要把特徵寫成規則接進 pattern-stops，或做成共用資料",
+            "status": "open",
+            "reason": "需要本作結果；成立後另開方向 PR，由擁有者決定。",
+            "source": "本作 ⑪ L8、L9"
+        },
+        {
+            "reference": "20261218-volume-terrain#Q2",
+            "question": "本作要等 PR #185 合併才開始嗎",
+            "status": "open",
+            "reason": "volume-by-price.v1 只在 #185 分支；合併後直接 import，若定義有改就用合併後的版本。",
+            "source": "本作 ⑪ L5"
+        },
+        {
+            "reference": "20261218-volume-terrain#Q4",
+            "question": "強勢股上方常沒有壓力區，往上的強勢股事件可能太少",
+            "status": "open",
+            "reason": "方向合併後先只數事件數（不看結果）；太少就在報告寫明，P5 改成只報往下。",
+            "source": "本作 ⑪ L2；#185 卡片第 5 節"
+        },
+        {
+            "reference": "20261218-volume-terrain#Q3",
+            "question": "審查者 Jean 的提議，⑪ 提出者要記成什麼",
+            "status": "open",
+            "reason": "提出者欄只收擁有者、Opus、Claude、Codex；agreed 時不能留待確認。",
+            "source": "本作 ⑪ L1；https://github.com/TaiwanCCyoyo/stock-research/pull/185#issuecomment-7842333460"
+        },
+        {
+            "reference": "20261105-pattern-stops-high-multiples#Q1",
+            "question": "等值機率的加權方式與挑選門檻",
+            "status": "不承接（⑪ L11）",
+            "reason": "屬於 pattern-stops 的步驟 6；本作不產生 2／3／5 倍結果。",
+            "source": "pattern-stops 方向草稿 ⑫"
+        },
+        {
+            "reference": "20261105-pattern-stops-high-multiples#Q2",
+            "question": "Dashboard 互動頁是否足以比較停損與買回候選",
+            "status": "不承接（⑪ L12）",
+            "reason": "呈現方式由 pattern-stops 與專案文件決定；本作只沿用現有 discussion kit。",
+            "source": "pattern-stops 方向草稿 ⑫"
+        },
+        {
+            "reference": "20261105-pattern-stops-high-multiples#Q3",
+            "question": "雷公其他影片與「深度乖離」前提的原話",
+            "status": "不承接（⑪ L13）",
+            "reason": "和分價量無關。",
+            "source": "pattern-stops 方向草稿 ⑫"
+        },
+        {
+            "reference": "20261105-pattern-stops-high-multiples#Q4",
+            "question": "融資融券、處置公告、股權分散資料有沒有、從何時起",
+            "status": "不承接（⑪ L13）",
+            "reason": "和分價量無關。",
+            "source": "pattern-stops 方向草稿 ⑫"
+        },
+        {
+            "reference": "20261105-pattern-stops-high-multiples#Q5",
+            "question": "500 萬以內、最多 5 檔的帳戶回測會遇到哪些問題",
+            "status": "不承接（⑪ L11）",
+            "reason": "屬於 pattern-stops 的步驟 7；本作不做帳戶回測。",
+            "source": "pattern-stops 方向草稿 ⑫"
+        },
+        {
+            "reference": "20261105-pattern-stops-high-multiples#Q6",
+            "question": "雷公多週期均線研究要併入 pattern-stops 還是另跑",
+            "status": "不承接（⑪ L13）",
+            "reason": "和分價量無關。",
+            "source": "pattern-stops 方向草稿 ⑫"
+        },
+        {
+            "reference": "20261105-pattern-stops-high-multiples#Q7",
+            "question": "報告開頭 30 秒回顧要不要變成全專案報告規則",
+            "status": "不承接（⑪ L12）",
+            "reason": "由專案文件決定；本作照樣在報告開頭放 30 秒回顧。",
+            "source": "pattern-stops 方向草稿 ⑫"
+        },
+        {
+            "reference": "20261021-momentum-only-doubling#Q1",
+            "question": "型態在強勢條件之外，額外貢獻多少？",
+            "status": "不承接（⑪ L14）",
+            "reason": "已由 pattern-stops 承接；本作不看高倍結果。",
+            "source": "pattern-stops 方向草稿 carries"
+        },
+        {
+            "reference": "20261024-strength-weakening-flags#Q3",
+            "question": "哪條停損規則，報酬和回撤優於持有不動？",
+            "status": "不承接（⑪ L14）",
+            "reason": "已由 pattern-stops 承接；本作不比停損後的報酬。",
+            "source": "pattern-stops 方向草稿 carries"
+        }
+    ]
+}
