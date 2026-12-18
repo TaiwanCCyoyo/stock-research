@@ -4,9 +4,9 @@
     "source": {
         "taskId": "20261218-volume-terrain",
         "draftPath": "tasks/20261218-volume-terrain/direction-draft.md",
-        "revision": "8f06526c1d5af3ff49b4a38ee85d3ad601b5c786"
+        "revision": "b065d93f659cb22e24d94c49b9cf444d8233fdb8"
     },
-    "ownerPurpose": "待確認：這個方向由審查者 Jean 在 PR #185 提出，設計以 Astra 的獨立探索草稿為基礎；擁有者還沒有用自己的話說過目的。候選說法（Jean 的提議，由代理改寫成白話，不是擁有者原話）：價格走到成交很多的價位附近時，想知道它比較常被擋回、被撐住，還是慢慢撐不住；穿過去以後，是很快縮回來，還是順著方向走得更遠、更快。往上、往下分開看。請在備註用自己的話寫一句。",
+    "ownerPurpose": "待確認：這個方向由沿槱與 Jean 討論、Jean 整理後在 PR #185 提出，設計以 Astra 的獨立探索草稿為基礎；擁有者還沒有用自己的話確認目的。候選說法（沿槱與 Jean 討論、Jean 整理的提議，由代理改寫成白話，不是擁有者原話，也不代表已批准本版 C1–C3）：價格走到成交很多的價位附近時，想知道它比較常被擋回、被撐住，還是慢慢撐不住；穿過去以後，是很快縮回來，還是順著方向走得更遠、更快。往上、往下分開看。可以直接在和 Jean 的對話說一句；這個頁面只是輔助，不必勾選或貼匯出。",
     "purposeStatus": "pending",
     "outcomes": [
         {
@@ -81,7 +81,7 @@
                 {
                     "id": "twenty-days",
                     "label": "20 個交易日",
-                    "impact": "看得較遠、較接近波段，但中間發生的其他事情較多，帶本身的影響較難分出來。"
+                    "impact": "看得較遠、較接近波段，但中間發生的其他事情較多，帶本身的影響較難分出來；按時間分段打分時，前後段的間隔也跟著拉長到 20 個交易日，能用的事件會少一些。"
                 }
             ]
         }
@@ -96,10 +96,10 @@
         },
         {
             "reference": "20261218-volume-terrain#Q2",
-            "question": "本作要等 PR #185 合併才開始嗎",
+            "question": "本作需要哪些共用計算；要不要把它和 #185 的三個固定用途分開",
             "status": "open",
-            "reason": "volume-by-price.v1 只在 #185 分支；合併後直接 import，若定義有改就用合併後的版本，並在 run receipt 記錄。",
-            "source": "本作 ⑪ L14"
+            "reason": "本作只需要 120 日分價量與選帶方式（加上單純穿線的對照），不需要 VA／S14／T6 的用途登記；#185 暫緩。選項 A（代理建議）：只把這部分計算抽成獨立的小 PR 各自評估；選項 B：等 #185 整支合併。方向確認前兩者都不開始，也不改 #185。",
+            "source": "本作 ⑪ L26；https://github.com/TaiwanCCyoyo/stock-research/pull/190#issuecomment-7842971884"
         },
         {
             "reference": "20261218-volume-terrain#Q5",
@@ -128,13 +128,6 @@
             "status": "open",
             "reason": "第一輪刻意不串，以免混淆資訊來源；第一輪結果出來後另開方向。",
             "source": "本作 ⑪ L8；repo: tasks/20261218-volume-terrain/astra-draft-2026-12-18.md"
-        },
-        {
-            "reference": "20261218-volume-terrain#Q3",
-            "question": "審查者 Jean 與 Astra 的提議，⑪ 提出者要記成什麼",
-            "status": "open",
-            "reason": "提出者欄只收擁有者、Opus、Claude、Codex；agreed 時不能留待確認。",
-            "source": "本作 ⑪ L1、L5；https://github.com/TaiwanCCyoyo/stock-research/pull/185#issuecomment-7842333460"
         },
         {
             "reference": "20261105-pattern-stops-high-multiples#Q1",
