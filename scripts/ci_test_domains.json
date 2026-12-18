@@ -909,6 +909,7 @@
         "scripts/tests/test_pattern_scan_cross_section_v1.py",
         "scripts/tests/test_pattern_scan_daily_values_v1.py",
         "scripts/tests/test_pattern_scan_dense_counts_v1.py",
+        "scripts/tests/test_pattern_scan_entry_states_v1.py",
         "scripts/tests/test_pattern_scan_episode_coverage_v1.py",
         "scripts/tests/test_pattern_scan_episode_run_v1.py",
         "scripts/tests/test_pattern_scan_episode_tables_v1.py",
