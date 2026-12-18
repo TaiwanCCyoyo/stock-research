@@ -39,7 +39,7 @@
 | SQ-L 糾結突破・雷公版                             | [squeeze-leigong.md](squeeze-leigong.md)                         | M3 糾結族                            | 要             | 6        |
 | SQ-F 糾結突破・民間版                             | [squeeze-folk.md](squeeze-folk.md)                               | M3 糾結族                            | 要             | 5        |
 | KD 高檔鈍化                                       | [kd-high-passivation.md](kd-high-passivation.md)                 | M3 KD                                | 不用（可要求） | 4        |
-| REV 月營收創 36 個月新高                          | [monthly-revenue-36m-high.md](monthly-revenue-36m-high.md)       | M3 月營收                            | 不用           | 5        |
+| REV 月營收創 36 個月新高（2026-12-18 拿掉）       | [monthly-revenue-36m-high.md](monthly-revenue-36m-high.md)       | M3 月營收                            | 不用           | 5        |
 | INST 法人連買                                     | [institutional-buy-streak.md](institutional-buy-streak.md)       | M3 法人連買                          | 不用           | 5        |
 | S06 季線連 3 日                                   | [stop-s06-ma60-3days.md](stop-s06-ma60-3days.md)                 | M5 S06                               | 不用           | 3        |
 | S07a／S07b 老王分批                               | [stop-s07-laowang-staged.md](stop-s07-laowang-staged.md)         | M5 S07a、S07b                        | 不用           | 5        |
