@@ -8,17 +8,17 @@
 
 ## 1. 對應表
 
-| mission                                     | 程式                                                                                                                                                                                                     |
-| ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| V1 價格座標、ATR14                          | `Rows.from_prepared(prepared, share_factor, atr)`：一檔在比較座標的開高低收、校正後張數與 ATR14；`atr14(prepared)` 用 `technical_daily_v1.compute_technical` 在同一份價格上重算                          |
-| V2 事件與時鐘                               | `scan(rows, eligible=, known=, unproven=, relative_volume=)`：每檔、往上與往下各一條時間線，回傳事件表與時間線怎麼結束的計數                                                                             |
-| V3 兩組猜法的輸入                           | 事件表的欄位：題 1 `distance`、`velocity`｜`width`、`share`；題 2 `overshoot`、`velocity`｜`width`、`share`、`touches`、`test_ratio`；次要版本 `depth`、`dwell`、`rel_volume`（`FEATURES`、`SECONDARY`） |
-| V4 按時間分段打分                           | `fit_logistic`（L2 λ＝1、截距不懲罰、迭代加權最小平方法）、`rolling_brier`、`two_way_bootstrap`、`judge` 的最少事件數                                                                                    |
-| V5 判定與頭條形狀                           | `judge`（每項）、`overall`（整體）、`drop_one`（最有用的地形資訊，只描述）                                                                                                                               |
-| V1b 決策時點的輸入                          | `action_known`、`unknown_actions`、`unproven_mask`（因子的可知日期）；`decision_span`、`equivalence_reasons`、`daily_equivalence`（比例與品質）                                                          |
-| 工作拆分：第一階段只數事件；V1b 的 10% 停止 | `event_counts`（不讀任何結果欄位）、`unknown_reasons`                                                                                                                                                    |
+| mission                                     | 程式                                                                                                                                                                                                                    |
+| ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| V1 價格座標、ATR14                          | `Rows.from_prepared(prepared, share_factor, atr)`：一檔在比較座標的開高低收、校正後張數與 ATR14；`atr14(prepared)` 用 `technical_daily_v1.compute_technical` 在同一份價格上重算                                         |
+| V2 事件與時鐘                               | `scan(rows, eligible=, known=, unproven=, relative_volume=)`：每檔、往上與往下各一條時間線，回傳事件表與時間線怎麼結束的計數，**不分類任何結果**；三個遮罩都必填。`label_outcomes(rows, events)` 是第二階段才呼叫的分類 |
+| V3 兩組猜法的輸入                           | 事件表的欄位：題 1 `distance`、`velocity`｜`width`、`share`；題 2 `overshoot`、`velocity`｜`width`、`share`、`touches`、`test_ratio`；次要版本 `depth`、`dwell`、`rel_volume`（`FEATURES`、`SECONDARY`）                |
+| V4 按時間分段打分                           | `fit_logistic`（L2 λ＝1、截距不懲罰、迭代加權最小平方法）、`rolling_brier`、`two_way_bootstrap`、`judge` 的最少事件數                                                                                                   |
+| V5 判定與頭條形狀                           | `judge`（每項）、`overall`（整體）、`drop_one`（最有用的地形資訊，只描述）                                                                                                                                              |
+| V1b 決策時點的輸入                          | `action_known`、`unknown_actions`、`unproven_mask`（因子的可知日期）；`decision_span`、`equivalence_reasons`、`daily_equivalence`（比例與品質）                                                                         |
+| 工作拆分：第一階段只數事件；V1b 的 10% 停止 | `scan` 不呼叫結果分類；`event_counts` 只收沒分類的事件（收到已分類的就報錯）、`unknown_reasons`                                                                                                                         |
 
-事件表一列一個事件：`question` 是 `touch`（題 1）或 `cross`（題 2），`direction` 是 +1（往上）或 −1（往下），`day`／`date` 是事件日，`complete_day`／`complete_date` 是結果完整的那一天（題 1 是觸碰當天，題 2 是穿越後第 5 個交易日）。結果在 `outcome`（1、0 或缺值）、`detail`、`false_break` 三欄；`OUTCOME_COLUMNS` 列出它們，第一階段不讀。
+事件表一列一個事件：`question` 是 `touch`（題 1）或 `cross`（題 2），`direction` 是 +1（往上）或 −1（往下），`day`／`date` 是事件日，`complete_day`／`complete_date` 是結果完整的那一天（題 1 是觸碰當天，題 2 是穿越後第 5 個交易日）。`scan` 的事件表沒有結果欄位；`label_outcomes` 才加上 `outcome`（1、0 或缺值）、`detail`、`false_break` 三欄（`OUTCOME_COLUMNS`）。第一階段只呼叫 `scan`，題 1 擋回與否、題 2 延續或縮回的分類器都不會執行；`scan` 只檢查題 2 的 5 個觀察日存不存在、有不有效，不讀它們的收盤。
 
 ## 2. 主樣本
 
@@ -51,7 +51,8 @@
 - **3.9 接近速度**
     - 代理預設：凍結日往前數第 3 個有效列（跳過無效列）；不足 3 個有效列時這個輸入缺值，事件記未知（`input_row_invalid`）。
 - **3.10 事件記未知的檢查順序與範圍**
-    - 代理預設：依序檢查凍結 ATR、輸入是否都有值、決策日是否都通過 V1b（選帶日、凍結日、事件前一日、事件日）、凍結隔天到結果日之間有沒有沒證據的公司行為；記第一個不通過的原因。題 2 再檢查觀察期（3.6）。
+    - 代理預設：依序檢查凍結 ATR、輸入是否都有值、從選帶日到事件日的**每一天**是否都通過 V1b、凍結隔天到結果日之間有沒有沒證據的公司行為；記第一個不通過的原因。題 2 再檢查觀察期（3.6）。
+    - 理由：選帶日到事件日之間的每一天都參與事件：找第一次觸碰，或進累積輸入（觸碰次數、帶內量、壓入深度、停留次數）。只查端點會讓中間沒通過的一天默默進測試量比（Jean 2026-12-19 審查）。穿越後的觀察日只用來判結果，不在這個範圍。
 - **3.11 沒證據的公司行為落在哪一列**
     - 代理預設：除權日那一列（遇到非交易日就落在下一個交易日）；判斷因子是否已知用那一列自己的收盤。
     - 理由：如果除權日當天就已知，之後任何結果日也已知；當天還不知道（或當時有效的版本和固定世代的因子不同）就記這一列。
@@ -69,14 +70,17 @@
     - `judge` 的 `verdict`：`undeterminable`（判定不了）、`improved`（有改善）、`no_difference`（看不出差別）、`worse`（反而更差）。`overall`：`supported`（成立）、`not_supported`（不成立）、`undetermined`（分不出來）。
 - **3.17 V1b 10% 停止規則的分母**
     - 代理預設：該項比較的主樣本事件數（第 2 節，不看結果是否未知）；分子是主樣本中因 V1b 記未知（`decision_not_known`、`unproven_action_after_freeze`）的事件。
+- **3.18 證據遮罩必填**
+    - 代理預設：`scan` 的 `eligible`、`known`、`unproven` 都沒有預設值，長度必須等於列數；傳 Series 時索引必須就是這檔的日曆，否則報錯。合成資料用 `synthetic_masks(rows)`（全部已知、沒有公司行為），不得用在市場資料。`action_known` 遇到固定世代因子或公告版本因子不是正數或缺值時回答「不知道」，不中斷。
+    - 理由：資料入口漏傳一個遮罩時，不能默默產出可打分的事件，也不能讓 10% 停止規則看不到（Jean 2026-12-19 審查）。
 
 ## 4. 合成測試涵蓋什麼
 
 不讀任何市場資料。
 
 - 時鐘：接近後第一次觸碰擋回、第二次觸碰壓入、再穿越並延續；沒有接近紀錄的直接觸碰；影線過遠端又收回（假穿越）；觸碰當天就收盤穿越；跳空過帶（沒有題 1、題 2 另列）；20 個交易日到期後重選；穿越後 5 天觀察期內不重選；題 2 的延續、縮回（含剛好收在遠端）與未決；觀察期超出最後一天或碰到無效列記未知；追蹤中遇到無效列；不合格的凍結日；往下與往上對稱。
-- 時點：改變觸碰當天的價格，題 1 的輸入完全不變；V1b 不通過的決策日、凍結後沒證據的公司行為都讓事件記未知。
-- 第一階段：`event_counts` 拿掉結果欄位後結果相同；V1b 未知超過 10% 時 `stop`。
+- 時點：改變觸碰當天的價格，題 1 的輸入完全不變；V1b 不通過的決策日、凍結後沒證據的公司行為都讓事件記未知；凍結與穿越之間、不是端點的一天沒通過 V1b 時，穿越記未知，穿越後的觀察日不算。
+- 第一階段：`scan` 執行時把兩個分類器換成一呼叫就失敗的版本，仍然找到兩題的事件；穿越後 5 天的有效收盤改掉，第一階段的事件完全不變，只有第二階段的答案改變；`event_counts` 拒收已分類的事件；V1b 未知超過 10% 時 `stop`；任一遮罩沒傳、長度不對或不在同一日曆都報錯。
 - 打分：截距不懲罰時平均機率等於平均結果、懲罰後的一階條件成立；常數輸入；訓練段截止在打分年第一個交易日往前第 5 個交易日；訓練事件不足的年份不打分；地形帶訊號時判定有改善、拿掉最有用的一項 Brier 增加最多；地形是雜訊時看不出差別、事件太少時判定不了；重抽的權重與可重現；整體三種形狀。
 - mission V1b 要求的三個反例：
     1. 除權日早於決策日、因子補齊日（公告版本公開日）晚於決策日：同一世代不同 `as_of` 的比例與品質檢查一樣通過，公司行為仍判為不知道。
@@ -91,7 +95,7 @@
 - `eligible`：`pattern_scan_inputs_v1.daily_qualification(...)["base_eligible"]`；`relative_volume`：`VolumeLots ÷ daily_conditions_v1 的 volume20_prior`（次要版本才用）。
 - 每個公司行為整理成 `ActionEvidence`；`unproven = unproven_mask(dates, actions)`。
 - 每段除權日之間用 `as_of=那一段最後一個交易日` 重建 `Rows`，`daily_equivalence` 逐日核對；`known[d]`＝當天檢查沒有不一致，且 `unknown_actions(actions, dates[decision_span(rows, d)], dates[d])` 是空的。
-- `scan` 之後先用 `event_counts`、`unknown_reasons` 回報第一階段，不讀結果欄位。
+- 第一階段只呼叫 `scan`，用 `event_counts`、`unknown_reasons` 回報；第二階段先加 exposure 事件，再呼叫 `label_outcomes`。
 
 ## 6. 確認紀錄
 

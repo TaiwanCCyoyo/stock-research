@@ -9,7 +9,8 @@ tables leave to the program. Nothing here is a trading rule or part of any patte
 Four parts, all pure functions over arrays a caller has already read:
 
 - the clock (V2): `scan` walks one stock's rows, one timeline per direction, and returns the
-  first touch of each frozen band (question 1) and its first close past the far edge (question 2);
+  first touch of each frozen band (question 1) and its first close past the far edge (question 2)
+  without classifying either outcome; `label_outcomes` classifies them later, in phase two;
 - the inputs (V3): every event carries the baseline inputs, the terrain inputs and the
   secondary inputs, each known at the close the mission names;
 - the scoring (V4, V5): a ridge-penalised logistic fit, yearly rolling Brier scores, a two-way
@@ -169,9 +170,6 @@ EVENT_COLUMNS = (
     "frozen_atr",
     "gap_open",
     "unknown_reason",
-    "outcome",
-    "detail",
-    "false_break",
     *dict.fromkeys(name for pair in FEATURES.values() for group in pair for name in group),
     *SECONDARY,
 )
@@ -205,28 +203,30 @@ def scan(
     rows: Rows,
     *,
     eligible: _Bools | pd.Series,
-    known: _Bools | pd.Series | None = None,
-    unproven: _Bools | pd.Series | None = None,
+    known: _Bools | pd.Series,
+    unproven: _Bools | pd.Series,
     relative_volume: _Floats | pd.Series | None = None,
 ) -> Scan:
-    """Both directions' events for one stock (mission V2, V3).
+    """Both directions' events for one stock, without classifying any outcome (mission V2, V3, phase one).
+
+    Every mask is required and needs one value per row (a Series must carry `rows.dates` as its index):
 
     - `eligible[d]`: day d is a pattern-stops M1 qualified day (`daily_qualification` `base_eligible`);
-    - `known[d]`: every decision input at d's close passed V1b (default: all True);
-    - `unproven[d]`: a corporate action whose factor has no evidence takes effect on row d (default: none);
+    - `known[d]`: every decision input at d's close passed V1b;
+    - `unproven[d]`: a corporate action whose factor has no evidence takes effect on row d;
     - `relative_volume[d]`: `VolumeLots / volume20_prior` of row d (secondary input; default NaN).
 
-    The rows end at the study's last day: an outcome that would need a later row is unknown.
+    `synthetic_masks(rows)` gives all-known, no-action masks for synthetic data only. The returned
+    events hold no outcome column; `label_outcomes` adds them. The rows end at the study's last day:
+    an outcome that would need a later row is unknown.
     """
     n = len(rows)
     masks = {
-        "eligible": _bool_mask(eligible, n, False),
-        "known": _bool_mask(known, n, True),
-        "unproven": _bool_mask(unproven, n, False),
+        "eligible": _bool_mask(eligible, rows),
+        "known": _bool_mask(known, rows),
+        "unproven": _bool_mask(unproven, rows),
     }
-    rel = np.full(n, np.nan) if relative_volume is None else np.asarray(relative_volume, dtype=np.float64)
-    if rel.shape != (n,):
-        raise ValueError("relative_volume must have one value per row")
+    rel = np.full(n, np.nan) if relative_volume is None else _aligned(relative_volume, rows).astype(np.float64)
     bands: dict[int, tuple[vbp.Band | None, vbp.Band | None]] = {}
     tally: Counter[str] = Counter()
     events: list[dict[str, Any]] = []
@@ -236,13 +236,25 @@ def scan(
     return Scan(frame.sort_values(["day", "direction", "question"], kind="stable").reset_index(drop=True), dict(tally))
 
 
-def _bool_mask(values: _Bools | pd.Series | None, n: int, default: bool) -> _Bools:
+def _aligned(values: NDArray[Any] | pd.Series, rows: Rows) -> NDArray[Any]:
     if values is None:
-        return np.full(n, default)
+        raise ValueError("every mask is required")
+    if isinstance(values, pd.Series) and not values.index.equals(rows.dates):
+        raise ValueError("a mask must be on the rows' own calendar")
     array = np.asarray(values)
-    if array.shape != (n,):
+    if array.shape != (len(rows),):
         raise ValueError("every mask needs one value per row")
-    return np.asarray(pd.Series(array).eq(True).to_numpy(dtype=bool))
+    return array
+
+
+def _bool_mask(values: _Bools | pd.Series, rows: Rows) -> _Bools:
+    return np.asarray(pd.Series(_aligned(values, rows)).eq(True).to_numpy(dtype=bool))
+
+
+def synthetic_masks(rows: Rows) -> dict[str, _Bools]:
+    """`eligible`, `known` and `unproven` for synthetic rows with no corporate action. Never for market data."""
+    n = len(rows)
+    return {"eligible": np.ones(n, dtype=bool), "known": np.ones(n, dtype=bool), "unproven": np.zeros(n, dtype=bool)}
 
 
 def _scan_direction(
@@ -312,7 +324,7 @@ def _scan_direction(
             track.touches += 1
             if not track.first_touch_done:
                 track.first_touch_done = True
-                events.append(_touch_event(rows, track, t, x_close, _x(extreme, near, width, direction), masks, prior))
+                events.append(_touch_event(rows, track, t, masks, prior))
         if x_close > 1:
             events.append(_cross_event(rows, track, t, touches_before, masks, prior))
             tally[f"{tag}:crossed"] += 1
@@ -351,33 +363,32 @@ def _common(rows: Rows, track: _Track, day: int, question: str, masks: dict[str,
     }
 
 
-def _unknown(rows: Rows, track: _Track, decisions: Sequence[int], result_day: int, features: Sequence[float], masks: dict[str, _Bools]) -> str | None:
-    """First reason, in a fixed order, that makes an event unknown (mission V1b, V2)."""
+def _unknown(rows: Rows, track: _Track, day: int, result_day: int, features: Sequence[float], masks: dict[str, _Bools]) -> str | None:
+    """First reason, in a fixed order, that makes an event unknown (mission V1b, V2).
+
+    Every day from the band's selection to the event day takes part in the event: in finding the
+    first touch, or in a cumulative input (touches, in-band volume, depth, dwell). All must pass V1b.
+    """
     if not (np.isfinite(track.atr) and track.atr > 0):
         return "frozen_atr_not_positive"
     if not all(np.isfinite(value) for value in features):
         return "input_row_invalid"
-    if not all(masks["known"][day] for day in sorted(set(decisions))):
+    if not masks["known"][track.selected : day + 1].all():
         return "decision_not_known"
     if masks["unproven"][track.frozen + 1 : result_day + 1].any():
         return "unproven_action_after_freeze"
     return None
 
 
-def _touch_event(rows: Rows, track: _Track, day: int, x_close: float, x_extreme: float, masks: dict[str, _Bools], prior: dict[str, float]) -> dict[str, Any]:
+def _touch_event(rows: Rows, track: _Track, day: int, masks: dict[str, _Bools], prior: dict[str, float]) -> dict[str, Any]:
     event = _common(rows, track, day, TOUCH, masks)
     near, _, _ = _edges(track.band, track.direction)
     distance = track.direction * (near - rows.bars.close[day - 1]) / track.atr if np.isfinite(track.atr) else np.nan
-    detail = "rejected" if x_close < 0 else "pressed" if x_close <= 1 else "crossed"
-    reason = _unknown(rows, track, (track.selected, track.frozen, day - 1, day), day, (distance, event["velocity"]), masks)
     event.update(
         complete_day=day,
         complete_date=rows.dates[day],
         gap_open=False,
-        unknown_reason=reason,
-        outcome=np.nan if reason else float(detail == "rejected"),
-        detail="unknown" if reason else detail,
-        false_break=bool(reason is None and detail == "rejected" and x_extreme > 1),
+        unknown_reason=_unknown(rows, track, day, day, (distance, event["velocity"]), masks),
         distance=distance,
         touches=0.0,
         **prior,
@@ -386,35 +397,23 @@ def _touch_event(rows: Rows, track: _Track, day: int, x_close: float, x_extreme:
 
 
 def _cross_event(rows: Rows, track: _Track, day: int, touches_before: int, masks: dict[str, _Bools], prior: dict[str, float]) -> dict[str, Any]:
+    """The crossing and whether its five observed sessions exist and are valid; their closes are not read."""
     event = _common(rows, track, day, CROSS, masks)
     direction, atr = track.direction, track.atr
     near, far, width = _edges(track.band, direction)
-    close = rows.bars.close
-    overshoot = direction * (close[day] - far) / atr if np.isfinite(atr) else np.nan
+    overshoot = direction * (rows.bars.close[day] - far) / atr if np.isfinite(atr) else np.nan
     test_ratio = track.in_band_volume / track.band.volume
     end = day + HORIZON
-    reason = _unknown(rows, track, (track.selected, track.frozen, day - 1, day), min(end, len(rows) - 1), (overshoot, event["velocity"], test_ratio), masks)
-    detail = "undecided"
+    reason = _unknown(rows, track, day, min(end, len(rows) - 1), (overshoot, event["velocity"], test_ratio), masks)
     if reason is None and end >= len(rows):
         reason = "horizon_beyond_end"
     elif reason is None and not rows.valid[day + 1 : end + 1].all():
         reason = "outcome_row_invalid"
-    if reason is None:
-        for k in range(day + 1, end + 1):
-            if direction * (close[k] - close[day]) >= CONTINUATION_ATR * atr:
-                detail = "continuation"
-                break
-            if _x(close[k], near, width, direction) <= 1:
-                detail = "retreat"
-                break
     event.update(
         complete_day=end,
         complete_date=rows.dates[end] if end < len(rows) else pd.NaT,
         gap_open=bool(_x(rows.open[day], near, width, direction) > 1),
         unknown_reason=reason,
-        outcome=np.nan if reason else float(detail == "continuation"),
-        detail="unknown" if reason else detail,
-        false_break=False,
         overshoot=overshoot,
         touches=float(touches_before),
         test_ratio=test_ratio,
@@ -423,18 +422,66 @@ def _cross_event(rows: Rows, track: _Track, day: int, touches_before: int, masks
     return event
 
 
+def _classify_touch(rows: Rows, event: pd.Series) -> tuple[str, bool]:
+    """Question 1: rejected, pressed or crossed on the touch day's close, and a false break."""
+    direction, day = int(event["direction"]), int(event["day"])
+    band = vbp.Band(float(event["band_low"]), float(event["band_high"]), 0.0, 0.0)
+    near, _, width = _edges(band, direction)
+    x_close = _x(rows.bars.close[day], near, width, direction)
+    x_extreme = _x(rows.bars.high[day] if direction == UP else rows.bars.low[day], near, width, direction)
+    detail = "rejected" if x_close < 0 else "pressed" if x_close <= 1 else "crossed"
+    return detail, detail == "rejected" and x_extreme > 1
+
+
+def _classify_cross(rows: Rows, event: pd.Series) -> str:
+    """Question 2: continuation, retreat or undecided over the five sessions after the crossing."""
+    direction, day, atr = int(event["direction"]), int(event["day"]), float(event["frozen_atr"])
+    band = vbp.Band(float(event["band_low"]), float(event["band_high"]), 0.0, 0.0)
+    near, _, width = _edges(band, direction)
+    close = rows.bars.close
+    for k in range(day + 1, day + HORIZON + 1):
+        if direction * (close[k] - close[day]) >= CONTINUATION_ATR * atr:
+            return "continuation"
+        if _x(close[k], near, width, direction) <= 1:
+            return "retreat"
+    return "undecided"
+
+
+def label_outcomes(rows: Rows, events: pd.DataFrame) -> pd.DataFrame:
+    """Phase two: add `outcome`, `detail` and `false_break` to the events `scan` found on these rows.
+
+    An unknown event keeps a missing outcome and the detail `unknown`; no classifier runs for it.
+    """
+    labels: list[tuple[float, str, bool]] = []
+    for _, event in events.iterrows():
+        if isinstance(event["unknown_reason"], str):
+            labels.append((np.nan, "unknown", False))
+        elif event["question"] == TOUCH:
+            kind, broke = _classify_touch(rows, event)
+            labels.append((float(kind == "rejected"), kind, broke))
+        else:
+            kind = _classify_cross(rows, event)
+            labels.append((float(kind == "continuation"), kind, False))
+    outcome, detail, false_break = zip(*labels) if labels else ((), (), ())
+    return events.assign(outcome=pd.Series(outcome, index=events.index, dtype=float), detail=list(detail), false_break=list(false_break))
+
+
 V1B_REASONS = ("decision_not_known", "unproven_action_after_freeze")
 V1B_STOP_SHARE = 0.10
 
 
 def event_counts(events: pd.DataFrame) -> pd.DataFrame:
-    """Phase-one counts per question and direction; reads no outcome column (mission, work split).
+    """Phase-one counts per question and direction from `scan`'s unlabelled events (mission, work split).
+
+    Labelled events (from `label_outcomes`) are refused, so the count never sits beside an outcome.
 
     `main` counts the main sample before outcomes (eligible freeze day; for crosses no gap open).
     `v1b_unknown` counts main events made unknown by V1b, and `stop` marks a comparison where they
     exceed `V1B_STOP_SHARE` of `main`, which halts the study before phase two.
     """
-    view = events.drop(columns=[name for name in OUTCOME_COLUMNS if name in events])
+    if any(name in events for name in OUTCOME_COLUMNS):
+        raise ValueError("phase-one counts take the unlabelled events from scan")
+    view = events
     if "code" not in view:
         view = view.assign(code="")
     main = view["eligible"].astype(bool) & ~(view["question"].eq(CROSS) & view["gap_open"].astype(bool))
@@ -686,8 +733,12 @@ def action_known(action: ActionEvidence, decision: pd.Timestamp | np.datetime64,
     Where and when the factor entered the producer (`source`, `factor_method`, `fetched_at`) is not
     evidence; only an announcement version is.
     """
+    if not (np.isfinite(action.factor) and action.factor > 0):
+        return False
     day = _day(decision)
     for version in action.versions:
+        if not (np.isfinite(version.factor) and version.factor > 0):
+            continue
         standing = _day(version.public_on) <= day and (version.superseded_on is None or _day(version.superseded_on) > day)
         if standing and abs(version.factor / action.factor - 1) <= tol:
             return True

@@ -42,9 +42,17 @@ def _rows(path: list[tuple[float, float, float, float, float]], atr: float = 1.0
     return vt.Rows.from_prepared(frame, pd.Series(1.0, index=index), np.full(len(index), atr))
 
 
+def _find(rows: vt.Rows, masks: dict[str, np.ndarray] | None = None) -> vt.Scan:
+    """Phase one on synthetic rows."""
+    m = vt.synthetic_masks(rows) if masks is None else masks
+    return vt.scan(rows, eligible=m["eligible"], known=m["known"], unproven=m["unproven"])
+
+
 def _scan(path: list[tuple[float, float, float, float, float]], **masks: np.ndarray) -> vt.Scan:
+    """Phase one and phase two on synthetic rows: events found, then labelled."""
     rows = _rows(path)
-    return vt.scan(rows, eligible=masks.pop("eligible", np.ones(len(rows), dtype=bool)), **masks)
+    found = _find(rows, {**vt.synthetic_masks(rows), **masks})
+    return vt.Scan(vt.label_outcomes(rows, found.events), found.tally)
 
 
 def _up(result: vt.Scan, question: str) -> pd.DataFrame:
@@ -193,11 +201,68 @@ def test_inputs_never_read_the_touch_day_or_later() -> None:
     assert (one["detail"], two["detail"]) == ("rejected", "pressed")
 
 
-def test_counts_read_no_outcome() -> None:
-    events = _scan(_flat(1) + [_bar(16.6)] + [_bar(16.9, 17.3, 16.7)] + _flat(3, 16.5)).events.assign(code="1234")
-    counts = vt.event_counts(events)
-    pd.testing.assert_frame_equal(counts, vt.event_counts(events.drop(columns=list(vt.OUTCOME_COLUMNS))))
-    assert counts.loc[(vt.TOUCH, vt.UP), "events"] == 1
+def test_counts_take_only_unlabelled_events() -> None:
+    rows = _rows(_flat(1) + [_bar(16.6)] + [_bar(16.9, 17.3, 16.7)] + _flat(3, 16.5))
+    found = _find(rows).events.assign(code="1234")
+    assert not set(vt.OUTCOME_COLUMNS) & set(found)
+    assert vt.event_counts(found).loc[(vt.TOUCH, vt.UP), "events"] == 1
+    with pytest.raises(ValueError, match="unlabelled"):
+        vt.event_counts(vt.label_outcomes(rows, found))
+
+
+def test_phase_one_runs_no_outcome_classifier(monkeypatch: pytest.MonkeyPatch) -> None:
+    path = _flat(1) + [_bar(16.6)] + [_bar(16.9, 17.3, 16.7)] + [_bar(17.8, 17.9, 16.8)] + _flat(6, 18.9)
+    rows = _rows(path)
+
+    def refuse(*_: object) -> None:
+        raise AssertionError("a classifier ran in phase one")
+
+    monkeypatch.setattr(vt, "_classify_touch", refuse)
+    monkeypatch.setattr(vt, "_classify_cross", refuse)
+    found = _find(rows).events
+    assert {vt.TOUCH, vt.CROSS} <= set(found["question"])
+
+
+def test_closes_after_a_cross_change_only_the_phase_two_answer() -> None:
+    head = _flat(1) + [_bar(16.6)] + [_bar(17.8, 17.9, 16.7)]
+    one, two = _rows(head + [_bar(18.9)] + _flat(6, 18.9)), _rows(head + [_bar(17.3)] + _flat(6, 17.3))
+    found = [_find(rows).events for rows in (one, two)]
+    first = [events.loc[events["direction"].eq(vt.UP) & (events["day"] <= 122)] for events in found]
+    pd.testing.assert_frame_equal(first[0], first[1])  # the crossing and every event before it
+    labelled = [vt.label_outcomes(rows, events.loc[events["question"].eq(vt.CROSS)]) for rows, events in zip((one, two), first)]
+    assert [frame["detail"].tolist() for frame in labelled] == [["continuation"], ["retreat"]]
+
+
+def test_a_failed_day_between_freeze_and_cross_makes_the_cross_unknown() -> None:
+    # Freeze 121, first touch 123, crossing 126. Days 122 and 124 are neither the selection, the
+    # freeze, the event day nor the day before it, but they feed the cumulative inputs.
+    path = _flat(1) + [_bar(16.6), _bar(16.4), _bar(16.8, 17.2, 16.5), _bar(16.5), _bar(16.6), _bar(17.8, 17.9, 16.7)] + _flat(6, 18.9)
+    rows = _rows(path)
+
+    def up(failed: int) -> pd.DataFrame:
+        masks = vt.synthetic_masks(rows)
+        masks["known"][failed] = False
+        found = vt.Scan(_find(rows, masks).events)
+        return pd.concat([_up(found, vt.TOUCH), _up(found, vt.CROSS)]).set_index("question")
+
+    before_touch, after_touch = up(122), up(124)
+    assert (before_touch.loc[vt.TOUCH, "day"], before_touch.loc[vt.CROSS, "day"]) == (123, 126)
+    assert before_touch["unknown_reason"].tolist() == ["decision_not_known"] * 2
+    assert pd.isna(after_touch.loc[vt.TOUCH, "unknown_reason"]) and after_touch.loc[vt.CROSS, "unknown_reason"] == "decision_not_known"
+    assert pd.isna(up(130).loc[vt.CROSS, "unknown_reason"])  # an observed day after the cross is not an input
+
+
+def test_every_evidence_mask_is_required_on_the_rows_calendar() -> None:
+    rows = _rows(_flat(3))
+    masks = vt.synthetic_masks(rows)
+    for name in ("known", "unproven"):
+        with pytest.raises(TypeError):
+            vt.scan(rows, **{key: value for key, value in masks.items() if key != name})  # type: ignore[arg-type]
+    shifted = pd.Series(masks["known"], index=rows.dates + pd.Timedelta(days=1))
+    with pytest.raises(ValueError, match="calendar"):
+        vt.scan(rows, eligible=masks["eligible"], known=shifted, unproven=masks["unproven"])
+    with pytest.raises(ValueError, match="one value per row"):
+        vt.scan(rows, eligible=masks["eligible"], known=masks["known"][:-1], unproven=masks["unproven"])
 
 
 def test_v1b_unknowns_over_ten_percent_stop_the_study() -> None:
@@ -386,6 +451,8 @@ def test_only_the_version_standing_at_the_decision_counts() -> None:
     corrected = vt.ActionEvidence(dates[10], 0.95, (vt.AnnouncementVersion(dates[5], 0.94, dates[20]), vt.AnnouncementVersion(dates[20], 0.95)))
     assert not vt.action_known(corrected, dates[12]) and vt.action_known(corrected, dates[25])
     assert not vt.action_known(vt.ActionEvidence(dates[10], 0.95), dates[25])  # no version found
+    assert not vt.action_known(vt.ActionEvidence(dates[10], 0.0, (vt.AnnouncementVersion(dates[5], 0.95),)), dates[25])
+    assert not vt.action_known(vt.ActionEvidence(dates[10], 0.95, (vt.AnnouncementVersion(dates[5], np.nan),)), dates[25])
     assert vt.unproven_mask(pd.DatetimeIndex(dates), [corrected]).tolist() == [day == 10 for day in range(30)]
 
 
