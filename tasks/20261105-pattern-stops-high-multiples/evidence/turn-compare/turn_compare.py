@@ -13,6 +13,7 @@ from __future__ import annotations
 import argparse
 import importlib
 import json
+import os
 import sys
 import time
 from collections import defaultdict
@@ -376,7 +377,15 @@ def main() -> None:
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--no-charts", action="store_true")
     args = parser.parse_args()
-    _init(pinned.prepare())
+    run, entries = pinned.prepare()
+    try:
+        _run(args, entries)
+    finally:
+        pinned.cleanup(run)  # this run's own directory only; its workers have exited by now
+
+
+def _run(args: argparse.Namespace, entries: list[str]) -> None:
+    _init(entries)
     commits = pinned.commits()
     eval8 = importlib.import_module("wave8_eval")
     data = suites()
@@ -411,11 +420,18 @@ def main() -> None:
         }
         print(name, "done in", report["suites"][name]["seconds"], "s", flush=True)
     OUT.mkdir(parents=True, exist_ok=True)
-    (OUT / "results.json").write_text(json.dumps(report, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    write_atomic(OUT / "results.json", json.dumps(report, ensure_ascii=False, indent=1) + "\n")
     print_summary(report)
     if not args.no_charts:
         charts = importlib.import_module("turn_charts")
-        charts.write_all(data["fresh"], cache["fresh"], OUT, _mods(), frame_of, DELIVERED, classify)
+        charts.write_all(data["fresh"], cache["fresh"], OUT, _mods(), frame_of, DELIVERED, classify, write_atomic)
+
+
+def write_atomic(path: Path, text: str) -> None:
+    """Write beside the target, then replace it, so a reader never sees a half-written file."""
+    tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+    tmp.write_text(text, encoding="utf-8")
+    os.replace(tmp, path)
 
 
 def print_summary(report: dict[str, Any]) -> None:

@@ -6,11 +6,13 @@ are closed or cleaned up. Fetch them first in a clone that lacks them::
 
     git fetch origin 44818a61ce25e5ef6e5fcb67a4d0fc9872e56235 98c542f759b0b2c1ff12c68fd2581c06adb5ccc1
 
-Every run unpacks both commits with ``git archive`` into a new directory under
+Every run unpacks both commits with ``git archive`` into its own new directory under
 ``.tmp/turn-compare/pinned/``, and only a fully unpacked tree is used. A directory left by an
 earlier or interrupted run is never reused, so edited or partial files cannot stand in for the
 pinned code. Worker processes receive the finished directories from the parent and only add
 them to ``sys.path``; ``check_loaded`` confirms every compared module was imported from them.
+A run deletes only its own directory, after its workers have finished (``cleanup``); it never
+touches another run's directory, so concurrent runs and leftovers kept for debugging survive.
 """
 
 from __future__ import annotations
@@ -21,6 +23,7 @@ import subprocess
 import sys
 import tarfile
 import uuid
+from collections.abc import Callable
 from pathlib import Path
 from types import ModuleType
 
@@ -43,19 +46,24 @@ def _unpack(sha: str, path: str, run: Path) -> Path:
     return done
 
 
-def prepare() -> list[str]:
-    """Unpack both commits into a fresh run directory and return the sys.path entries to use."""
-    BASE.mkdir(parents=True, exist_ok=True)
-    for old in BASE.iterdir():  # only earlier runs of this script write here
-        if old.is_dir():
-            shutil.rmtree(old)
-        else:
-            old.unlink()
-    run = BASE / uuid.uuid4().hex[:12]
+def prepare(base: Path = BASE, unpack: Callable[[str, str, Path], Path] = _unpack) -> tuple[Path, list[str]]:
+    """Unpack both commits into a new run directory. Returns it and the sys.path entries to use.
+
+    Nothing outside the new directory is read, reused or removed.
+    """
+    base.mkdir(parents=True, exist_ok=True)
+    run = base / uuid.uuid4().hex
     run.mkdir()
-    lei = _unpack(LEI, "research_core", run)
-    gen8 = _unpack(GEN8, WAVES, run)
-    return [str(gen8 / WAVES), str(lei)]
+    lei = unpack(LEI, "research_core", run)
+    gen8 = unpack(GEN8, WAVES, run)
+    return run, [str(gen8 / WAVES), str(lei)]
+
+
+def cleanup(run: Path, base: Path = BASE) -> None:
+    """Remove this run's own directory. Call only after every worker of the run has exited."""
+    if run.parent.resolve() != base.resolve():
+        raise ValueError(f"{run} is not a run directory under {base}")
+    shutil.rmtree(run)
 
 
 def use(entries: list[str]) -> None:

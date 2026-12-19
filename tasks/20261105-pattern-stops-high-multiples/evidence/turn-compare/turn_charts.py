@@ -193,6 +193,7 @@ def write_all(
     frame_of: Callable[..., pd.DataFrame],
     delivered: dict[str, float],
     classify: Callable[..., str],
+    write: Callable[[Path, str], None],
 ) -> None:
-    (out / "turns.html").write_text(turns_page(cases, results, delivered) + "\n", encoding="utf-8")
-    (out / "patterns.html").write_text(patterns_page(cases, results, m, frame_of, classify) + "\n", encoding="utf-8")
+    write(out / "turns.html", turns_page(cases, results, delivered) + "\n")
+    write(out / "patterns.html", patterns_page(cases, results, m, frame_of, classify) + "\n")

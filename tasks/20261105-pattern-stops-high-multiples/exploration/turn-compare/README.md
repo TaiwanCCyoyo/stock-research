@@ -96,4 +96,4 @@ git fetch origin 44818a61ce25e5ef6e5fcb67a4d0fc9872e56235 98c542f759b0b2c1ff12c6
 uv run --frozen python -B tasks/20261105-pattern-stops-high-multiples/evidence/turn-compare/turn_compare.py
 ```
 
-除了取得上面兩個提交，不需要其他資料、子模組或共用資料。程式會先核對兩套題目的 SHA-256 與 METHOD 相同，也核對 `gen8` 的提示與確認拆法和 #196 的 `combine` 完全一致。4 個工作程序約 40 秒，寫出 results.json 與兩個例圖頁。
+除了取得上面兩個提交，不需要其他資料、子模組或共用資料。每次執行都把兩個提交重新完整解包到自己的新暫存目錄，不沿用舊的解包結果，並核對受測模組確實從那裡載入；結束時只刪除自己的目錄，不動其他執行留下的目錄。輸出檔先寫暫存檔再整檔替換。程式也會核對兩套題目的 SHA-256 與 METHOD 相同，也核對 `gen8` 的提示與確認拆法和 #196 的 `combine` 完全一致。4 個工作程序約 40 秒，寫出 results.json 與兩個例圖頁。

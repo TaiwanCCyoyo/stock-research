@@ -107,6 +107,12 @@
             ],
             "tests": ["scripts/tests/test_scheduled_catch_up.py"]
         },
+        "turn_compare": {
+            "paths": [
+                "tasks/20261105-pattern-stops-high-multiples/evidence/turn-compare/*"
+            ],
+            "tests": ["scripts/tests/test_turn_compare_pinned.py"]
+        },
         "owner_hhhl_labels": {
             "paths": [
                 "research_core/owner_hhhl_labels.py",
@@ -1055,6 +1061,7 @@
         "scripts/tests/test_technical_daily_v1.py",
         "scripts/tests/test_tenbagger_drivers_run_v1.py",
         "scripts/tests/test_tenbagger_drivers_v1.py",
+        "scripts/tests/test_turn_compare_pinned.py",
         "scripts/tests/test_validate_hhhl_v4_source.py",
         "scripts/tests/test_verify_opportunity_history.py",
         "scripts/tests/test_verify_published_artifacts.py",
