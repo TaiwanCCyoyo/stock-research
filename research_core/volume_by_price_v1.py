@@ -13,14 +13,20 @@ Differences from `volume_profile120` in `daily-conditions.v1` (PR17's SR_c, left
   window does not inflate the later days;
 - the band edges are returned, so a band can be drawn as a zone and its edges as lines.
 
-Prices and share counts use different factors. Prices come from `reference_factor_adjusted`;
-shares are `lots / restatement_factor` of `permanent_adjusted`, because a cash dividend lowers
-the price without changing the number of shares. The producer stores no share ratio, so on a day
-that is ex-right and ex-dividend at once that factor still holds the cash part.
+Prices and volume use different factors. Prices come from `reference_factor_adjusted`; volume is
+`VolumeLots / restatement_factor` of `permanent_adjusted`, because a cash dividend lowers the price
+without changing the number of shares. The result is adjusted lots in the input's own unit, not a
+share count, and every volume here (`Profile.volume`, `Band.volume`, `StockBars.shares`) is in that
+unit; ratios between them are unit-free. The producer stores no share ratio, so on a day that is
+ex-right and ex-dividend at once that factor still holds the cash part.
 
 Pure functions over one stock. The window of day t is rows t-120..t-1 and the anchor is the close
-of day t, so every value is known at that day's close. No reader, no event selection and no future
-return lives here.
+of day t: the formula reads no row after t. That alone does not make a band known at t's close.
+The rows passed in must themselves be what was known at t: both bases and `Quality` built from
+inputs available by t, or shown equal to such a daily rebuild up to one positive scale per window.
+A table read at a later as-of can rescale or blank earlier rows after a later corporate action
+(see `docs/en/research-derived-data.md`, the timing note under pattern-state). Checking that is the
+caller's data entry, not this module's. No reader, no event selection and no future return lives here.
 """
 
 from __future__ import annotations
@@ -42,7 +48,7 @@ _Floats = NDArray[np.float64]
 
 @dataclass(frozen=True)
 class Band:
-    """One selected band: its edges, the shares traded in it and their share of the window.
+    """One selected band: its edges, the adjusted lots traded in it and their share of the window.
 
     For the band below a price the near edge is `high` and the far edge `low`; for the band above
     it the near edge is `low` and the far edge `high`.
@@ -133,6 +139,7 @@ class StockBars:
         """`prepared` is one stock of `reference_factor_adjusted`, rows neither dropped nor filled.
 
         `share_factor` is `restatement_factor` of the same rows read as `permanent_adjusted`.
+        Both must hold only what was known at the day a band is later read for (see the module note).
         """
         missing = [name for name in COLUMNS if name not in prepared]
         if missing:
@@ -161,7 +168,9 @@ class StockBars:
 
 
 def bands_at(bars: StockBars, day: int) -> tuple[Band | None, Band | None]:
-    """Band below and band above the close of `day`, known at that close.
+    """Band below and band above the close of `day`.
+
+    Known at that close only when the rows passed to `StockBars.from_prepared` were (module note).
 
     None on a side means no band there, too little history, a missing row in the window or a
     missing close on `day`.
