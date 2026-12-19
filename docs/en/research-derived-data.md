@@ -78,7 +78,7 @@
         | 2015-12-31 | 世代日曆                                  | 1,529  | 2,272,094     | 256,853          | 1,250,698 / 1,961,415                           |
 
         較早的截止日各有 6,707–8,534 列在最新世代裡因子已是 NaN、但在截止日其實可知：依 `prepare_prices` 的規則離線核對 `actions.parquet`，這來自截止日後 1 筆未知種類事件，以及 4（2023-06-30）、5（2020-12-31）、10（2015-12-31）檔股票的不可用因子事件（方向不符或值不一致）。PR17 的截止日離 asof 只有三天，之後只有 6 筆可用事件，所以它單獨相等證明不了多少，較早截止日才是主要證據。真實資料裡沒有截止日後同日多種事件、截止日當天沒有可用因子，或日曆與世代不同的例子；這些由 `scripts/tests/test_maintained_adjusted_daily.py` 的合成資料覆蓋。
-- **每日自動更新（擁有者 2026-10-19 同意）**：Windows 排程 `StockResearch-SharedDerivedUpdate`，週一至週五 20:30 在 primary checkout（`main`）執行 `update`，排在 producer 18:00 的每日下載之後；producer 還在跑（例如每月 1 日的長補檔）時 `update` 會拒絕，排程每 30 分鐘重試、最多 3 次。名稱刻意不用 `StockProject-*`，因為 `update` 會拒絕任何執行中的 `StockProject-*` 工作，包括它自己。紀錄寫到 `D:/StockData/stock-research/logs/adjusted-daily-update.log`。一次約 13 分鐘、每天寫一份新世代（約 1.8 GB）並刪掉最舊且未被標記使用中的一份。
+- **每日自動更新（擁有者 2026-10-19 同意）**：Windows 排程 `StockResearch-SharedDerivedUpdate`，週一至週五 20:30 在 primary checkout（`main`）執行 `update`，排在 producer 18:00 的每日下載之後；producer 還在跑（例如每月 1 日的長補檔）時 `update` 會拒絕，排程每 30 分鐘重試、最多 3 次。名稱刻意不用 `StockProject-*`，因為 `update` 會拒絕任何執行中的 `StockProject-*` 工作，包括它自己。紀錄寫到 `D:/StockData/stock-research/logs/adjusted-daily-update.log`。每天寫一份新世代並刪掉最舊且未被標記使用中的一份。耗時與寫入量「一次約 13 分鐘、約 1.8 GB」是 2026-11 單檔版面、單一 process 時的紀錄；2026-12-03 起同一份程式的排程變慢到 51 分鐘至近 3 小時，原因未定。分區版面的數字見下方「2026-12-19 已啟用」。
 
     **時間預算與分段紀錄（2026-12-17，擁有者同意）。** 2026-12-17 的每日檢查報告這個工作跑了 7392 秒、超過 2 小時上限。原本 `update` 先等 producer 閒置到 22:00（最多 90 分鐘），等待和重建都沒有時間預算，兩段相加就可能超過工作排程器的 `ExecutionTimeLimit`。現在：
 
@@ -106,13 +106,14 @@
     - 量測（2026-12-17，Linux 沙盒、合成資料 100 檔、2010–2025，**不是擁有者的電腦**；`.tmp` 外的量測腳本，不在 repo）：一般交易日單檔寫 178.5 MB，分區寫 14.1 MB、連結 200.7 MB；最後一天有 5 檔除權息時分區寫 22.3 MB。分區世代總大小 214.9 MB，比單檔多約 20%（每個分片各自壓縮、各有檔頭；合成資料平均每個前兩碼只有 1 檔，真實市場約 20 檔，比例會小一些）；重建時間 18.1 → 23.7 秒（多了分片雜湊）。除權息旺季（7–8 月）同一天很多檔除權息時，那些前兩碼的整段歷史會重寫，當天省得較少。
     - 用真實資料確認：`uv run python -m scripts.maintain_adjusted_daily compare-layouts --scratch <共用根目錄以外的空資料夾>` 會在那個資料夾做三次完整重建（單檔、分區冷建、分區再建一次並連結），再逐個前兩碼用讀取端讀出比對每一格（`check_exact`），並確認第二次分區建置的 manifest 與冷建相同；`identical` 為 true 才回 0。不會碰共用資料，但會讀 producer（照樣遵守 producer 忙碌的規則），需要約三次重建的時間與空間。
     - 啟用方式（擁有者自己決定時機）：先跑上面的比對，再把 `.cmd` 的 `update` 後面加 `--layout partitioned-v1`。要回到單檔，拿掉這個參數即可，下一次更新會整份寫出單檔世代。
+    - **2026-12-19 已啟用**（擁有者同意）。啟用前在擁有者的電腦用真實資料跑比對（程式 `ffd792b6`、資料至 2026-12-18、2,082 檔、4 個 process）：六張表各 70 個前兩碼逐格相同、manifest 相同、輸入未變。單檔重建 619 秒、寫 2.72 GB；分區冷建 672 秒、寫 3.35 GB（多約 23%）；分區再建 802 秒、寫 0.87 MB、連結 3.35 GB。再建那次輸入完全沒變，是最好情況；真正的下一個交易日與除權息會寫得較多，尚未量到。啟用後預計第一次排程是 2026-12-21（尚未執行），沒有分區前一代可連結，會整份寫出。凍結的 PR17 綁定（`pattern_scan_shared_prices_v4`）只接受單檔世代，已保留的舊世代不受影響。
 
-    2026-12-02 起排程以 `wscript.exe` 執行隱藏啟動器 `D:\StockData\stock-research\scheduled\run_hidden.vbs`（與 `StockResearch-MomentumForwardLog` 共用）：它用 `WScript.Shell.Run` 視窗模式 0 執行指定的 `.cmd`、等它結束並回傳結束碼，所以登入中不會跳出主控台視窗，工作排程器仍看得到成敗，重試設定照常運作。啟動器與 `.cmd` 刻意放在 checkout 外，因為前瞻紀錄在 primary checkout 不乾淨（有未追蹤檔案）時會拒絕執行。`shared_derived_update.cmd` 執行的指令與原本直接用 `cmd.exe /c` 時相同：
+    2026-12-02 起排程以 `wscript.exe` 執行隱藏啟動器 `D:\StockData\stock-research\scheduled\run_hidden.vbs`（與 `StockResearch-MomentumForwardLog` 共用）：它用 `WScript.Shell.Run` 視窗模式 0 執行指定的 `.cmd`、等它結束並回傳結束碼，所以登入中不會跳出主控台視窗，工作排程器仍看得到成敗，重試設定照常運作。啟動器與 `.cmd` 刻意放在 checkout 外，因為前瞻紀錄在 primary checkout 不乾淨（有未追蹤檔案）時會拒絕執行。`shared_derived_update.cmd` 執行的指令與原本直接用 `cmd.exe /c` 時相同，2026-12-19 起多了 `--layout partitioned-v1`：
 
     ```bat
     @echo off
     cd /d D:\Project\stock-research || exit /b 1
-    C:\Users\xjp01\.local\bin\uv.exe run python -m scripts.maintain_adjusted_daily update >> D:\StockData\stock-research\logs\adjusted-daily-update.log 2>&1
+    C:\Users\xjp01\.local\bin\uv.exe run python -m scripts.maintain_adjusted_daily update --layout partitioned-v1 >> D:\StockData\stock-research\logs\adjusted-daily-update.log 2>&1
     exit /b %ERRORLEVEL%
     ```
 
