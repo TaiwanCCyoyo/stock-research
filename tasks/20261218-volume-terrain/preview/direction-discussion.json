@@ -4,10 +4,10 @@
     "source": {
         "taskId": "20261218-volume-terrain",
         "draftPath": "tasks/20261218-volume-terrain/direction-draft.md",
-        "revision": "fe25f6be01ff7e830f40b1afc32368c12a5c9b3c"
+        "revision": "3a8f90506731e6317bee9ec317235ff5424b3f1f"
     },
-    "ownerPurpose": "第一輪先測價帶資訊有沒有幫助。這句出自 2026-12-19 交接摘要（Jean 整理）；同日專案維護者在 Claude 對話中回答「Yes, all of it」，採用為目的，也確認 C1–C3 與三種假頭條。正式確認紀錄待 Jean 在 PR 記下，所以下面仍標待確認。",
-    "purposeStatus": "pending",
+    "ownerPurpose": "第一輪先測價帶資訊有沒有幫助（採用的目的）。這句出自 2026-12-19 交接摘要（Jean 整理）；同日專案維護者在 Claude 對話中回答「Yes, all of it」，也在與 Jean 的對話中明確選擇「確認方向和三種結果寫法」（Jean 記錄於 PR #190 留言 7868586202）。",
+    "purposeStatus": "confirmed",
     "outcomes": [
         {
             "id": "supports",
