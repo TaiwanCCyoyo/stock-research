@@ -1,6 +1,6 @@
 # 分價量地形｜獨立探索草稿
 
-2026-12-18　給沿槱與 Opus。只評估設計，未算市場資料、未改正式規則、未併入第六代。與 [#185](https://github.com/TaiwanCCyoyo/stock-research/pull/185) 的審查及合併決定分開。
+2026-12-18　給專案維護者與 Opus。只評估設計，未算市場資料、未改正式規則、未併入第六代。與 [#185](https://github.com/TaiwanCCyoyo/stock-research/pull/185) 的審查及合併決定分開。
 
 ## 建議
 
