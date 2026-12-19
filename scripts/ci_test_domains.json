@@ -580,15 +580,23 @@
                 "research_core/pattern_stops_events_v1.py",
                 "research_core/pattern_stops_grades_v1.py",
                 "research_core/pattern_stops_inference_v1.py",
-                "research_core/pattern_stops_alignment_v1.py",
-                "research_core/volume_by_price_v1.py",
-                "scripts/check_volume_by_price.py"
+                "research_core/pattern_stops_alignment_v1.py"
             ],
             "tests": [
                 "scripts/tests/test_pattern_stops_events_v1.py",
                 "scripts/tests/test_pattern_stops_grades_v1.py",
-                "scripts/tests/test_pattern_stops_inference_v1.py",
-                "scripts/tests/test_volume_by_price_v1.py"
+                "scripts/tests/test_pattern_stops_inference_v1.py"
+            ]
+        },
+        "volume_by_price": {
+            "paths": [
+                "research_core/volume_by_price_v1.py",
+                "research_core/patterns/volume_zone_v1.py",
+                "scripts/check_volume_by_price.py"
+            ],
+            "tests": [
+                "scripts/tests/test_volume_by_price_v1.py",
+                "scripts/tests/test_volume_zone_v1.py"
             ]
         },
         "multi_timeframe_ma": {
@@ -912,6 +920,7 @@
         "scripts/tests/test_pattern_scan_cross_section_v1.py",
         "scripts/tests/test_pattern_scan_daily_values_v1.py",
         "scripts/tests/test_pattern_scan_dense_counts_v1.py",
+        "scripts/tests/test_pattern_scan_entry_states_v1.py",
         "scripts/tests/test_pattern_scan_episode_coverage_v1.py",
         "scripts/tests/test_pattern_scan_episode_run_v1.py",
         "scripts/tests/test_pattern_scan_episode_tables_v1.py",
@@ -1062,6 +1071,7 @@
         "scripts/tests/test_verify_opportunity_history.py",
         "scripts/tests/test_verify_published_artifacts.py",
         "scripts/tests/test_volume_by_price_v1.py",
+        "scripts/tests/test_volume_zone_v1.py",
         "scripts/tests/test_windows_viewer_launcher.py",
         "scripts/tests/test_worktree_inventory.py",
         "tests/test_backtest_capital_mode_comparison.py",
