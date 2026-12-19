@@ -1,0 +1,203 @@
+{
+    "schema": "direction-discussion.v1",
+    "demo": false,
+    "source": {
+        "taskId": "20261218-volume-terrain",
+        "draftPath": "tasks/20261218-volume-terrain/direction-draft.md",
+        "revision": "3a8f90506731e6317bee9ec317235ff5424b3f1f"
+    },
+    "ownerPurpose": "第一輪先測價帶資訊有沒有幫助（採用的目的）。這句出自 2026-12-19 交接摘要（Jean 整理）；同日專案維護者在 Claude 對話中回答「Yes, all of it」，也在與 Jean 的對話中明確選擇「確認方向和三種結果寫法」（Jean 記錄於 PR #190 留言 7868586202）。",
+    "purposeStatus": "confirmed",
+    "outcomes": [
+        {
+            "id": "supports",
+            "title": "如果成立",
+            "headline": "4 項比較中有 ▢ 項，加了帶寬、集中度等地形資訊後猜得更準。往上：碰到當天會不會被擋回 ▢▢（猜錯程度少 ▢▢%）、穿過後 5 個交易日內先多走 1 個 ATR 還是先縮回 ▢▢（少 ▢▢%）；往下：擋回 ▢▢（▢▢%）、穿過後 ▢▢（▢▢%）。最有用的地形資訊是（▢▢）；只知道那條線時看不出這些差別。",
+            "decision": "4 項比較（往上、往下各：碰到當天會不會被擋回、穿過後 5 個交易日內先延續還是先縮回）逐項判定：拿「只知道那條線」的基準組，和「再加帶寬、集中度等地形資訊」的擴充組比，只用更早的資料估機率、在後段時間打分；事件太少的項目算「分不出來」；事件夠多時，擴充組猜錯得比較少，而且換不同股票、不同年份重抽來算，範圍整段都在更準那一邊（不是剛好某些股票或年份運氣好），才算「有改善」；其他（看不出差別，或擴充組反而更差）都算「沒改善」。至少 1 項有改善就算成立，但不代表每項都更準，也不代表準很多。之後另開一份方向草稿，只在有改善的方向與問題，把地形資訊放進停損或確立的規則，在 pattern-stops 的框架比較錯殺與平均賠；也可以用同一股票、日期、方向連回型態。可能原因：大量區是很多人的成本價；帶越窄、成交越集中，價位記憶越明顯；被測試多次後，承接或賣壓逐漸被消化。",
+            "limitation": "已看過歷史上的描述統計，不是交易規則，也不代表帳戶會賺錢。"
+        },
+        {
+            "id": "does-not-support",
+            "title": "如果不成立",
+            "headline": "4 項比較都判定得出來，而且加了地形資訊沒有比只知道那條線猜得更準（▢ 項看不出差別、▢ 項反而更差）；繼續只畫支撐壓力帶，不把承重、加速當成事實。",
+            "decision": "停留在畫支撐壓力帶：只保留價帶與單純穿線的對照，不新增地形訊號，不把承重、加速當成事實；地形資訊不做成共用資料。#185 的三個用途（VA／S14／T6）仍暫緩、另行評估，不因本作沒改善就啟用。可能原因：過去成交多，不等於今天還掛著很多買單或賣單；日 K 高低之間均攤成交量只是近似；那條線本身已經含大部分資訊。",
+            "limitation": "只代表本作定義的帶與資訊；不代表分價量沒用，也不是對 #185 三個用途的判斷。"
+        },
+        {
+            "id": "unclear",
+            "title": "如果分不出來",
+            "headline": "沒有一項能確定猜得更準，而且 4 項中有 ▢ 項事件太少、判定不了（最少的一項只有 ▢▢ 個事件）。往上：擋回 ▢▢、穿過後 ▢▢；往下：擋回 ▢▢、穿過後 ▢▢。無法確定地形資訊比一條線多給了什麼。",
+            "decision": "不往規則走；縮小到事件較多的方向，或用之後的新資料做前瞻紀錄再看。可能原因：觸碰或穿越的事件太少（特別是強勢股往上）；按時間分段後，後段能打分的事件更少。",
+            "limitation": "沒有結論不等於沒有作用，也不能把不確定寫成成立。"
+        }
+    ],
+    "choices": [
+        {
+            "id": "C1",
+            "question": "往上、往下哪個是主要？（例：往下＝股價從 53 元跌到 51 元，碰到下方 50–51 元的大量帶；往上＝從 53 元漲到 56 元，碰到上方 56–57 元的大量帶）",
+            "options": [
+                {
+                    "id": "both",
+                    "label": "已確認（專案維護者 2026-12-19）：兩個方向都是主要",
+                    "impact": "P2、P3 兩個方向都寫、都進頭條，工作量約兩倍，符合 Jean「不先假設兩邊對稱」的建議。"
+                },
+                {
+                    "id": "down-first",
+                    "label": "往下（支撐帶）主要、往上次要",
+                    "impact": "最快回答「跌破支撐大量帶後多常是假跌破、很快站回」，直接幫 pattern-stops 的 S14（跌破下方大量區就停損）；往上的答案較粗。"
+                },
+                {
+                    "id": "up-first",
+                    "label": "往上（壓力帶）主要、往下次要",
+                    "impact": "最快回答「突破壓力大量帶後多常走得遠」，幫 VA（站上大量區才進場）與 T6（突破上方大量區算看對）；但強勢股上方常沒有帶，事件可能偏少。"
+                }
+            ]
+        },
+        {
+            "id": "C2",
+            "question": "看哪些股票？",
+            "options": [
+                {
+                    "id": "all-stocks",
+                    "label": "已確認（專案維護者 2026-12-19）：1,942 檔普通股為主，雙重強勢次要",
+                    "impact": "事件多、結論較穩；強勢股另列 P5。例：半年在 45–55 元間來回的一般股票也算進來；選強勢股為主時，只看像「一年內從 40 元漲到 100 元、站在年均線很上面」這種已經漲很多的股票。"
+                },
+                {
+                    "id": "strong-stocks",
+                    "label": "雙重強勢為主",
+                    "impact": "直接對應 pattern-stops 關心的股票；但強勢股上方常沒有帶，往上事件很少，較可能落在「分不出來」。"
+                }
+            ]
+        },
+        {
+            "id": "C3",
+            "question": "穿過之後要看多久？",
+            "options": [
+                {
+                    "id": "five-days",
+                    "label": "已確認（專案維護者 2026-12-19）：5 個交易日",
+                    "impact": "例：12 月 18 日收盤穿過，就看到 12 月 25 日左右前，先往同方向多走 1 個 ATR，還是先縮回。最貼近「穿過後馬上怎麼反應」，其他消息混進來最少。"
+                },
+                {
+                    "id": "twenty-days",
+                    "label": "20 個交易日",
+                    "impact": "看得較遠、較接近波段，但中間發生的其他事情較多，帶本身的影響較難分出來；按時間分段打分時，前後段的間隔也跟著拉長到 20 個交易日，能用的事件會少一些。"
+                }
+            ]
+        }
+    ],
+    "questions": [
+        {
+            "reference": "20261218-volume-terrain#Q1",
+            "question": "有改善時，要不要把地形資訊寫成規則接進 pattern-stops，或做成共用資料",
+            "status": "open",
+            "reason": "需要本作結果；有改善後另開方向 PR，由擁有者決定。",
+            "source": "本作 ⑪ L17、L18"
+        },
+        {
+            "reference": "20261218-volume-terrain#Q2",
+            "question": "本作需要的分價量計算怎麼取得",
+            "status": "open",
+            "reason": "已選 A（2026-12-19 交接摘要，Jean 複審確認可記為已選），#185 先不合：只把 120 日分價量與選帶方式（加上單純穿線的對照）抽成獨立的小 PR，VA／S14／T6 留在 #185 另行評估。方向確認並合併後才開這個小 PR；不改 #185。",
+            "source": "本作 ⑪ L30；https://github.com/TaiwanCCyoyo/stock-research/pull/190#issuecomment-7868478130"
+        },
+        {
+            "reference": "20261218-volume-terrain#Q5",
+            "question": "結果暴露範圍：哪些期間、哪些事件的後續價格可以讀，誰已經看過",
+            "status": "open",
+            "reason": "兩題都牽涉後續價格，2010 起的價格都被前作看過；方向合併後，mission 先寫死定義與暴露範圍再讀資料，之後的新資料留作前瞻紀錄（Astra 的提醒）。",
+            "source": "本作 ⑪ L7；repo: tasks/20261218-volume-terrain/astra-draft-2026-12-18.md"
+        },
+        {
+            "reference": "20261218-volume-terrain#Q4",
+            "question": "強勢股上方常沒有壓力帶，往上的強勢股事件可能太少",
+            "status": "open",
+            "reason": "方向合併後，WP0 先只數事件數（不看結果）並回報；太少就在報告寫明，P5 改成只報往下。",
+            "source": "本作 ⑪ L2；#185 卡片第 5 節"
+        },
+        {
+            "reference": "20261218-volume-terrain#Q6",
+            "question": "把相鄰的大量帶併成更寬的區域，會不會比單一帶更好",
+            "status": "open",
+            "reason": "第一輪先沿用 #185 的帶；第一輪結果出來後，再決定要不要另開比較。",
+            "source": "本作 ⑪ L10"
+        },
+        {
+            "reference": "20261218-volume-terrain#Q7",
+            "question": "用同一股票、日期、方向，把地形資訊連回 W、2B 或 Astra 的第六代",
+            "status": "open",
+            "reason": "第一輪刻意不串，以免混淆資訊來源；第一輪結果出來後另開方向。",
+            "source": "本作 ⑪ L8；repo: tasks/20261218-volume-terrain/astra-draft-2026-12-18.md"
+        },
+        {
+            "reference": "20261218-volume-terrain#Q8",
+            "question": "第一輪做完後，要不要再測分價量會不會讓股價變慢或變快？",
+            "status": "open",
+            "reason": "2026-12-19 交接摘要：「阻力消失」與「真的變成助力」的公式留到下一輪，不是拿掉。Astra 第二份草稿用帶內阻力與穿過後助力修正原本的速度，要接上 Astra 第七、八代，第一輪刻意不串；第一輪結果出來後另開方向，先和線性、無封頂版本與每天成交量都相同的對照比。第一輪設計、C1–C3 與頭條都不變。",
+            "source": "本作 ⑪ L28、L31；repo: tasks/20261218-volume-terrain/astra-force-draft-2026-12-19.md"
+        },
+        {
+            "reference": "20261105-pattern-stops-high-multiples#Q1",
+            "question": "等值機率的加權方式與挑選門檻",
+            "status": "不承接（⑪ L20）",
+            "reason": "屬於 pattern-stops 的步驟 6；本作不產生 2／3／5 倍結果。",
+            "source": "pattern-stops 方向草稿 ⑫"
+        },
+        {
+            "reference": "20261105-pattern-stops-high-multiples#Q2",
+            "question": "Dashboard 互動頁是否足以比較停損與買回候選",
+            "status": "不承接（⑪ L21）",
+            "reason": "呈現方式由 pattern-stops 與專案文件決定；本作只沿用現有 discussion kit。",
+            "source": "pattern-stops 方向草稿 ⑫"
+        },
+        {
+            "reference": "20261105-pattern-stops-high-multiples#Q3",
+            "question": "雷公其他影片與「深度乖離」前提的原話",
+            "status": "不承接（⑪ L22）",
+            "reason": "和分價量無關。",
+            "source": "pattern-stops 方向草稿 ⑫"
+        },
+        {
+            "reference": "20261105-pattern-stops-high-multiples#Q4",
+            "question": "融資融券、處置公告、股權分散資料有沒有、從何時起",
+            "status": "不承接（⑪ L22）",
+            "reason": "和分價量無關。",
+            "source": "pattern-stops 方向草稿 ⑫"
+        },
+        {
+            "reference": "20261105-pattern-stops-high-multiples#Q5",
+            "question": "500 萬以內、最多 5 檔的帳戶回測會遇到哪些問題",
+            "status": "不承接（⑪ L20）",
+            "reason": "屬於 pattern-stops 的步驟 7；本作不做帳戶回測。",
+            "source": "pattern-stops 方向草稿 ⑫"
+        },
+        {
+            "reference": "20261105-pattern-stops-high-multiples#Q6",
+            "question": "雷公多週期均線研究要併入 pattern-stops 還是另跑",
+            "status": "不承接（⑪ L22）",
+            "reason": "和分價量無關。",
+            "source": "pattern-stops 方向草稿 ⑫"
+        },
+        {
+            "reference": "20261105-pattern-stops-high-multiples#Q7",
+            "question": "報告開頭 30 秒回顧要不要變成全專案報告規則",
+            "status": "不承接（⑪ L21）",
+            "reason": "由專案文件決定；本作照樣在報告開頭放 30 秒回顧。",
+            "source": "pattern-stops 方向草稿 ⑫"
+        },
+        {
+            "reference": "20261021-momentum-only-doubling#Q1",
+            "question": "型態在強勢條件之外，額外貢獻多少？",
+            "status": "不承接（⑪ L23）",
+            "reason": "已由 pattern-stops 承接；本作不看高倍結果。",
+            "source": "pattern-stops 方向草稿 carries"
+        },
+        {
+            "reference": "20261024-strength-weakening-flags#Q3",
+            "question": "哪條停損規則，報酬和回撤優於持有不動？",
+            "status": "不承接（⑪ L23）",
+            "reason": "已由 pattern-stops 承接；本作不比停損後的報酬。",
+            "source": "pattern-stops 方向草稿 carries"
+        }
+    ]
+}
