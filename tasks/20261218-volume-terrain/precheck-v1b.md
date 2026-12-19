@@ -151,7 +151,7 @@ P5（雙重強勢）子集的事件數沒有算：第一階段已經停下，選
 
 ### 敏感度：只檢查選帶用的 120 根
 
-20 檔探測清單取自 `strength_flags_run_v1.representative_codes`：1104、1416、1589、2330、6236、6986，再加 CRC 排序的前 14 檔。其中 18 檔產生事件。
+20 檔探測清單取自 `strength_flags_run_v1.representative_codes`：1104、1416、1589、2330、6236、6986，再加 CRC 排序的前 14 檔。其中 18 檔產生事件。兩欄數字分別取自 `probe20-decision/summary.json` 與 `probe20-band-window/summary.json`（見[結果檔與收據](#結果檔與收據)）。
 
 | 比較            | 主樣本 | mission 的範圍 | 只看 120 根 |
 | --------------- | -----: | -------------: | ----------: |
@@ -168,19 +168,22 @@ P5（雙重強勢）子集的事件數沒有算：第一階段已經停下，選
 
 ## 結果檔與收據
 
-放在研究資料根目錄 `D:/StockData/stock-research/tasks/20261218-volume-terrain/precheck/`，由程式 commit `f7b929df` 產生，上面的數字都取自這份 `summary.json`：
+放在研究資料根目錄 `D:/StockData/stock-research/tasks/20261218-volume-terrain/precheck/`，全市場由 commit `f7b929df` 產生，兩次 20 檔由 commit `4ae4abc7` 產生；這幾個 commit 的預檢程式完全相同。每次執行各有自己的 `run_receipt.json`。敏感度表取自兩個 `probe20-*` 資料夾，其他數字都取自全市場的 `summary.json`：
 
-| 檔案                              |      大小 | SHA-256                                                            |
-| --------------------------------- | --------: | ------------------------------------------------------------------ |
-| `summary.json`                    |    20,748 | `f7ecdcaa1e035d83fe2ffeca08f3d755847a7c1b6d4752f3b0006ef5f5ce3598` |
-| `action_evidence.csv`（逐筆分類） | 2,106,015 | `73266d0ab4ffc2999038a13761f9735dc54f305063762648fbb25f61bcf5b13c` |
+| 檔案                               |      大小 | SHA-256                                                            |
+| ---------------------------------- | --------: | ------------------------------------------------------------------ |
+| `summary.json`                     |    20,748 | `f7ecdcaa1e035d83fe2ffeca08f3d755847a7c1b6d4752f3b0006ef5f5ce3598` |
+| `action_evidence.csv`（逐筆分類）  | 2,106,015 | `73266d0ab4ffc2999038a13761f9735dc54f305063762648fbb25f61bcf5b13c` |
+| `probe20-decision/summary.json`    |    19,295 | `26c75fba3026dd9f5d489cc67e67c4f2a225739031b598d86ee99263a0cc4876` |
+| `probe20-band-window/summary.json` |    19,421 | `e29598b0fc9667c4e9cb40f5dc46185d756416ee4fe2fa6e7688e7fc0af0f653` |
 
-`run_receipt.json` 記錄讀到的世代、producer 快照清單與程式版本。價格以 `as_of=2026-10-12`、PR17 日曆讀取。
+每份 `run_receipt.json` 記錄讀到的世代、producer 快照清單與程式版本。價格以 `as_of=2026-10-12`、PR17 日曆讀取。
 
 ## 怎麼重跑
 
 ```text
 PYTHONPATH=. uv run python tasks/20261218-volume-terrain/precheck_v1b.py --generation 2026-12-18-20261218T123059Z --out <空資料夾>
+PYTHONPATH=. uv run python tasks/20261218-volume-terrain/precheck_v1b.py --generation 2026-12-18-20261218T123059Z --probe20 --span decision --out <空資料夾>
 PYTHONPATH=. uv run python tasks/20261218-volume-terrain/precheck_v1b.py --generation 2026-12-18-20261218T123059Z --probe20 --span band-window --out <空資料夾>
 ```
 
