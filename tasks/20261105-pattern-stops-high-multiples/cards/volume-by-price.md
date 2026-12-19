@@ -5,7 +5,7 @@
 - **只拿來判斷壓力與支撐，不參與任何型態的計算。** W 底、2B、構造等型態的定義都不因它改變。
 - 確認方式：參數類，不用看例圖。
 - 名稱：「壓力已過代理」「支撐大量區停損代理」「壓力大量區確立代理」。
-- 程式：`research_core/volume_by_price_v1.py`（`volume-by-price.v1`）。
+- 程式：分價量與選帶用共用的 `research_core/volume_by_price_v1.py`（`volume-by-price.v1`，2026-12-19 由 #194 抽成共用，定義卡在 [分價量地形研究](../../20261218-volume-terrain/cards/volume-by-price.md)，下面第 3 節的分價量定義與它相同）。VA 在 `research_core/patterns/volume_zone_v1.py` 的 `daily_zones`；S14、T6 用共用模組的 `lines_at`。
 
 ## 1. 來源說法
 
