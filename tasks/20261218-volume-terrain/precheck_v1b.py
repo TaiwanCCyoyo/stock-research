@@ -15,7 +15,7 @@ Read-only. Two parts, neither of which reads an outcome:
    bound on what phase one would mark unknown.
 
 Usage:
-    PYTHONPATH=. uv run python tasks/20261218-volume-terrain/precheck_v1b.py --out .tmp/volume-terrain-precheck
+    PYTHONPATH=. uv run python tasks/20261218-volume-terrain/precheck_v1b.py --generation <generation> --out <empty folder>
 """
 
 from __future__ import annotations
@@ -27,6 +27,7 @@ import os
 import re
 import time
 from collections import Counter, defaultdict
+from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -41,6 +42,7 @@ from research_core import pattern_scan_inputs_v1 as psi
 from research_core import volume_terrain_v1 as vt
 from research_core.live_producer import assert_producer_idle
 from research_core.producer_data import producer_data_root
+from research_core.run_receipt import REPO_ROOT, InputSpec, code_identity, fingerprint_inputs, write_run_receipt
 from research_core.strength_flags_run_v1 import representative_codes
 
 LOGGER = logging.getLogger("volume_terrain.precheck")
@@ -238,31 +240,41 @@ def classify(actions: pd.DataFrame, seen: list[Seen], sessions: pd.DatetimeIndex
     return pd.DataFrame(records), evidence
 
 
-def read_stock_frames(codes: list[str], generation: str, calendar: pd.DatetimeIndex) -> tuple[pd.DataFrame, pd.DataFrame, dict[str, Any]]:
+def read_stock_frames(codes: list[str], generation: str, calendar: pd.DatetimeIndex) -> tuple[pd.DataFrame, pd.DataFrame, list[dict[str, Any]]]:
     columns = ["Open", "High", "Low", "Close", "Quality", "VolumeLots", "RawClose"]
     reference, record = mad.read_adjusted_daily("reference_factor_adjusted", codes=codes, generation=generation, as_of=CUTOFF, calendar=calendar)
-    permanent, _ = mad.read_adjusted_daily("permanent_adjusted", codes=codes, generation=generation, as_of=CUTOFF, calendar=calendar)
+    permanent, permanent_record = mad.read_adjusted_daily("permanent_adjusted", codes=codes, generation=generation, as_of=CUTOFF, calendar=calendar)
     missing = [c for c in columns if c not in reference]
     if missing:
         raise ValueError(f"reference frame lacks {missing}")
-    return reference, permanent, record
+    return reference, permanent, [record, permanent_record]
 
 
-def span_starts(rows: vt.Rows) -> np.ndarray:
-    """`vt.decision_span(rows, d)` for every row (-1 where it is None), vectorised."""
+SPANS = ("decision", "band-window")
+
+
+def span_starts(rows: vt.Rows, span: str = "decision") -> np.ndarray:
+    """First row each decision checks (-1 for an invalid day), vectorised.
+
+    `decision` is `vt.decision_span` (the band window or the ATR's last reset, whichever is earlier: the rule the
+    mission fixes). `band-window` only looks back over the 120-row band window; it is a sensitivity, not the rule.
+    """
     n = len(rows)
     positions = np.arange(n)
-    last_invalid = np.maximum.accumulate(np.where(~rows.price_valid, positions, -1))
-    run_start = np.concatenate([[0], last_invalid[:-1] + 1])
-    starts = np.maximum(0, np.minimum(positions - vt.vbp.WINDOW, run_start))
+    if span == "band-window":
+        starts = np.maximum(0, positions - vt.vbp.WINDOW)
+    else:
+        last_invalid = np.maximum.accumulate(np.where(~rows.price_valid, positions, -1))
+        run_start = np.concatenate([[0], last_invalid[:-1] + 1])
+        starts = np.maximum(0, np.minimum(positions - vt.vbp.WINDOW, run_start))
     return np.where(rows.valid, starts, -1)
 
 
-def known_days(rows: vt.Rows, actions: list[vt.ActionEvidence]) -> tuple[np.ndarray, np.ndarray]:
-    """(evidence_ok[d], unproven[d]): every action with an ex-date in [decision_span(d), d] is known at d's close."""
+def known_days(rows: vt.Rows, actions: list[vt.ActionEvidence], span: str = "decision") -> tuple[np.ndarray, np.ndarray]:
+    """(evidence_ok[d], unproven[d]): every action with an ex-date in [start(d), d] is known at d's close."""
     n = len(rows)
     ok = np.ones(n, dtype=bool)
-    starts = span_starts(rows)
+    starts = span_starts(rows, span)
     positions = np.arange(n)
     for action in actions:
         e = _position(rows.dates, action.ex_date)
@@ -293,98 +305,143 @@ def _frame_of(table: pd.DataFrame, code: str, calendar: pd.DatetimeIndex) -> pd.
     return part.reindex(calendar)
 
 
-def day_bound(
-    codes: list[str], evidence: dict[tuple[str, pd.Timestamp], vt.ActionEvidence], generation: str, calendar: pd.DatetimeIndex, chunk: int
-) -> dict[str, Any]:
-    totals: Counter[tuple[int, str]] = Counter()
-    unproven_rows = 0
-    per_stock = []
+@dataclass(frozen=True, eq=False)
+class StockInput:
+    code: str
+    rows: vt.Rows
+    eligible: np.ndarray
+    ok: np.ndarray
+    unproven: np.ndarray
+
+
+def stock_inputs(
+    codes: list[str],
+    evidence: dict[tuple[str, pd.Timestamp], vt.ActionEvidence],
+    generation: str,
+    calendar: pd.DatetimeIndex,
+    chunk: int,
+    span: str,
+    records: list[dict[str, Any]],
+    checks: int = 0,
+) -> Iterator[StockInput]:
+    """One stock at a time: its rows, M1 qualified days and evidence-only masks; reads `chunk` codes per batch."""
     actions_by_code: dict[str, list[vt.ActionEvidence]] = defaultdict(list)
     for (code, _), item in evidence.items():
         actions_by_code[code].append(item)
-    record: dict[str, Any] = {}
-    checks_left = 25
     for start in range(0, len(codes), chunk):
         batch = codes[start : start + chunk]
         t0 = time.perf_counter()
-        reference, permanent, record = read_stock_frames(batch, generation, calendar)
+        reference, permanent, read_records = read_stock_frames(batch, generation, calendar)
+        if not records:
+            records.extend(read_records)
         for code in batch:
             prepared = _frame_of(reference, code, calendar)
             share = cast(pd.Series, _frame_of(permanent, code, calendar)["restatement_factor"])
             rows = vt.Rows.from_prepared(prepared, share)
             eligible = psi.daily_qualification(prepared, ordinary_reference=True)["base_eligible"].to_numpy(dtype=bool)
             stock_actions = sorted(actions_by_code.get(code, []), key=lambda a: a.ex_date)
-            ok, unproven = known_days(rows, stock_actions)
-            if checks_left > 0:
+            ok, unproven = known_days(rows, stock_actions, span)
+            if checks > 0 and span == "decision":
                 check_against_reference(rows, stock_actions, ok)
-                checks_left -= 1
-            unproven_rows += int(unproven.sum())
-            counted = eligible & rows.valid
-            years = rows.dates.to_numpy(dtype="datetime64[Y]").astype(np.int64) + 1970
-            for year in np.unique(years[counted]):
-                mask = counted & (years == year)
-                totals[(int(year), "days")] += int(mask.sum())
-                totals[(int(year), "unknown")] += int((mask & ~ok).sum())
-            scoring = counted & (years >= SCORING_FIRST_YEAR)
-            per_stock.append({"code": code, "days": int(scoring.sum()), "unknown": int((scoring & ~ok).sum())})
-        LOGGER.info("bound %d/%d codes in %.1fs", min(start + chunk, len(codes)), len(codes), time.perf_counter() - t0)
-    years = sorted({y for y, _ in totals})
-    by_year = {str(y): {"qualified_days": totals[(y, "days")], "evidence_unknown": totals[(y, "unknown")]} for y in years}
-    days = sum(totals[(y, "days")] for y in years if y >= SCORING_FIRST_YEAR)
-    unknown = sum(totals[(y, "unknown")] for y in years if y >= SCORING_FIRST_YEAR)
-    stocks = pd.DataFrame(per_stock)
+                checks -= 1
+            yield StockInput(code, rows, eligible, ok, unproven)
+        LOGGER.info("stocks %d/%d done; batch %.1fs", min(start + chunk, len(codes)), len(codes), time.perf_counter() - t0)
+
+
+SCAN_COLUMNS = ["code", "question", "direction", "date", "eligible", "approached", "gap_open", "unknown_reason"]
+
+
+def scan_report(frames: list[pd.DataFrame], seconds: dict[str, float]) -> dict[str, Any]:
+    """Phase-one counts from evidence-only scans (no per-segment rebuild): V1b unknowns here are a lower bound.
+
+    No outcome is classified: `label_outcomes` is never called.
+    """
+    events = pd.concat([f for f in frames if len(f)], ignore_index=True)
+    counts = vt.event_counts(events).reset_index()
+    counts["v1b_share"] = counts["v1b_unknown"] / counts["main"]
+    main = events["eligible"].astype(bool) & ~(events["question"].eq(vt.CROSS) & events["gap_open"].astype(bool))
+    view = events.assign(year=pd.to_datetime(events["date"]).dt.year, main=main, v1b_unknown=main & events["unknown_reason"].isin(vt.V1B_REASONS))
+    by_year = view.groupby(["question", "direction", "year"])[["main", "v1b_unknown"]].sum().reset_index()
     return {
-        "price_record": {k: record.get(k) for k in ("family", "generation", "asof", "basis")},
-        "by_year": by_year,
+        "stocks_scanned": len(seconds),
+        "event_counts": counts.to_dict(orient="records"),
+        "unknown_reasons": vt.unknown_reasons(events).to_dict(orient="records"),
+        "main_by_year": by_year.to_dict(orient="records"),
+        "scan_seconds_total": round(sum(seconds.values()), 1),
+        "scan_seconds_max": max(seconds.values(), default=0.0),
+    }
+
+
+def run_stocks(
+    codes: list[str],
+    evidence: dict[tuple[str, pd.Timestamp], vt.ActionEvidence],
+    generation: str,
+    calendar: pd.DatetimeIndex,
+    *,
+    chunk: int,
+    span: str,
+    scan: bool,
+) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    """The decision-day bound for every stock, and with `scan` the phase-one event counts; also the reader records."""
+    totals: Counter[tuple[int, str]] = Counter()
+    unproven_rows = 0
+    per_stock = []
+    records: list[dict[str, Any]] = []
+    frames: list[pd.DataFrame] = []
+    seconds: dict[str, float] = {}
+    for item in stock_inputs(codes, evidence, generation, calendar, chunk, span, records, checks=25):
+        unproven_rows += int(item.unproven.sum())
+        counted = item.eligible & item.rows.valid
+        years = item.rows.dates.to_numpy(dtype="datetime64[Y]").astype(np.int64) + 1970
+        for year in np.unique(years[counted]):
+            mask = counted & (years == year)
+            totals[(int(year), "days")] += int(mask.sum())
+            totals[(int(year), "unknown")] += int((mask & ~item.ok).sum())
+        scoring = counted & (years >= SCORING_FIRST_YEAR)
+        per_stock.append({"code": item.code, "days": int(scoring.sum()), "unknown": int((scoring & ~item.ok).sum())})
+        if scan:
+            t0 = time.perf_counter()
+            scanned = vt.scan(item.rows, eligible=item.eligible, known=item.ok, unproven=item.unproven)
+            seconds[item.code] = round(time.perf_counter() - t0, 3)
+            frames.append(cast(pd.DataFrame, scanned.events.assign(code=item.code)[SCAN_COLUMNS]))
+    years_seen = sorted({y for y, _ in totals})
+    days = sum(totals[(y, "days")] for y in years_seen if y >= SCORING_FIRST_YEAR)
+    unknown = sum(totals[(y, "unknown")] for y in years_seen if y >= SCORING_FIRST_YEAR)
+    stocks = pd.DataFrame(per_stock)
+    record = records[0] if records else {}
+    result: dict[str, Any] = {
+        "span": span,
+        "price_record": {k: record.get(k) for k in ("family", "generation", "basis", "as_of", "as_of_method")},
+        "by_year": {str(y): {"qualified_days": totals[(y, "days")], "evidence_unknown": totals[(y, "unknown")]} for y in years_seen},
         "scoring_years": {"from": SCORING_FIRST_YEAR, "qualified_days": days, "evidence_unknown": unknown, "share": unknown / days if days else None},
         "unproven_rows": unproven_rows,
         "stocks_with_all_scoring_days_unknown": int(((stocks["days"] > 0) & (stocks["unknown"] == stocks["days"])).sum()),
         "stocks_with_scoring_days": int((stocks["days"] > 0).sum()),
     }
-
-
-def probe_scan(codes: list[str], evidence: dict[tuple[str, pd.Timestamp], vt.ActionEvidence], generation: str, calendar: pd.DatetimeIndex) -> dict[str, Any]:
-    """Phase-one `scan` on a few stocks with evidence-only masks (no per-segment rebuild): a lower bound on V1b unknowns.
-
-    No outcome is classified: `label_outcomes` is never called.
-    """
-    actions_by_code: dict[str, list[vt.ActionEvidence]] = defaultdict(list)
-    for (code, _), item in evidence.items():
-        actions_by_code[code].append(item)
-    reference, permanent, _ = read_stock_frames(codes, generation, calendar)
-    frames, seconds = [], {}
-    for code in codes:
-        prepared = _frame_of(reference, code, calendar)
-        rows = vt.Rows.from_prepared(prepared, cast(pd.Series, _frame_of(permanent, code, calendar)["restatement_factor"]))
-        eligible = psi.daily_qualification(prepared, ordinary_reference=True)["base_eligible"].to_numpy(dtype=bool)
-        ok, unproven = known_days(rows, sorted(actions_by_code.get(code, []), key=lambda a: a.ex_date))
-        t0 = time.perf_counter()
-        result = vt.scan(rows, eligible=eligible, known=ok, unproven=unproven)
-        seconds[code] = round(time.perf_counter() - t0, 3)
-        frames.append(result.events.assign(code=code))
-    events = pd.concat(frames, ignore_index=True)
-    counts = vt.event_counts(events).reset_index()
-    counts["v1b_share"] = counts["v1b_unknown"] / counts["main"]
-    return {
-        "codes": codes,
-        "event_counts": counts.to_dict(orient="records"),
-        "unknown_reasons": vt.unknown_reasons(events).to_dict(orient="records"),
-        "scan_seconds": seconds,
-    }
+    if scan:
+        result["scan"] = scan_report(frames, seconds)
+    return result, records
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
-    parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument("--generation", default=None, help="adjusted-daily-v1 generation; default the current one")
-    parser.add_argument("--codes", nargs="*", default=None, help="limit to these codes (probe)")
-    parser.add_argument("--chunk", type=int, default=100)
-    parser.add_argument("--skip-bound", action="store_true")
-    parser.add_argument("--scan-probe", action="store_true", help="also scan the 20-stock probe list with evidence-only masks")
+    parser.add_argument("--out", type=Path, required=True, help="a new or empty folder")
+    parser.add_argument("--generation", required=True, help="adjusted-daily-v1 generation to read")
+    parser.add_argument("--codes", nargs="*", default=None, help="limit to these codes")
+    parser.add_argument("--probe20", action="store_true", help="the 20-stock probe list (`representative_codes`)")
+    parser.add_argument("--chunk", type=int, default=200, help="codes per price read")
+    parser.add_argument("--span", choices=SPANS, default="decision", help="`band-window` is a sensitivity, not the mission's rule")
+    parser.add_argument("--classify-only", action="store_true", help="classify the actions; skip prices, the bound and the scan")
+    parser.add_argument("--no-scan", action="store_true", help="skip the phase-one event scan")
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 
+    script = Path(__file__).resolve()
+    code = code_identity(sources=[script])
     assert_producer_idle()
+    if args.out.exists() and any(args.out.iterdir()):
+        raise SystemExit(f"{args.out} is not empty")
+    args.out.mkdir(parents=True, exist_ok=True)
     started = time.perf_counter()
     status = mad.current_generation(generation=args.generation)
     generation = status["generation"]
@@ -392,21 +449,30 @@ def main() -> None:
     sessions = pd.DatetimeIndex(pd.read_parquet(generation_dir / "calendar.parquet")["Date"])
     calendar = mo.pr17_calendar()
     universe = mo.pr17_codes()
-    codes = universe if not args.codes else [c for c in universe if c in set(args.codes)]
+    codes = universe
+    if args.probe20:
+        codes = representative_codes(universe)
+    elif args.codes:
+        codes = [c for c in universe if c in set(args.codes)]
 
+    raw_root = producer_data_root() / "raw"
+    inputs = fingerprint_inputs([
+        InputSpec("twse_corporate_action_snapshots", raw_root / "twse", pattern="*/*.json"),
+        InputSpec("tpex_corporate_action_snapshots", raw_root / "tpex", pattern="*/*.json"),
+    ])
     actions = pd.read_parquet(generation_dir / "actions.parquet")
     actions["code"] = actions["code"].astype(str)
     actions["ex_date"] = pd.to_datetime(actions["ex_date"])
     window = cast(pd.DataFrame, actions.loc[actions["code"].isin(list(codes)) & actions["ex_date"].between(START, CUTOFF)]).reset_index(drop=True)
-    LOGGER.info("generation=%s actions in window=%d stocks=%d", generation, len(window), window["code"].nunique())
+    LOGGER.info("generation=%s codes=%d actions in window=%d stocks=%d", generation, len(codes), len(window), window["code"].nunique())
 
-    raw_root = producer_data_root() / "raw"
     seen, snapshot_report = read_snapshots(raw_root)
     table, evidence = classify(window, seen, sessions)
-    args.out.mkdir(parents=True, exist_ok=True)
     table.to_csv(args.out / "action_evidence.csv", index=False, encoding="utf-8")
 
-    year = pd.to_datetime(table["ex_date"]).dt.year
+    ex_dates = pd.to_datetime(table["ex_date"])
+    first_capture = pd.to_datetime(table["first_capture"])
+    prompt = (first_capture - ex_dates) <= pd.Timedelta(days=5)
     summary: dict[str, Any] = {
         "generation": generation,
         "window": [START.date().isoformat(), CUTOFF.date().isoformat()],
@@ -415,21 +481,47 @@ def main() -> None:
         "action_stocks": int(table["code"].nunique()),
         "snapshots": snapshot_report,
         "classes": table["class"].value_counts().to_dict(),
-        "classes_by_year": pd.crosstab(year, table["class"]).to_dict(orient="index"),
+        "classes_by_year": pd.crosstab(ex_dates.dt.year, table["class"]).to_dict(orient="index"),
         "versions_changed": int((table["versions"] > 1).sum()),
+        "first_captured_within_5_days": {"actions": int(prompt.sum()), "versions_changed": int((prompt & (table["versions"] > 1)).sum())},
     }
-    if not args.skip_bound:
-        summary["decision_day_bound"] = day_bound(codes, evidence, generation, calendar, args.chunk)
-    if args.scan_probe:
-        probe = representative_codes(codes)
-        summary["probe_scan"] = probe_scan(probe, evidence, generation, calendar)
-        print(pd.DataFrame(summary["probe_scan"]["event_counts"]).to_string(index=False))
+    records: list[dict[str, Any]] = []
+    if not args.classify_only:
+        bound, records = run_stocks(codes, evidence, generation, calendar, chunk=args.chunk, span=args.span, scan=not args.no_scan)
+        summary["decision_day_bound"] = bound
     summary["wall_seconds"] = round(time.perf_counter() - started, 1)
-    (args.out / "summary.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2, default=str), encoding="utf-8")
+    summary_path = args.out / "summary.json"
+    summary_path.write_text(json.dumps(summary, ensure_ascii=False, indent=2, default=str) + "\n", encoding="utf-8")
+    write_run_receipt(
+        args.out / "run_receipt.json",
+        run_id=f"volume-terrain-precheck-{datetime.now():%Y%m%dT%H%M%S}",
+        definition=f"{vt.DEFINITION_ID} V1b data-entry pre-check",
+        parameters={
+            "generation": generation,
+            "start": START.date().isoformat(),
+            "cutoff": CUTOFF.date().isoformat(),
+            "codes": len(codes),
+            "probe20": args.probe20,
+            "span": args.span,
+            "classify_only": args.classify_only,
+            "scan": not (args.classify_only or args.no_scan),
+            "actions_file": str(generation_dir / "actions.parquet"),
+            "public_from": "first session whose 13:30 close follows the snapshot file's modification time",
+        },
+        inputs=inputs,
+        results={"summary": summary_path, "action_evidence": args.out / "action_evidence.csv"},
+        preregistration=REPO_ROOT / "tasks" / "20261218-volume-terrain" / "mission.md",
+        shared_data=records,
+        sources=[script],
+        expected_code=code,
+    )
     LOGGER.info("done in %.1fs -> %s", summary["wall_seconds"], args.out)
-    print(json.dumps({k: summary[k] for k in ("actions", "classes", "versions_changed")}, ensure_ascii=False))
+    print(json.dumps({k: summary[k] for k in ("actions", "classes", "versions_changed", "first_captured_within_5_days")}, ensure_ascii=False))
     if "decision_day_bound" in summary:
-        print(json.dumps(summary["decision_day_bound"]["scoring_years"]))
+        bound = summary["decision_day_bound"]
+        print(json.dumps(bound["scoring_years"]))
+        if "scan" in bound:
+            print(pd.DataFrame(bound["scan"]["event_counts"]).to_string(index=False))
 
 
 if __name__ == "__main__":
