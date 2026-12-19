@@ -209,7 +209,8 @@ def scan(
 ) -> Scan:
     """Both directions' events for one stock, without classifying any outcome (mission V2, V3, phase one).
 
-    Every mask is required and needs one value per row (a Series must carry `rows.dates` as its index):
+    Every mask is required and needs one True or False per row, with no missing value (a Series must
+    carry `rows.dates` as its index):
 
     - `eligible[d]`: day d is a pattern-stops M1 qualified day (`daily_qualification` `base_eligible`);
     - `known[d]`: every decision input at d's close passed V1b;
@@ -248,7 +249,13 @@ def _aligned(values: NDArray[Any] | pd.Series, rows: Rows) -> NDArray[Any]:
 
 
 def _bool_mask(values: _Bools | pd.Series, rows: Rows) -> _Bools:
-    return np.asarray(pd.Series(_aligned(values, rows)).eq(True).to_numpy(dtype=bool))
+    """A mask of plain True/False values; a missing or non-boolean entry is refused, never read as False."""
+    series = pd.Series(_aligned(values, rows))
+    if series.isna().any():
+        raise ValueError("a mask has a missing value; every row needs an explicit True or False")
+    if not series.map(lambda value: isinstance(value, (bool, np.bool_))).all():
+        raise ValueError("a mask must hold only True or False")
+    return series.to_numpy(dtype=bool)
 
 
 def synthetic_masks(rows: Rows) -> dict[str, _Bools]:

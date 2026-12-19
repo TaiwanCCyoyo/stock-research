@@ -265,6 +265,24 @@ def test_every_evidence_mask_is_required_on_the_rows_calendar() -> None:
         vt.scan(rows, eligible=masks["eligible"], known=masks["known"][:-1], unproven=masks["unproven"])
 
 
+@pytest.mark.parametrize("missing", [np.nan, pd.NA, None])
+@pytest.mark.parametrize("name", ["eligible", "known", "unproven"])
+def test_a_single_missing_mask_entry_is_refused(name: str, missing: object) -> None:
+    # The index is right and only one entry in the middle is missing: it must not pass as False.
+    rows = _rows(_flat(1) + [_bar(16.6), _bar(16.4), _bar(16.8, 17.2, 16.5), _bar(17.8, 17.9, 16.7)] + _flat(6, 18.9))
+    masks: dict[str, pd.Series] = {key: pd.Series(value, index=rows.dates, dtype=object) for key, value in vt.synthetic_masks(rows).items()}
+    masks[name].iloc[122] = missing
+    with pytest.raises(ValueError, match="missing value"):
+        vt.scan(rows, eligible=masks["eligible"], known=masks["known"], unproven=masks["unproven"])
+
+
+def test_a_mask_of_numbers_is_refused() -> None:
+    rows = _rows(_flat(3))
+    masks = vt.synthetic_masks(rows)
+    with pytest.raises(ValueError, match="only True or False"):
+        vt.scan(rows, eligible=masks["eligible"], known=masks["known"].astype(float), unproven=masks["unproven"])
+
+
 def test_v1b_unknowns_over_ten_percent_stop_the_study() -> None:
     events = pd.DataFrame({
         "code": ["a"] * 20,
