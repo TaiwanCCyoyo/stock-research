@@ -61,6 +61,15 @@ class Signal:
     confirm: int | None
 
 
+ENTRIES: list[str] = []
+
+
+def _init(entries: list[str]) -> None:
+    """Parent and worker setup: use the trees the parent unpacked; never unpack again here."""
+    ENTRIES[:] = entries
+    pinned.use(entries)
+
+
 def _mods() -> dict[str, Any]:
     names = {
         "frame": "research_core.patterns.indicator_frame_v1",
@@ -71,7 +80,9 @@ def _mods() -> dict[str, Any]:
         "wave8": "wave8",
         "eval8": "wave8_eval",
     }
-    return {k: importlib.import_module(v) for k, v in names.items()}
+    mods = {k: importlib.import_module(v) for k, v in names.items()}
+    pinned.check_loaded(mods, ENTRIES)
+    return mods
 
 
 def frame_of(b: np.ndarray, m: dict[str, Any]) -> pd.DataFrame:
@@ -119,7 +130,6 @@ def tracker_signals(y: np.ndarray, with_hint: bool) -> list[Signal]:
 
 def case_signals(case: Case) -> dict[str, Any]:
     """All sweep settings for one case, plus the frame-derived arrays the pattern step needs."""
-    pinned.activate()
     m = _mods()
     frame = frame_of(case["b"], m)
     bars = m["bars"].Bars.from_frame(frame)
@@ -366,7 +376,8 @@ def main() -> None:
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--no-charts", action="store_true")
     args = parser.parse_args()
-    commits = pinned.activate()
+    _init(pinned.prepare())
+    commits = pinned.commits()
     eval8 = importlib.import_module("wave8_eval")
     data = suites()
     frozen = {k: digest(v) for k, v in data.items()}
@@ -387,7 +398,7 @@ def main() -> None:
     cache: dict[str, list[dict[str, Any]]] = {}
     for name, cases in data.items():
         t0 = time.perf_counter()
-        with ProcessPoolExecutor(max_workers=args.workers) as pool:
+        with ProcessPoolExecutor(max_workers=args.workers, initializer=_init, initargs=(ENTRIES,)) as pool:
             results = list(pool.map(case_signals, cases, chunksize=4))
         cache[name] = results
         scored = {mt: {s: [score_case(c, r["signals"][mt][s], eval8.align) for c, r in zip(cases, results, strict=True)] for s in SWEEPS[mt]} for mt in METHODS}
