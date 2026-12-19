@@ -4,7 +4,7 @@
     "source": {
         "taskId": "20261218-volume-terrain",
         "draftPath": "tasks/20261218-volume-terrain/direction-draft.md",
-        "revision": "b065d93f659cb22e24d94c49b9cf444d8233fdb8"
+        "revision": "d8ea5a62f14344517752faee9f46f78a22232535"
     },
     "ownerPurpose": "待確認：這個方向由沿槱與 Jean 討論、Jean 整理後在 PR #185 提出，設計以 Astra 的獨立探索草稿為基礎；擁有者還沒有用自己的話確認目的。候選說法（沿槱與 Jean 討論、Jean 整理的提議，由代理改寫成白話，不是擁有者原話，也不代表已批准本版 C1–C3）：價格走到成交很多的價位附近時，想知道它比較常被擋回、被撐住，還是慢慢撐不住；穿過去以後，是很快縮回來，還是順著方向走得更遠、更快。往上、往下分開看。可以直接在和 Jean 的對話說一句；這個頁面只是輔助，不必勾選或貼匯出。",
     "purposeStatus": "pending",
@@ -128,6 +128,13 @@
             "status": "open",
             "reason": "第一輪刻意不串，以免混淆資訊來源；第一輪結果出來後另開方向。",
             "source": "本作 ⑪ L8；repo: tasks/20261218-volume-terrain/astra-draft-2026-12-18.md"
+        },
+        {
+            "reference": "20261218-volume-terrain#Q8",
+            "question": "第一輪做完後，要不要再測分價量會不會讓股價變慢或變快？",
+            "status": "open",
+            "reason": "Astra 第二份草稿用帶內阻力與穿過後助力修正原本的速度，要接上 Astra 第七、八代，第一輪刻意不串；第一輪結果出來後另開方向，先和線性、無封頂版本與每天成交量都相同的對照比。第一輪設計、C1–C3 與頭條都不變。",
+            "source": "本作 ⑪ L28；repo: tasks/20261218-volume-terrain/astra-force-draft-2026-12-19.md"
         },
         {
             "reference": "20261105-pattern-stops-high-multiples#Q1",
