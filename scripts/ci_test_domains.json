@@ -490,7 +490,9 @@
                 "scripts/probe_pattern_scan_parallel.py",
                 "scripts/run_l1_recovery_pilot.py",
                 "scripts/tests/fixtures/l1-volume-comparison.synthetic.v1.json",
-                "scripts/export_pattern_scan_report.py"
+                "scripts/export_pattern_scan_report.py",
+                "research_core/pattern_example_charts_v1.py",
+                "scripts/pattern_example_charts.py"
             ],
             "tests": [
                 "scripts/tests/test_pattern_state_v1.py",
@@ -917,6 +919,7 @@
         "scripts/tests/test_pattern_scan_event_outcomes_v1.py",
         "scripts/tests/test_pattern_scan_event_tables_v1.py",
         "scripts/tests/test_pattern_scan_events_v1.py",
+        "scripts/tests/test_pattern_scan_example_charts_v1.py",
         "scripts/tests/test_pattern_scan_execution_v1.py",
         "scripts/tests/test_pattern_scan_failure_summary_v1.py",
         "scripts/tests/test_pattern_scan_feature_preview_v1.py",
@@ -930,6 +933,7 @@
         "scripts/tests/test_pattern_scan_holding_v1.py",
         "scripts/tests/test_pattern_scan_indicators_v1.py",
         "scripts/tests/test_pattern_scan_inputs_v1.py",
+        "scripts/tests/test_pattern_scan_lei_v1.py",
         "scripts/tests/test_pattern_scan_live_inputs_v2.py",
         "scripts/tests/test_pattern_scan_local_candidate_audit_v5.py",
         "scripts/tests/test_pattern_scan_local_conditions_v5.py",
@@ -967,6 +971,7 @@
         "scripts/tests/test_pattern_scan_shared_v1.py",
         "scripts/tests/test_pattern_scan_snapshot_dispatch_v1.py",
         "scripts/tests/test_pattern_scan_source_snapshot_v1.py",
+        "scripts/tests/test_pattern_scan_squeeze_v1.py",
         "scripts/tests/test_pattern_scan_stock_v1.py",
         "scripts/tests/test_pattern_scan_storage_profile_v2.py",
         "scripts/tests/test_pattern_scan_summary_store_v1.py",

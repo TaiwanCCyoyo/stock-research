@@ -1,0 +1,591 @@
+"""Synthetic contracts for the Lei structure, W bottom and 2B detectors (cards LS/LW/2B v0.1)."""
+
+from __future__ import annotations
+
+from typing import Any
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from research_core.patterns import lei_v1
+from research_core.patterns.indicator_frame_v1 import detector_frame, ema_restart
+from research_core.patterns.lei_v1 import entry_rows, two_b, w_bottom
+from research_core.patterns.lei_v1.structure import find_structures
+from research_core.patterns.scan_contract_v1 import Bars
+
+
+def detail(record: object) -> dict[str, Any]:
+    return dict(record.details)  # type: ignore[attr-defined]
+
+
+def bars_from_ohlc(rows: list[tuple[float, float, float, float]], atr: float = 1.0, sma240: float = np.nan, gaps: tuple[int, ...] = ()) -> Bars:
+    frame = pd.DataFrame(rows, columns=pd.Index(["Open", "High", "Low", "Close"]), index=pd.date_range("2010-01-04", periods=len(rows), freq="B"))
+    frame["Volume"] = 100.0
+    frame["ATR14"] = atr
+    frame["SMA240"] = sma240
+    for position in gaps:
+        frame.iloc[position, :4] = np.nan
+    return Bars.from_frame(frame)
+
+
+def zigzag(waypoints: list[float], half_range: float = 0.2, step: float = 1.0) -> list[tuple[float, float, float, float]]:
+    """Closes move `step` price units per bar between waypoints; High/Low = Close +/- half_range."""
+    closes = [waypoints[0]]
+    for start, end in zip(waypoints, waypoints[1:], strict=False):
+        steps = int(round(abs(end - start) / step))
+        closes += [start + (end - start) * k / steps for k in range(1, steps + 1)]
+    return [(c, c + half_range, c - half_range, c) for c in closes]
+
+
+def mirror(rows: list[tuple[float, float, float, float]], pivot: float = 200.0) -> list[tuple[float, float, float, float]]:
+    return [(pivot - o, pivot - low, pivot - h, pivot - c) for o, h, low, c in rows]
+
+
+BOTTOM = [(10.0, 10.0, 9.0, 9.5), (9.0, 9.5, 8.0, 8.5), (8.7, 9.0, 8.5, 8.8), (8.8, 10.5, 8.6, 10.0), (10.0, 11.5, 9.0, 11.0)]
+
+
+def test_bottom_structure_skips_contained_bar_and_confirms_at_z() -> None:
+    structures = find_structures(bars_from_ohlc(BOTTOM, atr=1.0))
+    (s,) = structures.bottoms
+    # bar 2 sits inside bar 1 (High 9.0 <= 9.5, Low 8.5 >= 8.0): it cannot be Y.
+    assert (s.x, s.y, s.z, s.confirmed_at) == (1, 3, 4, 4)
+    assert s.level == 8.0 and s.extent == 11.5 and s.size_atr == pytest.approx(3.5)
+    assert not structures.tops
+
+
+def test_equal_high_and_low_counts_as_contained() -> None:
+    rows = [BOTTOM[0], BOTTOM[1], (8.7, 9.5, 8.0, 8.8), *BOTTOM[3:]]
+    assert [(s.x, s.y, s.z) for s in find_structures(bars_from_ohlc(rows)).bottoms] == [(1, 3, 4)]
+
+
+def test_scale_gate_records_a_too_small_near_miss() -> None:
+    structures = find_structures(bars_from_ohlc(BOTTOM, atr=3.0))  # needs 4.5, range is 3.5 (>= 3.0)
+    assert not structures.bottoms
+    (miss,) = structures.near_misses
+    assert (miss.decision_day, miss.failed_rule, miss.subtype_id) == (4, "too_small", "LS_bottom")
+    assert detail(miss)["size_atr"] == pytest.approx(3.5 / 3.0, abs=1e-3)
+    assert not find_structures(bars_from_ohlc(BOTTOM, atr=4.0)).near_misses  # below 1.0 ATR: not even a near miss
+
+
+def test_lower_low_restarts_the_search_and_a_missing_row_resets_the_series() -> None:
+    rows = [BOTTOM[0], BOTTOM[1], (8.6, 9.2, 7.5, 7.8), *BOTTOM[3:]]  # bar 2 undercuts X: it becomes the new X
+    rows = [*rows[:3], (8.0, 9.4, 7.7, 8.8), (9.0, 11.0, 8.5, 10.5), (10.0, 12.0, 9.5, 11.5)]
+    found = find_structures(bars_from_ohlc(rows)).bottoms
+    assert [(s.x, s.y, s.z) for s in found] == [(2, 3, 4)]
+    assert not find_structures(bars_from_ohlc(BOTTOM, gaps=(3,))).bottoms
+
+
+def test_top_structure_is_the_exact_mirror() -> None:
+    (b,) = find_structures(bars_from_ohlc(BOTTOM)).bottoms
+    top = find_structures(bars_from_ohlc(mirror(BOTTOM))).tops
+    assert [(s.x, s.y, s.z) for s in top] == [(b.x, b.y, b.z)]
+    assert top[0].level == pytest.approx(200 - 8.0) and top[0].extent == pytest.approx(200 - 11.5)
+
+
+def test_invalid_at_is_the_first_later_close_beyond_the_level() -> None:
+    rows = [*BOTTOM, (11.0, 11.2, 10.0, 10.5), (10.5, 10.6, 7.9, 7.95), (8.0, 8.1, 7.0, 7.5)]
+    (s,) = find_structures(bars_from_ohlc(rows)).bottoms
+    assert s.pierced_at == 6 and s.invalid_at == 6  # close 7.95 < 8.0
+
+
+def test_ls_scan_events_use_the_confirmation_day() -> None:
+    result = lei_v1.scan(bars_from_ohlc(BOTTOM))
+    (event,) = result.events
+    assert (event.subtype_id, event.t0, event.window_start) == ("LS_bottom", 4, 1)
+    assert detail(event)["level"] == 8.0 and result.states[4, 0] == 1
+
+
+W_POINTS = [110.0, 100.0, 110.0, 101.0, 112.0]  # L1 99.8, T high 110.2, L2 100.8 (higher), then breakout
+
+
+def test_w_bottom_fires_on_the_first_close_above_the_neckline() -> None:
+    bars = bars_from_ohlc(zigzag(W_POINTS))
+    (event,) = w_bottom.scan(bars).events
+    details = detail(event)
+    assert details["neckline"] == pytest.approx(110.2) and details["l1_level"] == pytest.approx(99.8) and details["l2_level"] == pytest.approx(100.8)
+    assert bars.values("Close")[event.t0] > 110.2 and bars.values("Close")[event.t0 - 1] <= 110.2
+    assert details["l1_x"] < details["t_x"] < details["l2_x"] and details["l1_z"] < details["t_x"] and details["t_z"] < details["l2_x"]
+
+
+def test_w_bottom_does_not_stitch_across_a_missing_bar_between_structures() -> None:
+    clean = bars_from_ohlc(zigzag(W_POINTS))
+    (event,) = w_bottom.scan(clean).events
+    l2_z, breakout = detail(event)["l2_z"], event.t0
+    assert breakout - l2_z >= 2
+    for hole in range(l2_z + 1, breakout):  # between L2's confirmation and the breakout close
+        bars = bars_from_ohlc(zigzag(W_POINTS), gaps=(hole,))
+        result = w_bottom.scan(bars)
+        assert not result.events and result.states[:, 0].min() == -1, hole
+        assert {reason for _, _, reason in result.unknown_reasons} == {"missing_or_invalid_bar_in_pattern"}
+        assert not [m for m in w_bottom.near_misses(bars) if m.failed_rule != "no_breakout_in_60"]
+    between = detail(event)["t_z"] + 1
+    assert between < detail(event)["l2_x"]
+    mid = bars_from_ohlc(zigzag(W_POINTS), gaps=(between,))  # between T's confirmation and L2's low
+    assert not w_bottom.scan(mid).events
+
+
+def test_w_bottom_no_visible_breakout_with_a_gap_in_the_chain_is_unknown_not_false() -> None:
+    rows = [*zigzag([110.0, 100.0, 110.0, 101.0, 109.0]), *[(109.0, 109.4, 108.6, 109.0)] * 70]
+    clean = bars_from_ohlc(rows)
+    (miss,) = [m for m in w_bottom.near_misses(clean) if m.failed_rule == "no_breakout_in_60"]
+    deadline, l2_z = miss.decision_day, detail(miss)["l2_z"]
+    assert w_bottom.scan(clean).states[deadline, 0] == 0  # fully observed, no breakout: a proven negative
+    for hole in (l2_z + 1, deadline - 1):
+        gapped = bars_from_ohlc(rows, gaps=(hole,))
+        result = w_bottom.scan(gapped)
+        assert not result.events and result.states[deadline, 0] == -1 and (result.states == -1).sum() == 1
+        assert result.unknown_reasons == (("LW", deadline, "missing_or_invalid_bar_in_pattern"),)
+        assert not [m for m in w_bottom.near_misses(gapped) if m.failed_rule == "no_breakout_in_60"]
+        assert_same_day_truncation(lambda b: w_bottom.scan(b), rows, (hole,), hole)
+
+
+def test_w_bottom_requires_a_second_bottom_not_below_the_first() -> None:
+    bars = bars_from_ohlc(zigzag([110.0, 100.0, 110.0, 98.0, 112.0]))
+    assert not w_bottom.scan(bars).events
+    assert {m.failed_rule for m in w_bottom.near_misses(bars)} == {"second_bottom_lower"}
+
+
+def test_w_bottom_legs_need_six_kept_bars() -> None:
+    bars = bars_from_ohlc([*zigzag([110.0, 100.0, 104.0]), *zigzag([104.0, 101.0, 112.0], step=0.5)[1:]])  # L1 -> T is four bars, T -> L2 six
+    assert not w_bottom.scan(bars).events
+    assert "leg_too_short" in {m.failed_rule for m in w_bottom.near_misses(bars)}
+
+
+def test_w_bottom_waits_at_most_sixty_sessions_after_l2() -> None:
+    rows = zigzag([110.0, 100.0, 110.0, 101.0, 109.0])
+    quiet = [(109.0, 109.4, 108.6, 109.0)] * 70
+    bars = bars_from_ohlc([*rows, *quiet, (109.0, 113.0, 108.9, 112.9)])
+    assert not w_bottom.scan(bars).events
+    (miss,) = [m for m in w_bottom.near_misses(bars) if m.failed_rule == "no_breakout_in_60"]
+    assert miss.decision_day == detail(miss)["l2_z"] + 60
+
+
+def bounce_rows(rise_bars: int, drop: list[float], reclaim: list[float], high: float = 108.0) -> list[tuple[float, float, float, float]]:
+    """Fall to A (99.8), rise `rise_bars` bars to `high`, then `drop` closes (the last undercuts A) and `reclaim` closes."""
+    rows = zigzag([112.0, 100.0])
+    step = (high - 100.0) / rise_bars
+    rows += [(c, c + 0.2, c - 0.2, c) for c in (100.0 + step * k for k in range(1, rise_bars + 1))]
+    rows += [(c, c + 0.2, c - 0.2, c) for c in (*drop, *reclaim)]
+    return rows
+
+
+def cell(side: str, mode: str, bc: int, ca: int, deviation: bool = False) -> str:
+    return two_b.subtype_id(side, mode, bc, ca, deviation)
+
+
+def fired(result: object) -> set[str]:
+    return {event.subtype_id for event in result.events}  # type: ignore[attr-defined]
+
+
+def test_fast_drop_is_a_strict_and_loose_2b_and_names_its_key_points() -> None:
+    rows = bounce_rows(7, [96.0], [97.0, 101.0])  # B at 108, one bar to C (low 95.8), reclaim on the 2nd bar after C
+    result = two_b.scan(bars_from_ohlc(rows))
+    assert {cell("bottom", "strict", 5, 3), cell("bottom", "loose", 5, 3), cell("bottom", "strict", 3, 2), cell("bottom", "loose", 10, 5)} <= fired(result)
+    event = next(e for e in result.events if e.subtype_id == cell("bottom", "strict", 5, 3))
+    d = detail(event)
+    assert d["a_level"] == pytest.approx(99.8) and d["c_price"] == pytest.approx(95.8) and d["c"] == d["b"] + 1 and d["reclaim"] == event.t0 == d["c"] + 2
+    assert d["rebound_atr"] == pytest.approx(8.4, abs=0.01) and event.window_start == d["a_x"]
+
+
+def test_slow_drop_forms_a_top_structure_so_only_loose_fires() -> None:
+    rows = bounce_rows(7, [104.0, 100.5, 96.0], [101.0])
+    result = two_b.scan(bars_from_ohlc(rows))
+    assert cell("bottom", "loose", 5, 3) in fired(result) and cell("bottom", "strict", 5, 3) not in fired(result)
+    misses = two_b.near_misses(bars_from_ohlc(rows))
+    assert {(m.subtype_id, m.failed_rule) for m in misses} >= {(cell("bottom", "strict", 5, 3), "b_is_structure")}
+
+
+def test_long_bounce_fails_the_loose_version_only() -> None:
+    rows = bounce_rows(12, [96.0], [101.0])
+    result = two_b.scan(bars_from_ohlc(rows))
+    assert cell("bottom", "strict", 5, 3) in fired(result) and cell("bottom", "loose", 5, 3) not in fired(result)
+    assert (cell("bottom", "loose", 5, 3), "bounce_too_long") in {(m.subtype_id, m.failed_rule) for m in two_b.near_misses(bars_from_ohlc(rows))}
+
+
+def test_c_must_come_within_n_bc_bars_of_b() -> None:
+    rows = bounce_rows(7, [107.5, 107.0, 106.5, 106.0, 105.0, 104.0, 99.0, 96.0], [101.0])  # B..C is 8 bars
+    result = two_b.scan(bars_from_ohlc(rows))
+    assert cell("bottom", "loose", 10, 3) in fired(result) and cell("bottom", "loose", 5, 3) not in fired(result)
+    assert any(m.failed_rule == "bc_window" for m in two_b.near_misses(bars_from_ohlc(rows)))
+
+
+def test_reclaim_must_come_within_n_ca_bars_after_c() -> None:
+    rows = bounce_rows(7, [96.0], [96.5, 97.0, 98.0, 101.0])  # first close above A is the 4th bar after C
+    result = two_b.scan(bars_from_ohlc(rows))
+    assert cell("bottom", "strict", 5, 5) in fired(result) and cell("bottom", "strict", 5, 3) not in fired(result)
+    (miss,) = [m for m in two_b.near_misses(bars_from_ohlc(rows)) if m.subtype_id == cell("bottom", "strict", 5, 3)]
+    assert miss.failed_rule == "reclaim_window" and miss.decision_day == detail(miss)["c"] + 3
+
+
+def test_rebound_is_measured_after_the_structure_is_confirmed() -> None:
+    # A is confirmed at 102.2 (range 2.4 ATR, which alone would have passed); afterwards the highest High is
+    # 101.2, a rebound of only 1.4 ATR over A (99.8): the 2B fails on `rebound` and nothing else.
+    rows = [*zigzag([112.0, 100.0, 102.0]), (101.0, 101.2, 100.8, 101.0), (99.0, 99.2, 98.8, 99.0), (101.0, 101.2, 100.8, 101.0)]
+    bars = bars_from_ohlc(rows)
+    assert not fired(two_b.scan(bars))
+    misses = {(m.subtype_id, m.failed_rule) for m in two_b.near_misses(bars)}
+    assert {(cell("bottom", "strict", 5, 3), "rebound"), (cell("bottom", "loose", 5, 3), "rebound")} <= misses
+    ok = [*zigzag([112.0, 100.0, 102.0]), (101.0, 101.4, 100.8, 101.0), (99.0, 99.2, 98.8, 99.0), (101.0, 101.2, 100.8, 101.0)]  # 1.6 ATR
+    assert cell("bottom", "loose", 5, 3) in fired(two_b.scan(bars_from_ohlc(ok)))
+    top = two_b.scan(bars_from_ohlc(mirror(rows)), "top")
+    assert not fired(top) and any(m.failed_rule == "rebound" for m in two_b.near_misses(bars_from_ohlc(mirror(rows)), "top"))
+
+
+def test_no_event_without_a_reclaim() -> None:
+    assert not fired(two_b.scan(bars_from_ohlc(bounce_rows(7, [96.0], [96.5, 97.0, 97.5, 98.0, 98.5, 99.0]))))
+
+
+C_BAR = 13 + 7  # first bar of `drop` in bounce_rows(7, ...): the break below A
+
+
+def unknown_cells(result: Any) -> set[str]:
+    return {sid for sid, _, _ in result.unknown_reasons}
+
+
+def test_a_valid_no_reclaim_is_a_proven_negative_not_unknown() -> None:
+    bars = bars_from_ohlc(bounce_rows(7, [96.0], [96.5, 97.0, 97.5, 98.0]))
+    result = two_b.scan(bars)
+    assert not fired(result) and not result.unknown_reasons and not (result.states == -1).any()
+    assert (cell("bottom", "strict", 5, 3), "reclaim_window") in {(m.subtype_id, m.failed_rule) for m in two_b.near_misses(bars)}
+
+
+@pytest.mark.parametrize("side", ["bottom", "top"])
+def test_a_missing_bar_between_c_and_the_reclaim_is_unknown_never_stitched(side: str) -> None:
+    rows = bounce_rows(7, [96.0], [97.0, 101.0])  # reclaim on C + 2
+    clean = bars_from_ohlc(rows if side == "bottom" else mirror(rows))
+    assert cell(side, "strict", 5, 3) in fired(two_b.scan(clean, side))
+    mid = bars_from_ohlc(rows if side == "bottom" else mirror(rows), gaps=(C_BAR + 1,))  # the bar between C and the reclaim
+    result = two_b.scan(mid, side)
+    assert not fired(result)
+    assert cell(side, "strict", 5, 3) in unknown_cells(result) and cell(side, "loose", 5, 3) in unknown_cells(result)
+    assert {sid for sid, d, _ in result.unknown_reasons if d == C_BAR + 1} == unknown_cells(result)  # on the first missing bar itself
+    assert (result.states == -1).sum() == len(result.unknown_reasons)
+    assert not two_b.near_misses(mid, side)  # an undeterminable case is never a negative example
+
+
+def test_a_missing_bar_before_a_late_reclaim_or_before_the_deadline_is_unknown() -> None:
+    rows = bounce_rows(7, [96.0], [96.5, 97.0, 98.0, 101.0, 101.5])  # reclaim on C + 4: only the n_CA = 5 cells see it
+    assert cell("bottom", "strict", 5, 5) in fired(two_b.scan(bars_from_ohlc(rows)))
+    gapped = two_b.scan(bars_from_ohlc(rows, gaps=(C_BAR + 2,)))
+    assert cell("bottom", "strict", 5, 5) not in fired(gapped) and cell("bottom", "strict", 5, 5) in unknown_cells(gapped)
+    # without any reclaim, a missing bar before the n_CA = 3 deadline is unknown while the clean version is a valid negative
+    nothing = bounce_rows(7, [96.0], [96.5, 97.0, 97.5, 98.0])
+    assert cell("bottom", "strict", 5, 3) not in unknown_cells(two_b.scan(bars_from_ohlc(nothing)))
+    cut = two_b.scan(bars_from_ohlc(nothing, gaps=(C_BAR + 2,)))
+    assert cell("bottom", "strict", 5, 3) in unknown_cells(cut) and not fired(cut)
+    # a reclaim that arrives before the missing bar still counts (the later hole is past the event)
+    early = two_b.scan(bars_from_ohlc(bounce_rows(7, [96.0], [101.0, 101.5, 102.0]), gaps=(C_BAR + 3,)))
+    assert cell("bottom", "strict", 5, 3) in fired(early)
+
+
+def assert_same_day_truncation(scan_fn: Any, rows: list[tuple[float, float, float, float]], gaps: tuple[int, ...], start: int) -> Any:
+    """Extend the data one bar at a time: every already decided day keeps its state and its reason."""
+    full = scan_fn(bars_from_ohlc(rows, gaps=gaps))
+    full_reasons = {(sid, day): why for sid, day, why in full.unknown_reasons}
+    for end in range(start, len(rows)):
+        cut = scan_fn(bars_from_ohlc(rows[: end + 1], gaps=tuple(g for g in gaps if g <= end)))
+        assert np.array_equal(cut.states[: end + 1], full.states[: end + 1]), end
+        assert {(sid, day): why for sid, day, why in cut.unknown_reasons} == {k: v for k, v in full_reasons.items() if k[1] <= end}, end
+    return full
+
+
+@pytest.mark.parametrize("side", ["bottom", "top"])
+@pytest.mark.parametrize(
+    ("reclaim", "gap_offset"),
+    [([97.0, 101.0], 1), ([96.5, 97.0, 98.0, 101.0, 101.5], 2), ([96.5, 97.0, 97.5, 98.0, 98.5, 99.0], 1), ([96.5, 97.0, 97.5, 98.0, 98.5, 99.0], 2)],
+)
+def test_unknown_sits_on_the_first_missing_bar_and_never_moves_with_later_data(side: str, reclaim: list[float], gap_offset: int) -> None:
+    rows = bounce_rows(7, [96.0], reclaim)
+    rows = rows if side == "bottom" else mirror(rows)
+    gap = C_BAR + gap_offset
+    full = assert_same_day_truncation(lambda b: two_b.scan(b, side), rows, (gap,), gap)
+    assert unknown_cells(full) and {day for _, day, _ in full.unknown_reasons} == {gap}
+    assert (full.states[gap] == -1).any() and not (full.states[gap + 1 :] == -1).any()
+
+
+def test_deviation_flavor_needs_the_close_at_c_below_half_of_sma240() -> None:
+    rows = bounce_rows(7, [96.0], [97.0, 101.0])
+    assert cell("bottom", "strict", 5, 3, True) in fired(two_b.scan(bars_from_ohlc(rows, sma240=200.0)))
+    assert cell("bottom", "strict", 5, 3, True) not in fired(two_b.scan(bars_from_ohlc(rows, sma240=150.0)))
+    assert cell("bottom", "strict", 5, 3) in fired(two_b.scan(bars_from_ohlc(rows, sma240=150.0)))
+    assert not np.isfinite(bars_from_ohlc(rows).values("SMA240")).any()
+    assert cell("bottom", "strict", 5, 3, True) not in fired(two_b.scan(bars_from_ohlc(rows)))  # no SMA240: not true
+
+
+def test_top_2b_is_the_mirror_image() -> None:
+    rows = bounce_rows(7, [96.0], [97.0, 101.0])
+    bottom = two_b.scan(bars_from_ohlc(rows))
+    top = two_b.scan(bars_from_ohlc(mirror(rows)), "top")
+    assert {s.replace("_top_", "_bottom_") for s in fired(top)} == {s for s in fired(bottom) if not s.endswith("_dev")}
+    assert {(e.t0) for e in top.events} == {e.t0 for e in bottom.events if not e.subtype_id.endswith("_dev")}
+    assert two_b.pattern_id("top") == "LEI_2B_TOP" and len(two_b.subtype_ids("bottom")) == 36 and len(two_b.subtype_ids("top")) == 18
+
+
+def test_ema_restart_warms_up_and_restarts_after_a_gap() -> None:
+    close = np.full(700, 10.0)
+    valid = np.ones(700, dtype=bool)
+    valid[400] = False
+    out = ema_restart(close, valid, 120, 240)
+    assert np.isnan(out[:240]).all() and out[240] == pytest.approx(10.0)
+    assert np.isnan(out[400:641]).all() and out[641] == pytest.approx(10.0)
+    ramp = ema_restart(np.arange(1.0, 301.0, dtype=np.float64), np.ones(300, dtype=bool), 120, 240)
+    alpha = 2 / 121
+    expected = 1.0
+    for value in range(2, 242):
+        expected = alpha * value + (1 - alpha) * expected
+    assert ramp[240] == pytest.approx(expected)
+
+
+def walk(seed: int, n: int = 1600) -> pd.DataFrame:
+    """A random walk with ranges, volume and a few missing days, in the shape `detector_frame` reads."""
+    rng = np.random.default_rng(seed)
+    close = 100 * np.exp(np.cumsum(rng.normal(0, 0.02, n)))
+    spread = rng.uniform(0.002, 0.03, n)
+    high = close * (1 + spread * rng.uniform(0.2, 1, n))
+    low = close * (1 - spread * rng.uniform(0.2, 1, n))
+    open_ = low + (high - low) * rng.uniform(0.1, 0.9, n)
+    frame = pd.DataFrame(
+        {"Open": open_, "High": high, "Low": low, "Close": close, "VolumeLots": rng.uniform(500, 1500, n), "Quality": True},
+        index=pd.date_range("2010-01-04", periods=n, freq="B"),
+    )
+    for position in rng.choice(np.arange(300, n - 5), size=3, replace=False):
+        frame.iloc[position, frame.columns.get_loc("Quality")] = False
+    return frame
+
+
+def squeeze_walk(seed: int) -> pd.DataFrame:
+    """Flat stretches with a tight cluster of averages, each ended by one large volume breakout day."""
+    rng = np.random.default_rng(seed)
+    closes: list[float] = []
+    volume: list[float] = []
+    price = 100.0
+    for _ in range(9):
+        for _ in range(170):
+            price *= 1 + rng.normal(0, 0.003)
+            closes.append(price)
+            volume.append(float(rng.uniform(800, 1200)))
+        price *= 1.06
+        closes.append(price)
+        volume.append(4000.0)
+    close = np.array(closes)
+    n = len(close)
+    prev = np.concatenate(([close[0]], close[:-1]))
+    frame = pd.DataFrame(
+        {
+            "Open": prev,
+            "High": np.maximum(close, prev) * 1.0005,
+            "Low": np.minimum(close, prev) * 0.9995,
+            "Close": close,
+            "VolumeLots": volume,
+            "Quality": True,
+        },
+        index=pd.date_range("2010-01-04", periods=n, freq="B"),
+    )
+    return frame
+
+
+def detector_inputs(prepared: pd.DataFrame) -> Bars:
+    return Bars.from_frame(detector_frame("9999", prepared))
+
+
+def all_events(bars: Bars) -> list[object]:
+    from research_core.patterns import squeeze_v1
+
+    found: list[object] = [
+        *lei_v1.scan(bars).events,
+        *entry_rows.scan(bars).events,
+        *w_bottom.scan(bars).events,
+        *two_b.scan(bars, "bottom").events,
+        *two_b.scan(bars, "top").events,
+    ]
+    for key in squeeze_v1.VARIANTS:
+        found += squeeze_v1.scan(bars, key).events
+    return found
+
+
+def all_near_misses(bars: Bars) -> list[object]:
+    from research_core.patterns import squeeze_v1
+
+    found: list[object] = [
+        *find_structures(bars).near_misses,
+        *entry_rows.near_misses(bars),
+        *w_bottom.near_misses(bars),
+        *two_b.near_misses(bars, "bottom"),
+        *two_b.near_misses(bars, "top"),
+    ]
+    for key in squeeze_v1.VARIANTS:
+        found += squeeze_v1.near_misses(bars, key)
+    return found
+
+
+def test_events_and_near_misses_do_not_use_data_after_their_day() -> None:
+    """Cut the rows after the event day, recompute the indicators and rerun: the same record comes back."""
+    checked: dict[str, int] = {}
+    for prepared in (walk(1), walk(2), walk(3), squeeze_walk(4), squeeze_walk(5)):
+        bars = detector_inputs(prepared)
+        for kind, records in (("event", all_events(bars)), ("near_miss", all_near_misses(bars))):
+            families: dict[str, list[object]] = {}
+            for record in records:
+                families.setdefault(getattr(record, "subtype_id").split("_bc")[0], []).append(record)
+            for family, members in families.items():
+                chosen = [members[i] for i in sorted({0, len(members) // 3, 2 * len(members) // 3, len(members) - 1})]
+                for record in chosen:
+                    day = record.t0 if kind == "event" else record.decision_day  # type: ignore[attr-defined]
+                    cut = detector_inputs(prepared.iloc[: day + 1])
+                    assert record in (all_events(cut) if kind == "event" else all_near_misses(cut)), (kind, day, record)
+                    checked[f"{kind}:{family}"] = checked.get(f"{kind}:{family}", 0) + 1
+    seen = {key.split(":")[1] for key in checked if key.startswith("event")}
+    assert (
+        {"LS_bottom", "LS_top", entry_rows.LS_ID, entry_rows.LP_ID, "LW", "SQ-L"} <= seen
+        and any(s.startswith("2B_bottom") for s in seen)
+        and any(s.startswith("2B_top") for s in seen)
+    )
+    assert {"SQ-W", "SQ-F"} <= seen, seen
+    assert any(key.startswith("near_miss") for key in checked)
+
+
+def entry_bars(prefix_low_at: int | None, sma60: list[float] | None = None, n_prefix: int = 65, gaps: tuple[int, ...] = ()) -> Bars:
+    """Flat bars (Low 19.8) followed by the BOTTOM shape (X Low 8, Z Close 11).
+
+    With `prefix_low_at`, a small earlier structure (Low 5, already confirmed three bars later) sits there,
+    so the final structure's Low of 8 is not the lowest Low of the 60 sessions ending at its X.
+    """
+    prefix = [(20.0, 20.2, 19.8, 20.0)] * n_prefix
+    if prefix_low_at is not None:
+        prefix[prefix_low_at : prefix_low_at + 3] = [(6.0, 7.0, 5.0, 6.0), (6.5, 7.0, 6.0, 6.5), (7.0, 12.0, 6.5, 11.5)]
+    rows = [*prefix, *BOTTOM]
+    frame = pd.DataFrame(rows, columns=pd.Index(["Open", "High", "Low", "Close"]), index=pd.date_range("2010-01-04", periods=len(rows), freq="B"))
+    frame["Volume"] = 100.0
+    frame["ATR14"] = 1.0
+    frame["SMA60"] = np.linspace(5.0, 10.5, len(rows)) if sma60 is None else sma60
+    for position in gaps:
+        frame.iloc[position, :4] = np.nan
+    return Bars.from_frame(frame)
+
+
+def test_ls_after_decline_needs_the_structure_low_to_be_the_60_session_lowest() -> None:
+    bars = entry_bars(None)
+    (event,) = entry_rows.scan(bars).events
+    assert event.subtype_id == entry_rows.LS_ID and event.t0 == len(bars) - 1 and detail(event)["low60"] == 8.0
+    assert not entry_rows.near_misses(bars)
+
+
+def test_lp_needs_a_non_lowest_low_close_above_sma60_and_a_rising_sma60() -> None:
+    bars = entry_bars(60)  # a Low of 5 inside the 60 sessions ending at X
+    last = len(bars) - 1
+    (event,) = [e for e in entry_rows.scan(bars).events if e.t0 == last]
+    assert event.subtype_id == entry_rows.LP_ID and detail(event)["low60"] == 5.0 and detail(event)["sma60_rising"] is True
+    misses = [m for m in entry_rows.near_misses(bars) if m.decision_day == last]
+    assert [(m.subtype_id, m.failed_rule) for m in misses] == [(entry_rows.LS_ID, "not_lowest_in_60")]
+
+
+def test_lp_near_misses_name_the_failed_trend_rule() -> None:
+    n = 65 + len(BOTTOM)
+    flat = entry_bars(60, [10.0] * n)
+    last = n - 1
+
+    def at_last(bars: Bars) -> set[tuple[str, str]]:
+        return {(m.subtype_id, m.failed_rule) for m in entry_rows.near_misses(bars) if m.decision_day == last}
+
+    assert not [e for e in entry_rows.scan(flat).events if e.t0 == last]
+    assert at_last(flat) == {(entry_rows.LS_ID, "not_lowest_in_60"), (entry_rows.LP_ID, "sma60_not_rising")}
+    below = entry_bars(60, list(np.linspace(8.0, 12.0, n)))  # rising but Close (11) below SMA60 (12)
+    assert not [e for e in entry_rows.scan(below).events if e.t0 == last]
+    assert (entry_rows.LP_ID, "close_below_sma60") in at_last(below)
+    both_fail = entry_bars(60, list(np.linspace(14.0, 12.0, n)))  # falling and below: two rules fail, so no LP near miss
+    assert entry_rows.LP_ID not in {subtype for subtype, _ in at_last(both_fail)}
+
+
+def reasons_at(scan: Any, day: int) -> dict[str, str]:
+    return {sid: reason for sid, d, reason in scan.unknown_reasons if d == day}
+
+
+def test_a_structure_without_60_earlier_sessions_is_unknown_not_false() -> None:
+    bars = entry_bars(None, n_prefix=40)
+    scan = entry_rows.scan(bars)
+    last = len(bars) - 1
+    assert not scan.events and not entry_rows.near_misses(bars)
+    assert list(scan.states[last]) == [-1, -1]
+    assert reasons_at(scan, last) == dict.fromkeys(entry_rows.SUBTYPES, entry_rows.UNKNOWN_SHORT)
+
+
+def test_a_missing_bar_in_the_60_window_makes_both_rows_unknown() -> None:
+    n = 65 + len(BOTTOM)
+    last = n - 1
+    x = 65 + 1  # the structure low bar of BOTTOM
+    for broken in (x - 59, x - 30, 64):  # first bar of the window, the middle, the last flat bar before the shape
+        for prefix_low_at in (None, 60):
+            bars = entry_bars(prefix_low_at, gaps=(broken,))
+            scan = entry_rows.scan(bars)
+            assert not [e for e in scan.events if e.t0 == last] and not [m for m in entry_rows.near_misses(bars) if m.decision_day == last]
+            assert list(scan.states[last]) == [-1, -1], (broken, prefix_low_at)
+            assert set(reasons_at(scan, last).values()) == {entry_rows.UNKNOWN_GAP}
+    outside = entry_bars(None, gaps=(x - 60,))  # one bar before the window: it does not matter
+    assert [e.subtype_id for e in entry_rows.scan(outside).events if e.t0 == last] == [entry_rows.LS_ID]
+
+
+def test_a_gap_cannot_hide_a_lower_low_so_ls_is_not_reported() -> None:
+    # The Low of 5 sits at bars 60..62; blanking one of them must not turn the structure into a proven LS.
+    clean = entry_bars(60)
+    last = len(clean) - 1
+    assert [e.subtype_id for e in entry_rows.scan(clean).events if e.t0 == last] == [entry_rows.LP_ID]
+    hidden = entry_bars(60, gaps=(60,))
+    scan = entry_rows.scan(hidden)
+    assert not [e for e in scan.events if e.t0 == last] and scan.states[last, 0] == -1 and scan.states[last, 1] == -1
+
+
+def test_missing_sma60_makes_only_lp_unknown_and_keeps_ls_verdicts() -> None:
+    n = 65 + len(BOTTOM)
+    last = n - 1
+    for hole in (last, last - 20):  # SMA60 at t0, SMA60 at t0 - 20
+        sma = list(np.linspace(5.0, 10.5, n))
+        sma[hole] = np.nan
+        lp_case = entry_bars(60, sma)  # not the 60-session lowest: LS is proven false, LP cannot be decided
+        scan = entry_rows.scan(lp_case)
+        assert list(scan.states[last]) == [0, -1] and reasons_at(scan, last) == {entry_rows.LP_ID: entry_rows.UNKNOWN_SMA}
+        assert not [e for e in scan.events if e.t0 == last]
+        assert {m.subtype_id for m in entry_rows.near_misses(lp_case) if m.decision_day == last} == {entry_rows.LS_ID}  # LP is not a near miss
+        ls_case = entry_bars(None, sma)  # lowest: LS stays true whatever the SMA, LP is proven false by exclusion
+        scan = entry_rows.scan(ls_case)
+        assert list(scan.states[last]) == [1, 0] and [e.subtype_id for e in scan.events if e.t0 == last] == [entry_rows.LS_ID]
+
+
+def test_undeterminable_structures_are_never_near_misses_even_on_a_full_walk() -> None:
+    bars = detector_inputs(walk(1))
+    structures = find_structures(bars)
+    scan = entry_rows.scan(bars, structures)
+    unknown = {(sid, day) for sid, day, _ in scan.unknown_reasons}
+    assert unknown, "the walk should contain structures whose 60-session window is incomplete or short"
+    for m in entry_rows.near_misses(bars, structures):
+        assert (m.subtype_id, m.decision_day) not in unknown
+
+
+@pytest.mark.parametrize("seed", [1, 2, 3])
+def test_ls_and_lp_are_mutually_exclusive_and_follow_their_rules(seed: int) -> None:
+    bars = detector_inputs(walk(seed))
+    structures = find_structures(bars)
+    scan = entry_rows.scan(bars, structures)
+    assert not ((scan.states[:, 0] == 1) & (scan.states[:, 1] == 1)).any()
+    ls = {e.t0 for e in scan.events if e.subtype_id == entry_rows.LS_ID}
+    lp = {e.t0 for e in scan.events if e.subtype_id == entry_rows.LP_ID}
+    assert ls and lp and not ls & lp
+    sma, close, low = bars.values("SMA60"), bars.values("Close"), bars.values("Low")
+    by_z = {s.z: s for s in structures.bottoms}
+    for z in ls:
+        assert by_z[z].level <= np.nanmin(low[by_z[z].x - 59 : by_z[z].x + 1])
+    for z in lp:
+        assert by_z[z].level > np.nanmin(low[by_z[z].x - 59 : by_z[z].x + 1])
+        assert close[z] > sma[z] > sma[z - 20]
+    for m in entry_rows.near_misses(bars, structures):
+        assert m.decision_day not in ls or m.subtype_id != entry_rows.LS_ID
+        assert m.decision_day not in lp or m.subtype_id != entry_rows.LP_ID
+
+
+def test_ls_and_lp_events_are_unchanged_when_the_rows_after_t0_are_cut() -> None:
+    prepared = walk(2)
+    bars = detector_inputs(prepared)
+    for event in entry_rows.scan(bars).events:
+        assert event in entry_rows.scan(detector_inputs(prepared.iloc[: event.t0 + 1])).events
+    for miss in entry_rows.near_misses(bars):
+        assert miss in entry_rows.near_misses(detector_inputs(prepared.iloc[: miss.decision_day + 1]))
