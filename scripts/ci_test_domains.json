@@ -107,6 +107,12 @@
             ],
             "tests": ["scripts/tests/test_scheduled_catch_up.py"]
         },
+        "turn_compare": {
+            "paths": [
+                "tasks/20261105-pattern-stops-high-multiples/evidence/turn-compare/*"
+            ],
+            "tests": ["scripts/tests/test_turn_compare_pinned.py"]
+        },
         "owner_hhhl_labels": {
             "paths": [
                 "research_core/owner_hhhl_labels.py",
@@ -597,7 +603,12 @@
             "tests": [
                 "scripts/tests/test_volume_by_price_v1.py",
                 "scripts/tests/test_volume_zone_v1.py"
-            ]
+            ],
+            "consumers": ["volume_terrain"]
+        },
+        "volume_terrain": {
+            "paths": ["research_core/volume_terrain_v1.py"],
+            "tests": ["scripts/tests/test_volume_terrain_v1.py"]
         },
         "multi_timeframe_ma": {
             "paths": [
@@ -1067,10 +1078,12 @@
         "scripts/tests/test_technical_daily_v1.py",
         "scripts/tests/test_tenbagger_drivers_run_v1.py",
         "scripts/tests/test_tenbagger_drivers_v1.py",
+        "scripts/tests/test_turn_compare_pinned.py",
         "scripts/tests/test_validate_hhhl_v4_source.py",
         "scripts/tests/test_verify_opportunity_history.py",
         "scripts/tests/test_verify_published_artifacts.py",
         "scripts/tests/test_volume_by_price_v1.py",
+        "scripts/tests/test_volume_terrain_v1.py",
         "scripts/tests/test_volume_zone_v1.py",
         "scripts/tests/test_windows_viewer_launcher.py",
         "scripts/tests/test_worktree_inventory.py",
