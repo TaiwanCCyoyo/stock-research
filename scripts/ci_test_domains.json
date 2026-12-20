@@ -97,7 +97,8 @@
                 "pattern_scan",
                 "tenbagger_drivers",
                 "momentum_forward_v2",
-                "momentum_forward_v3"
+                "momentum_forward_v3",
+                "volume_terrain"
             ]
         },
         "scheduled_catch_up": {
