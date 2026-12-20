@@ -93,10 +93,14 @@
 
 - 每檔用 `read_adjusted_daily(..., as_of=2026-10-12)` 讀兩個 basis，`Rows.from_prepared(reference 列, permanent 列的 restatement_factor)`，ATR14 用 `atr14` 重算。
 - `eligible`：`pattern_scan_inputs_v1.daily_qualification(...)["base_eligible"]`；`relative_volume`：`VolumeLots ÷ daily_conditions_v1 的 volume20_prior`（次要版本才用）。
-- 每個公司行為整理成 `ActionEvidence`；`unproven = unproven_mask(dates, actions)`。
+- 每個公司行為整理成 `ActionEvidence`；`unproven = unproven_mask(dates, actions)`。依 [V1b 修正](../amendments/2026-12-20-v1b-exchange-tables.md)：
+    - producer 存下的每一版交易所結果表列當一個 `AnnouncementVersion`，`public_on` 設為除權日，`factor` 是那一列的參考價 ÷ 前一日收盤價。
+    - 只要有一版和固定世代的因子不符（相對誤差 > 1e-9），就不放任何版本，這筆記未知。
+    - 沒有存下的列，同樣不放版本。
 - 每段除權日之間用 `as_of=那一段最後一個交易日` 重建 `Rows`，`daily_equivalence` 逐日核對；`known[d]`＝當天檢查沒有不一致，且 `unknown_actions(actions, dates[decision_span(rows, d)], dates[d])` 是空的。
 - 第一階段只呼叫 `scan`，用 `event_counts`、`unknown_reasons` 回報；第二階段先加 exposure 事件，再呼叫 `label_outcomes`。
 
 ## 6. 確認紀錄
 
 - 規則來自 mission（PR #195，已合併）；這張卡的第 3 節是代理預設，專案維護者沒有逐項確認。
+- 2026-12-20 的 [V1b 修正](../amendments/2026-12-20-v1b-exchange-tables.md)只改第 5 節整理 `ActionEvidence` 的方式；模組的判定與合成測試不變。
