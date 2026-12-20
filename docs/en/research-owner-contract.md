@@ -18,12 +18,20 @@ The owner set this standard for backtests and descriptive studies.
   shapes a study tests (patterns, turns, price bands, entry and stop lines) must be
   written out precisely and tested, because small definition changes move the
   judgment a lot. Review them at that level of detail.
-- **Corporate actions are simplified unless they are the study's subject.**
-  Ex-dividend, capital-reduction and split handling (when each factor became known,
-  which announcement version stood, rebuild checks between ex-dates) is not the
-  experimental axis. Use the maintained adjusted prices as they are, record the
-  generation read, and disclose the approximation and its plausible impact. Do not
-  stop a study, mark decisions unknown, or build evidence chains over it.
+- **Corporate actions are simplified by default.** Unless a study is about corporate
+  actions, it does not reconstruct their announcement history action by action (when
+  each factor became known, which announcement version stood, rebuild checks between
+  ex-dates). Use the maintained adjusted prices, record the generation read, and
+  disclose the approximation and its plausible impact.
+- **Check before relying on it where it could matter.** When concrete evidence or a
+  reasonable concern shows the simplification could change the shapes found, the
+  sample, feasibility or a main conclusion (for example, a band and the prices
+  compared with it ending up on different scales across a split), first run the
+  smallest sufficient impact check. A material problem found that way can still block
+  the study.
+- **Registered rules stand until amended.** This standard does not change any
+  study's registered rules or thresholds by itself; a study adopts it through its own
+  amendment.
 - **Unchanged.** Decision timing of prices, survivor and membership coverage and
   truthful missingness still apply. Account backtests still carry the economic
   effect of corporate actions through adjusted prices or the cash model (the
