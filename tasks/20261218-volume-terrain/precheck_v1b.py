@@ -4,8 +4,10 @@ Read-only. Two parts, neither of which reads an outcome:
 
 1. Every corporate action of the PR17 universe with an ex-date in the study window is matched to
    the announcement versions the producer saved at the time: its raw snapshot files of the
-   TWSE/TPEx result tables. A file's modification time is when its current content was written,
-   so a version counts as public from the first session whose 13:30 close comes after that time.
+   TWSE/TPEx result tables. A file's modification time is the time source: read as Asia/Taipei
+   (fixed UTC+08:00, `volume_terrain_v1.capture_time`, whatever the host's time zone), a version
+   counts as public from the first session whose 13:30 close comes after it. Whether backups,
+   restores or copies kept each file's original write time is not verified.
    The factor of a version is reference price / previous close from that file, the same formula
    the producer's `price_factor` uses, compared with the fixed generation's factor (relative error
    <= 1e-9). `fetched_at`, `source`, `factor_method` and `evidence_status` are not evidence.
@@ -48,7 +50,6 @@ from research_core.strength_flags_run_v1 import representative_codes
 LOGGER = logging.getLogger("volume_terrain.precheck")
 START = cast(pd.Timestamp, pd.Timestamp("2010-01-04"))
 CUTOFF = cast(pd.Timestamp, pd.Timestamp("2026-10-12"))
-CLOSE_HOUR, CLOSE_MINUTE = 13, 30
 SCORING_FIRST_YEAR = vt.FIRST_YEAR
 
 # folder -> (date field, code field, previous-close field, reference-price field), each a list of accepted names
@@ -113,7 +114,7 @@ def read_snapshots(raw_root: Path) -> tuple[list[Seen], dict[str, Any]]:
         rows = unreadable = 0
         captures = []
         for path in files:
-            captured = datetime.fromtimestamp(path.stat().st_mtime)
+            captured = vt.capture_time(path.stat().st_mtime)
             captures.append(captured)
             payload = json.loads(path.read_text(encoding="utf-8"))
             for fields, data in _tables(payload):
@@ -143,10 +144,8 @@ def read_snapshots(raw_root: Path) -> tuple[list[Seen], dict[str, Any]]:
 
 
 def session_of(captured: datetime, sessions: pd.DatetimeIndex) -> pd.Timestamp | None:
-    """First session whose 13:30 close comes after `captured`; None past the calendar."""
-    after_close = (captured.hour, captured.minute) >= (CLOSE_HOUR, CLOSE_MINUTE)
-    position = _position(sessions, np.datetime64(captured.date(), "ns"), "right" if after_close else "left")
-    return _at(sessions, position) if position < len(sessions) else None
+    """First session whose 13:30 Asia/Taipei close comes after `captured`; None past the calendar."""
+    return vt.public_session(captured, sessions)
 
 
 def _position(index: pd.DatetimeIndex, value: np.datetime64 | pd.Timestamp, side: str = "left") -> int:
@@ -507,6 +506,11 @@ def main() -> None:
             "scan": not (args.classify_only or args.no_scan),
             "actions_file": str(generation_dir / "actions.parquet"),
             "public_from": "first session whose 13:30 close follows the snapshot file's modification time",
+            "capture_clock": {
+                "time_source": "snapshot file st_mtime",
+                "timezone": "Asia/Taipei, fixed UTC+08:00 (live_producer.PRODUCER_TZ), independent of the host",
+                "write_provenance": "not verified: backups, restores or copies may not have kept the original write time",
+            },
         },
         inputs=inputs,
         results={"summary": summary_path, "action_evidence": args.out / "action_evidence.csv"},
