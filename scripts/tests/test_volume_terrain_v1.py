@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from typing import cast
 
 import numpy as np
@@ -472,6 +473,34 @@ def test_only_the_version_standing_at_the_decision_counts() -> None:
     assert not vt.action_known(vt.ActionEvidence(dates[10], 0.0, (vt.AnnouncementVersion(dates[5], 0.95),)), dates[25])
     assert not vt.action_known(vt.ActionEvidence(dates[10], 0.95, (vt.AnnouncementVersion(dates[5], np.nan),)), dates[25])
     assert vt.unproven_mask(pd.DatetimeIndex(dates), [corrected]).tolist() == [day == 10 for day in range(30)]
+
+
+def test_a_snapshot_time_is_read_on_the_taipei_clock_whatever_the_host() -> None:
+    # 2026-07-02 06:00 UTC is 14:00 in Taipei: after that day's close, so the version counts from the
+    # next session. A host on UTC that read the time as local would put it before the close.
+    epoch = datetime(2026, 7, 2, 6, 0, tzinfo=timezone.utc).timestamp()
+    assert vt.capture_time(epoch) == datetime(2026, 7, 2, 14, 0)
+    assert vt.capture_time(epoch - 31 * 60) == datetime(2026, 7, 2, 13, 29)
+    sessions = pd.DatetimeIndex(["2026-07-01", "2026-07-02", "2026-07-03", "2026-07-06"])
+    assert vt.public_session(vt.capture_time(epoch), sessions) == pd.Timestamp("2026-07-03")
+    assert vt.public_session(datetime(2026, 7, 2, 6, 0, tzinfo=timezone.utc), sessions) == pd.Timestamp("2026-07-03")
+
+
+@pytest.mark.parametrize(
+    ("captured", "public"),
+    [
+        (datetime(2026, 7, 2, 9, 0), "2026-07-02"),  # before the close: that session
+        (datetime(2026, 7, 2, 13, 29, 59), "2026-07-02"),
+        (datetime(2026, 7, 2, 13, 30), "2026-07-06"),  # at the close counts as after; 07-03 is a holiday
+        (datetime(2026, 7, 2, 18, 10), "2026-07-06"),
+        (datetime(2026, 7, 3, 10, 0), "2026-07-06"),  # on the holiday, even before 13:30
+        (datetime(2026, 7, 4, 10, 0), "2026-07-06"),  # on a Saturday
+        (datetime(2026, 7, 6, 13, 30), None),  # past the calendar
+    ],
+)
+def test_a_version_counts_from_the_first_session_closing_after_its_capture(captured: datetime, public: str | None) -> None:
+    sessions = pd.DatetimeIndex(["2026-07-01", "2026-07-02", "2026-07-06"])  # 07-03 (Friday) is not a session
+    assert vt.public_session(captured, sessions) == (None if public is None else pd.Timestamp(public))
 
 
 def test_same_last_15_bars_with_a_different_break_give_a_different_atr() -> None:
