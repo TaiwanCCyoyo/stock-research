@@ -29,7 +29,9 @@ from __future__ import annotations
 from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Any
+from datetime import datetime
+from datetime import time as clock_time
+from typing import Any, cast
 
 import numpy as np
 import pandas as pd
@@ -37,6 +39,7 @@ from numpy.typing import ArrayLike, NDArray
 
 from research_core import technical_daily_v1
 from research_core import volume_by_price_v1 as vbp
+from research_core.live_producer import PRODUCER_TZ
 
 DEFINITION_ID = "volume-terrain.v1"
 UP, DOWN = 1, -1
@@ -47,6 +50,7 @@ HORIZON = 5
 CONTINUATION_ATR = 1.0
 VELOCITY_LAG = 3
 REL_TOL = 1e-9
+SESSION_CLOSE = clock_time(13, 30)  # TWSE/TPEx regular-session close, Asia/Taipei
 
 FIRST_YEAR, LAST_YEAR = 2014, 2026
 GAP = HORIZON
@@ -728,6 +732,29 @@ class ActionEvidence:
     ex_date: pd.Timestamp
     factor: float
     versions: tuple[AnnouncementVersion, ...] = ()
+
+
+def capture_time(epoch_seconds: float) -> datetime:
+    """Asia/Taipei wall-clock time (naive) of a POSIX timestamp, such as a snapshot file's modification time.
+
+    The offset is the fixed UTC+08:00 of `live_producer.PRODUCER_TZ` (Taiwan keeps no daylight saving), so the
+    answer depends neither on the host's time zone nor on an OS time-zone database.
+    """
+    return datetime.fromtimestamp(epoch_seconds, tz=PRODUCER_TZ).replace(tzinfo=None)
+
+
+def public_session(captured: datetime, sessions: pd.DatetimeIndex) -> pd.Timestamp | None:
+    """First session whose 13:30 Asia/Taipei close comes after `captured`; None past the calendar.
+
+    `captured` is a naive Asia/Taipei wall-clock time (`capture_time`) or an aware time. A capture at or after
+    13:30 on a session, or on any day that is not a session, counts from the next session.
+    """
+    if captured.tzinfo is not None:
+        captured = captured.astimezone(PRODUCER_TZ).replace(tzinfo=None)
+    after_close = captured.time() >= SESSION_CLOSE
+    days = sessions.to_numpy(dtype="datetime64[ns]")
+    position = int(np.searchsorted(days, np.datetime64(captured.date(), "ns"), side="right" if after_close else "left"))
+    return cast(pd.Timestamp, sessions[position]) if position < len(sessions) else None
 
 
 def _day(value: pd.Timestamp | np.datetime64) -> np.datetime64:
