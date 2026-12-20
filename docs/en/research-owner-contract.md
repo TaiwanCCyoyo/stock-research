@@ -3,11 +3,32 @@
 Recorded 2026-09-06; objective wording reconciled on 2026-09-08 at the owner's request.
 Latest prospective direction/manual-execution clarification: 2026-10-04, below;
 the revised App goal was applied and resumed on 2026-10-05.
+Precision standard for shape formulas and corporate actions: 2026-12-20, below.
 This is prospective research authority, not a revision of past preregistrations or a
 claim that a strategy passed. Read the current [goal text](research-goal.md), the
 [research foundation](research-foundation.md), historical `research-objective.md`,
 and the next task's mission. The new goal preserves the remaining numerical demands;
 measurement definitions still need prospective finalization before evaluation.
+
+## Precision where the judgment is made — 2026-12-20
+
+The owner set this standard for backtests and descriptive studies.
+
+- **Shape formulas must be exact.** The mathematical definitions of the candlestick
+  shapes a study tests (patterns, turns, price bands, entry and stop lines) must be
+  written out precisely and tested, because small definition changes move the
+  judgment a lot. Review them at that level of detail.
+- **Corporate actions are simplified unless they are the study's subject.**
+  Ex-dividend, capital-reduction and split handling (when each factor became known,
+  which announcement version stood, rebuild checks between ex-dates) is not the
+  experimental axis. Use the maintained adjusted prices as they are, record the
+  generation read, and disclose the approximation and its plausible impact. Do not
+  stop a study, mark decisions unknown, or build evidence chains over it.
+- **Unchanged.** Decision timing of prices, survivor and membership coverage and
+  truthful missingness still apply. Account backtests still carry the economic
+  effect of corporate actions through adjusted prices or the cash model (the
+  "corporate economic effects" of the 2026-09-09 update below); only proving when
+  each factor was known is relaxed.
 
 ## Goal resumption and artifact reuse — 2026-10-05
 
