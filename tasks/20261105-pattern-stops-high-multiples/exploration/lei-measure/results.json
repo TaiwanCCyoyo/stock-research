@@ -1121,6 +1121,477 @@
    "ref_ok": true
   },
   {
+   "id": "B8",
+   "checks": "top 2B: mirror of B1, all 18 top cells",
+   "expect": {
+    "two_b:2B_top_strict_bc3_ca2": [
+     76
+    ],
+    "two_b:2B_top_strict_bc3_ca3": [
+     76
+    ],
+    "two_b:2B_top_strict_bc3_ca5": [
+     76
+    ],
+    "two_b:2B_top_strict_bc5_ca2": [
+     76
+    ],
+    "two_b:2B_top_strict_bc5_ca3": [
+     76
+    ],
+    "two_b:2B_top_strict_bc5_ca5": [
+     76
+    ],
+    "two_b:2B_top_strict_bc10_ca2": [
+     76
+    ],
+    "two_b:2B_top_strict_bc10_ca3": [
+     76
+    ],
+    "two_b:2B_top_strict_bc10_ca5": [
+     76
+    ],
+    "two_b:2B_top_loose_bc3_ca2": [
+     76
+    ],
+    "two_b:2B_top_loose_bc3_ca3": [
+     76
+    ],
+    "two_b:2B_top_loose_bc3_ca5": [
+     76
+    ],
+    "two_b:2B_top_loose_bc5_ca2": [
+     76
+    ],
+    "two_b:2B_top_loose_bc5_ca3": [
+     76
+    ],
+    "two_b:2B_top_loose_bc5_ca5": [
+     76
+    ],
+    "two_b:2B_top_loose_bc10_ca2": [
+     76
+    ],
+    "two_b:2B_top_loose_bc10_ca3": [
+     76
+    ],
+    "two_b:2B_top_loose_bc10_ca5": [
+     76
+    ]
+   },
+   "lei": {
+    "two_b:2B_top_strict_bc3_ca2": [
+     76
+    ],
+    "two_b:2B_top_strict_bc3_ca3": [
+     76
+    ],
+    "two_b:2B_top_strict_bc3_ca5": [
+     76
+    ],
+    "two_b:2B_top_strict_bc5_ca2": [
+     76
+    ],
+    "two_b:2B_top_strict_bc5_ca3": [
+     76
+    ],
+    "two_b:2B_top_strict_bc5_ca5": [
+     76
+    ],
+    "two_b:2B_top_strict_bc10_ca2": [
+     76
+    ],
+    "two_b:2B_top_strict_bc10_ca3": [
+     76
+    ],
+    "two_b:2B_top_strict_bc10_ca5": [
+     76
+    ],
+    "two_b:2B_top_loose_bc3_ca2": [
+     76
+    ],
+    "two_b:2B_top_loose_bc3_ca3": [
+     76
+    ],
+    "two_b:2B_top_loose_bc3_ca5": [
+     76
+    ],
+    "two_b:2B_top_loose_bc5_ca2": [
+     76
+    ],
+    "two_b:2B_top_loose_bc5_ca3": [
+     76
+    ],
+    "two_b:2B_top_loose_bc5_ca5": [
+     76
+    ],
+    "two_b:2B_top_loose_bc10_ca2": [
+     76
+    ],
+    "two_b:2B_top_loose_bc10_ca3": [
+     76
+    ],
+    "two_b:2B_top_loose_bc10_ca5": [
+     76
+    ]
+   },
+   "ref": {
+    "two_b:2B_top_strict_bc3_ca2": [
+     76
+    ],
+    "two_b:2B_top_strict_bc3_ca3": [
+     76
+    ],
+    "two_b:2B_top_strict_bc3_ca5": [
+     76
+    ],
+    "two_b:2B_top_strict_bc5_ca2": [
+     76
+    ],
+    "two_b:2B_top_strict_bc5_ca3": [
+     76
+    ],
+    "two_b:2B_top_strict_bc5_ca5": [
+     76
+    ],
+    "two_b:2B_top_strict_bc10_ca2": [
+     76
+    ],
+    "two_b:2B_top_strict_bc10_ca3": [
+     76
+    ],
+    "two_b:2B_top_strict_bc10_ca5": [
+     76
+    ],
+    "two_b:2B_top_loose_bc3_ca2": [
+     76
+    ],
+    "two_b:2B_top_loose_bc3_ca3": [
+     76
+    ],
+    "two_b:2B_top_loose_bc3_ca5": [
+     76
+    ],
+    "two_b:2B_top_loose_bc5_ca2": [
+     76
+    ],
+    "two_b:2B_top_loose_bc5_ca3": [
+     76
+    ],
+    "two_b:2B_top_loose_bc5_ca5": [
+     76
+    ],
+    "two_b:2B_top_loose_bc10_ca2": [
+     76
+    ],
+    "two_b:2B_top_loose_bc10_ca3": [
+     76
+    ],
+    "two_b:2B_top_loose_bc10_ca5": [
+     76
+    ]
+   },
+   "lei_ok": true,
+   "ref_ok": true
+  },
+  {
+   "id": "B9",
+   "checks": "2B: the bar after C is missing, so every cell is unknown on that bar and none is an event",
+   "expect": {
+    "two_b:2B_bottom_strict_bc3_ca2": [],
+    "two_b:2B_bottom_strict_bc3_ca3": [],
+    "two_b:2B_bottom_strict_bc3_ca5": [],
+    "two_b:2B_bottom_strict_bc5_ca2": [],
+    "two_b:2B_bottom_strict_bc5_ca3": [],
+    "two_b:2B_bottom_strict_bc5_ca5": [],
+    "two_b:2B_bottom_strict_bc10_ca2": [],
+    "two_b:2B_bottom_strict_bc10_ca3": [],
+    "two_b:2B_bottom_strict_bc10_ca5": [],
+    "two_b:2B_bottom_loose_bc3_ca2": [],
+    "two_b:2B_bottom_loose_bc3_ca3": [],
+    "two_b:2B_bottom_loose_bc3_ca5": [],
+    "two_b:2B_bottom_loose_bc5_ca2": [],
+    "two_b:2B_bottom_loose_bc5_ca3": [],
+    "two_b:2B_bottom_loose_bc5_ca5": [],
+    "two_b:2B_bottom_loose_bc10_ca2": [],
+    "two_b:2B_bottom_loose_bc10_ca3": [],
+    "two_b:2B_bottom_loose_bc10_ca5": [],
+    "unknown2b:2B_bottom_strict_bc3_ca2": [
+     76
+    ],
+    "unknown2b:2B_bottom_strict_bc3_ca3": [
+     76
+    ],
+    "unknown2b:2B_bottom_strict_bc3_ca5": [
+     76
+    ],
+    "unknown2b:2B_bottom_strict_bc5_ca2": [
+     76
+    ],
+    "unknown2b:2B_bottom_strict_bc5_ca3": [
+     76
+    ],
+    "unknown2b:2B_bottom_strict_bc5_ca5": [
+     76
+    ],
+    "unknown2b:2B_bottom_strict_bc10_ca2": [
+     76
+    ],
+    "unknown2b:2B_bottom_strict_bc10_ca3": [
+     76
+    ],
+    "unknown2b:2B_bottom_strict_bc10_ca5": [
+     76
+    ],
+    "unknown2b:2B_bottom_loose_bc3_ca2": [
+     76
+    ],
+    "unknown2b:2B_bottom_loose_bc3_ca3": [
+     76
+    ],
+    "unknown2b:2B_bottom_loose_bc3_ca5": [
+     76
+    ],
+    "unknown2b:2B_bottom_loose_bc5_ca2": [
+     76
+    ],
+    "unknown2b:2B_bottom_loose_bc5_ca3": [
+     76
+    ],
+    "unknown2b:2B_bottom_loose_bc5_ca5": [
+     76
+    ],
+    "unknown2b:2B_bottom_loose_bc10_ca2": [
+     76
+    ],
+    "unknown2b:2B_bottom_loose_bc10_ca3": [
+     76
+    ],
+    "unknown2b:2B_bottom_loose_bc10_ca5": [
+     76
+    ]
+   },
+   "lei": {
+    "two_b:2B_bottom_strict_bc3_ca2": [],
+    "two_b:2B_bottom_strict_bc3_ca3": [],
+    "two_b:2B_bottom_strict_bc3_ca5": [],
+    "two_b:2B_bottom_strict_bc5_ca2": [],
+    "two_b:2B_bottom_strict_bc5_ca3": [],
+    "two_b:2B_bottom_strict_bc5_ca5": [],
+    "two_b:2B_bottom_strict_bc10_ca2": [],
+    "two_b:2B_bottom_strict_bc10_ca3": [],
+    "two_b:2B_bottom_strict_bc10_ca5": [],
+    "two_b:2B_bottom_loose_bc3_ca2": [],
+    "two_b:2B_bottom_loose_bc3_ca3": [],
+    "two_b:2B_bottom_loose_bc3_ca5": [],
+    "two_b:2B_bottom_loose_bc5_ca2": [],
+    "two_b:2B_bottom_loose_bc5_ca3": [],
+    "two_b:2B_bottom_loose_bc5_ca5": [],
+    "two_b:2B_bottom_loose_bc10_ca2": [],
+    "two_b:2B_bottom_loose_bc10_ca3": [],
+    "two_b:2B_bottom_loose_bc10_ca5": [],
+    "unknown2b:2B_bottom_strict_bc3_ca2": [
+     76
+    ],
+    "unknown2b:2B_bottom_strict_bc3_ca3": [
+     76
+    ],
+    "unknown2b:2B_bottom_strict_bc3_ca5": [
+     76
+    ],
+    "unknown2b:2B_bottom_strict_bc5_ca2": [
+     76
+    ],
+    "unknown2b:2B_bottom_strict_bc5_ca3": [
+     76
+    ],
+    "unknown2b:2B_bottom_strict_bc5_ca5": [
+     76
+    ],
+    "unknown2b:2B_bottom_strict_bc10_ca2": [
+     76
+    ],
+    "unknown2b:2B_bottom_strict_bc10_ca3": [
+     76
+    ],
+    "unknown2b:2B_bottom_strict_bc10_ca5": [
+     76
+    ],
+    "unknown2b:2B_bottom_loose_bc3_ca2": [
+     76
+    ],
+    "unknown2b:2B_bottom_loose_bc3_ca3": [
+     76
+    ],
+    "unknown2b:2B_bottom_loose_bc3_ca5": [
+     76
+    ],
+    "unknown2b:2B_bottom_loose_bc5_ca2": [
+     76
+    ],
+    "unknown2b:2B_bottom_loose_bc5_ca3": [
+     76
+    ],
+    "unknown2b:2B_bottom_loose_bc5_ca5": [
+     76
+    ],
+    "unknown2b:2B_bottom_loose_bc10_ca2": [
+     76
+    ],
+    "unknown2b:2B_bottom_loose_bc10_ca3": [
+     76
+    ],
+    "unknown2b:2B_bottom_loose_bc10_ca5": [
+     76
+    ]
+   },
+   "ref": {
+    "two_b:2B_bottom_strict_bc3_ca2": [],
+    "two_b:2B_bottom_strict_bc3_ca3": [],
+    "two_b:2B_bottom_strict_bc3_ca5": [],
+    "two_b:2B_bottom_strict_bc5_ca2": [],
+    "two_b:2B_bottom_strict_bc5_ca3": [],
+    "two_b:2B_bottom_strict_bc5_ca5": [],
+    "two_b:2B_bottom_strict_bc10_ca2": [],
+    "two_b:2B_bottom_strict_bc10_ca3": [],
+    "two_b:2B_bottom_strict_bc10_ca5": [],
+    "two_b:2B_bottom_loose_bc3_ca2": [],
+    "two_b:2B_bottom_loose_bc3_ca3": [],
+    "two_b:2B_bottom_loose_bc3_ca5": [],
+    "two_b:2B_bottom_loose_bc5_ca2": [],
+    "two_b:2B_bottom_loose_bc5_ca3": [],
+    "two_b:2B_bottom_loose_bc5_ca5": [],
+    "two_b:2B_bottom_loose_bc10_ca2": [],
+    "two_b:2B_bottom_loose_bc10_ca3": [],
+    "two_b:2B_bottom_loose_bc10_ca5": [],
+    "unknown2b:2B_bottom_strict_bc3_ca2": [
+     76
+    ],
+    "unknown2b:2B_bottom_strict_bc3_ca3": [
+     76
+    ],
+    "unknown2b:2B_bottom_strict_bc3_ca5": [
+     76
+    ],
+    "unknown2b:2B_bottom_strict_bc5_ca2": [
+     76
+    ],
+    "unknown2b:2B_bottom_strict_bc5_ca3": [
+     76
+    ],
+    "unknown2b:2B_bottom_strict_bc5_ca5": [
+     76
+    ],
+    "unknown2b:2B_bottom_strict_bc10_ca2": [
+     76
+    ],
+    "unknown2b:2B_bottom_strict_bc10_ca3": [
+     76
+    ],
+    "unknown2b:2B_bottom_strict_bc10_ca5": [
+     76
+    ],
+    "unknown2b:2B_bottom_loose_bc3_ca2": [
+     76
+    ],
+    "unknown2b:2B_bottom_loose_bc3_ca3": [
+     76
+    ],
+    "unknown2b:2B_bottom_loose_bc3_ca5": [
+     76
+    ],
+    "unknown2b:2B_bottom_loose_bc5_ca2": [
+     76
+    ],
+    "unknown2b:2B_bottom_loose_bc5_ca3": [
+     76
+    ],
+    "unknown2b:2B_bottom_loose_bc5_ca5": [
+     76
+    ],
+    "unknown2b:2B_bottom_loose_bc10_ca2": [
+     76
+    ],
+    "unknown2b:2B_bottom_loose_bc10_ca3": [
+     76
+    ],
+    "unknown2b:2B_bottom_loose_bc10_ca5": [
+     76
+    ]
+   },
+   "lei_ok": true,
+   "ref_ok": true
+  },
+  {
+   "id": "E1",
+   "checks": "LS and LP are unknown when fewer than 60 sessions end at X",
+   "expect": {
+    "bottoms": [
+     [
+      40,
+      42,
+      99.0
+     ]
+    ],
+    "ls": [],
+    "lp": [],
+    "rows_unknown": [
+     [
+      "LP_uptrend_pullback",
+      42
+     ],
+     [
+      "LS_bottom_after_decline",
+      42
+     ]
+    ]
+   },
+   "lei": {
+    "bottoms": [
+     [
+      40,
+      42,
+      99.0
+     ]
+    ],
+    "ls": [],
+    "lp": [],
+    "rows_unknown": [
+     [
+      "LP_uptrend_pullback",
+      42
+     ],
+     [
+      "LS_bottom_after_decline",
+      42
+     ]
+    ]
+   },
+   "ref": {
+    "bottoms": [
+     [
+      40,
+      42,
+      99.0
+     ]
+    ],
+    "ls": [],
+    "lp": [],
+    "rows_unknown": [
+     [
+      "LP_uptrend_pullback",
+      42
+     ],
+     [
+      "LS_bottom_after_decline",
+      42
+     ]
+    ]
+   },
+   "lei_ok": true,
+   "ref_ok": true
+  },
+  {
    "id": "W1",
    "checks": "W bottom: L1 95, neckline 100, L2 96, first close above 100",
    "expect": {
@@ -1179,38 +1650,132 @@
   }
  ],
  "random": {
-  "walks": 300,
-  "length": 1500,
-  "seed": 20261221,
-  "gap_prob": 0.002,
-  "tick": 0.05,
-  "totals": {
-   "bottoms_ref": 42884,
-   "bottoms_lei": 42884,
-   "bottoms_only_ref": 0,
-   "bottoms_only_lei": 0,
-   "tops_ref": 43251,
-   "tops_lei": 43251,
-   "tops_only_ref": 0,
-   "tops_only_lei": 0,
-   "ls_ref": 6998,
-   "ls_lei": 6998,
-   "ls_only_ref": 0,
-   "ls_only_lei": 0,
-   "lp_ref": 17054,
-   "lp_lei": 17054,
-   "lp_only_ref": 0,
-   "lp_only_lei": 0,
-   "lw_ref": 9068,
-   "lw_lei": 9068,
-   "lw_only_ref": 0,
-   "lw_only_lei": 0,
-   "two_b_ref": 85673,
-   "two_b_lei": 85673,
-   "invalid_compared": 86135,
-   "invalid_differ": 0
+  "base": {
+   "walks": 300,
+   "length": 1500,
+   "seed": 20261221,
+   "drifts": [
+    -0.003,
+    -0.001,
+    0.0,
+    0.001,
+    0.003
+   ],
+   "gap_prob": 0.002,
+   "tick": 0.05,
+   "totals": {
+    "bottoms.lei": 42884,
+    "bottoms.n_only_lei": 0,
+    "bottoms.n_only_ref": 0,
+    "bottoms.ref": 42884,
+    "events.2B_bottom": 85673,
+    "events.2B_bottom_dev": 221,
+    "events.2B_top": 88842,
+    "exercised.2B_bottom_days_with_several_A": 5418,
+    "exercised.2B_top_days_with_several_A": 5071,
+    "exercised.LW_days_with_several_chains": 8754,
+    "invalid_at.compared": 86135,
+    "invalid_at.differ": 0,
+    "lp.lei": 17054,
+    "lp.n_only_lei": 0,
+    "lp.n_only_ref": 0,
+    "lp.ref": 17054,
+    "ls.lei": 6998,
+    "ls.n_only_lei": 0,
+    "ls.n_only_ref": 0,
+    "ls.ref": 6998,
+    "lw.lei": 9068,
+    "lw.n_anchor_differ": 0,
+    "lw.n_only_lei": 0,
+    "lw.n_only_ref": 0,
+    "lw.ref": 9068,
+    "lw_unknown.lei": 5825,
+    "lw_unknown.n_only_lei": 0,
+    "lw_unknown.n_only_ref": 0,
+    "lw_unknown.ref": 5825,
+    "rows_unknown.lei": 10805,
+    "rows_unknown.n_only_lei": 0,
+    "rows_unknown.n_only_ref": 0,
+    "rows_unknown.ref": 10805,
+    "tops.lei": 43251,
+    "tops.n_only_lei": 0,
+    "tops.n_only_ref": 0,
+    "tops.ref": 43251,
+    "two_b.lei": 174736,
+    "two_b.n_anchor_differ": 0,
+    "two_b.n_only_lei": 0,
+    "two_b.n_only_ref": 0,
+    "two_b.ref": 174736,
+    "two_b_unknown.lei": 933,
+    "two_b_unknown.n_only_lei": 0,
+    "two_b_unknown.n_only_ref": 0,
+    "two_b_unknown.ref": 933
+   },
+   "examples": []
   },
-  "examples": []
+  "deep_decline": {
+   "walks": 100,
+   "length": 1500,
+   "seed": 20261222,
+   "drifts": [
+    -0.008,
+    -0.005,
+    -0.002,
+    0.0,
+    0.002
+   ],
+   "gap_prob": 0.002,
+   "tick": 0.05,
+   "totals": {
+    "bottoms.lei": 8350,
+    "bottoms.n_only_lei": 0,
+    "bottoms.n_only_ref": 0,
+    "bottoms.ref": 8350,
+    "events.2B_bottom": 16131,
+    "events.2B_bottom_dev": 627,
+    "events.2B_top": 13804,
+    "exercised.2B_bottom_days_with_several_A": 678,
+    "exercised.2B_top_days_with_several_A": 897,
+    "exercised.LW_days_with_several_chains": 1047,
+    "invalid_at.compared": 19332,
+    "invalid_at.differ": 0,
+    "lp.lei": 2482,
+    "lp.n_only_lei": 0,
+    "lp.n_only_ref": 0,
+    "lp.ref": 2482,
+    "ls.lei": 2253,
+    "ls.n_only_lei": 0,
+    "ls.n_only_ref": 0,
+    "ls.ref": 2253,
+    "lw.lei": 1108,
+    "lw.n_anchor_differ": 0,
+    "lw.n_only_lei": 0,
+    "lw.n_only_ref": 0,
+    "lw.ref": 1108,
+    "lw_unknown.lei": 683,
+    "lw_unknown.n_only_lei": 0,
+    "lw_unknown.n_only_ref": 0,
+    "lw_unknown.ref": 683,
+    "rows_unknown.lei": 2496,
+    "rows_unknown.n_only_lei": 0,
+    "rows_unknown.n_only_ref": 0,
+    "rows_unknown.ref": 2496,
+    "tops.lei": 10982,
+    "tops.n_only_lei": 0,
+    "tops.n_only_ref": 0,
+    "tops.ref": 10982,
+    "two_b.lei": 30562,
+    "two_b.n_anchor_differ": 0,
+    "two_b.n_only_lei": 0,
+    "two_b.n_only_ref": 0,
+    "two_b.ref": 30562,
+    "two_b_unknown.lei": 209,
+    "two_b_unknown.n_only_lei": 0,
+    "two_b_unknown.n_only_ref": 0,
+    "two_b_unknown.ref": 209
+   },
+   "examples": []
+  }
  },
  "false_alarms": {
   "suite": "fresh",
@@ -1374,5 +1939,5 @@
   "lag_median_hits": 3.0,
   "lag_median_false": 3.0
  },
- "seconds": 745.8
+ "seconds": 1756.9
 }

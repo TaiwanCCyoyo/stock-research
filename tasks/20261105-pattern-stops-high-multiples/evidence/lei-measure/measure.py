@@ -77,77 +77,89 @@ def arrays(bars: Any) -> tuple[np.ndarray, ...]:
 
 # ---------------------------------------------------------------- what #177 says
 
+TWO_B_KEYS = ("a_x", "a_z", "a_level", "b", "b_price", "c", "c_price", "reclaim")
+LW_KEYS = ("l1_x", "l1_z", "t_x", "t_z", "l2_x", "l2_z", "neckline")
+SETS = ("bottoms", "tops", "ls", "lp", "rows_unknown", "two_b_unknown", "lw_unknown")
+MAPS = ("two_b", "lw")
+
+
+def _pick(details: tuple[tuple[str, Any], ...], keys: tuple[str, ...]) -> tuple[float, ...]:
+    d = dict(details)
+    return tuple(float(d[k]) for k in keys)
+
 
 def lei_view(bars: Any, m: dict[str, Any]) -> dict[str, Any]:
     ss = m["structure"].find_structures(bars)
     rows = m["rows"].scan(bars, ss)
-    two = m["two_b"].scan(bars, "bottom", ss)
+    two: dict[tuple[str, int], tuple[float, ...]] = {}
+    two_unknown: set[tuple[str, int]] = set()
+    for side in ("bottom", "top"):
+        scan = m["two_b"].scan(bars, side, ss)
+        for e in scan.events:
+            two[(e.subtype_id, int(e.t0))] = _pick(e.details, TWO_B_KEYS)
+        two_unknown |= {(sid, int(day)) for sid, day, _ in scan.unknown_reasons}
     w = m["w"].scan(bars, ss)
-    plain: dict[str, set[int]] = {}
-    for e in two.events:
-        if not e.subtype_id.endswith("_dev"):
-            plain.setdefault(e.subtype_id, set()).add(int(e.t0))
     return {
         "bottoms": {(s.x, s.y, s.z, s.level) for s in ss.bottoms},
         "tops": {(s.x, s.y, s.z, s.level) for s in ss.tops},
         "invalid": {(s.side, s.z): s.invalid_at for s in (*ss.bottoms, *ss.tops)},
         "ls": {int(e.t0) for e in rows.events if e.subtype_id == m["rows"].LS_ID},
         "lp": {int(e.t0) for e in rows.events if e.subtype_id == m["rows"].LP_ID},
-        "two_b": plain,
-        "lw": {int(e.t0) for e in w.events},
+        "rows_unknown": {(sid, int(day)) for sid, day, _ in rows.unknown_reasons},
+        "two_b": two,
+        "two_b_unknown": two_unknown,
+        "lw": {int(e.t0): _pick(e.details, LW_KEYS) for e in w.events},
+        "lw_unknown": {int(day) for _, day, _ in w.unknown_reasons},
     }
 
 
 def ref_view(bars: Any) -> dict[str, Any]:
     h, lo, c, atr, sma60, valid = arrays(bars)
-    bots = ref.bottoms(h, lo, atr, valid)
-    tps = ref.tops(h, lo, atr, valid)
-    rank = ref.kept_rank(ref.kept_mask(h, lo, valid))
-    kinds = {s.z: ref.ls_lp(s, lo, c, sma60, valid) for s in bots}
-    return {
-        "bottoms": {(s.x, s.y, s.z, s.level) for s in bots},
-        "tops": {(s.x, s.y, s.z, s.level) for s in tps},
-        "invalid": {
-            **{("bottom", s.z): ref.first_close_beyond(c, s.z + 1, s.level, True) for s in bots},
-            **{("top", s.z): ref.first_close_beyond(c, s.z + 1, s.level, False) for s in tps},
-        },
-        "ls": {z for z, k in kinds.items() if k == "LS"},
-        "lp": {z for z, k in kinds.items() if k == "LP"},
-        "two_b": ref.two_b_bottom_days(h, lo, c, atr, valid, bots, tps, rank),
-        "lw": ref.w_bottom_days(lo, c, valid, bots, tps, rank),
-    }
+    return ref.view(h, lo, c, atr, sma60, bars.values("SMA240"), valid)
 
 
 def compare(a: dict[str, Any], b: dict[str, Any]) -> dict[str, Any]:
-    """Per item: the entries only one side has (b = #177, a = reference)."""
+    """Per item: counts and the entries only one side has (a = reference, b = #177)."""
     out: dict[str, Any] = {}
-    for key in ("bottoms", "tops", "ls", "lp", "lw"):
+    for key in SETS:
         only_ref, only_lei = sorted(a[key] - b[key]), sorted(b[key] - a[key])
         out[key] = {
             "ref": len(a[key]),
             "lei": len(b[key]),
-            "only_ref": only_ref[:5],
-            "only_lei": only_lei[:5],
             "n_only_ref": len(only_ref),
             "n_only_lei": len(only_lei),
+            "only_ref": only_ref[:5],
+            "only_lei": only_lei[:5],
+        }
+    for key in MAPS:
+        ka, kb = set(a[key]), set(b[key])
+        differ = sorted(k for k in ka & kb if a[key][k] != b[key][k])
+        out[key] = {
+            "ref": len(ka),
+            "lei": len(kb),
+            "n_only_ref": len(ka - kb),
+            "n_only_lei": len(kb - ka),
+            "n_anchor_differ": len(differ),
+            "only_ref": sorted(ka - kb)[:5],
+            "only_lei": sorted(kb - ka)[:5],
+            "anchor_differ": [{"key": k, "ref": a[key][k], "lei": b[key][k]} for k in differ[:5]],
         }
     shared = set(a["invalid"]) & set(b["invalid"])
     out["invalid_at"] = {"compared": len(shared), "differ": sum(a["invalid"][k] != b["invalid"][k] for k in shared)}
-    cells = sorted(set(a["two_b"]) | set(b["two_b"]))
-    diff = {
-        c: (sorted(a["two_b"].get(c, set()) - b["two_b"].get(c, set()))[:5], sorted(b["two_b"].get(c, set()) - a["two_b"].get(c, set()))[:5]) for c in cells
-    }
-    out["two_b"] = {
-        "ref": sum(len(v) for v in a["two_b"].values()),
-        "lei": sum(len(v) for v in b["two_b"].values()),
-        "cells_differ": {c: {"only_ref": d[0], "only_lei": d[1]} for c, d in diff.items() if d[0] or d[1]},
-    }
     return out
 
 
 def clean(diff: dict[str, Any]) -> bool:
-    keys_ok = all(diff[k]["n_only_ref"] == 0 and diff[k]["n_only_lei"] == 0 for k in ("bottoms", "tops", "ls", "lp", "lw"))
-    return keys_ok and diff["invalid_at"]["differ"] == 0 and not diff["two_b"]["cells_differ"]
+    sets_ok = all(diff[k]["n_only_ref"] == 0 and diff[k]["n_only_lei"] == 0 for k in (*SETS, *MAPS))
+    return sets_ok and all(diff[k]["n_anchor_differ"] == 0 for k in MAPS) and diff["invalid_at"]["differ"] == 0
+
+
+def subtype_counts(view: dict[str, Any]) -> Counter[str]:
+    """Events per family, so a report can show which flavors were exercised at all."""
+    out: Counter[str] = Counter()
+    for sid, _ in view["two_b"]:
+        out["2B_top" if sid.startswith("2B_top") else ("2B_bottom_dev" if sid.endswith("_dev") else "2B_bottom")] += 1
+    return out
 
 
 # ---------------------------------------------------------------- part 1: hand cases
@@ -157,7 +169,7 @@ def run_hand(m: dict[str, Any]) -> list[dict[str, Any]]:
     rows = []
     for case in hand_cases.cases():
         o, h, lo, c = case["ohlc"]
-        frame = frame_of(o, h, lo, c, np.ones(len(c), dtype=bool), m)
+        frame = frame_of(o, h, lo, c, case["quality"], m)
         bars = m["bars"].Bars.from_frame(frame)
         atr = bars.values("ATR14")
         assert all(abs(atr[i] - 1.0) < 1e-12 for i in case["atr_one"]), f"{case['id']}: ATR at the checked bars is not 1.0"
@@ -181,12 +193,19 @@ def run_hand(m: dict[str, Any]) -> list[dict[str, Any]]:
 # ---------------------------------------------------------------- part 2: random bars
 
 
-def random_walk(rng: np.random.Generator, n: int) -> tuple[np.ndarray, ...]:
+BASE_DRIFTS = (-0.003, -0.001, 0.0, 0.001, 0.003)
+# Added with the review round of 2026-12-21: long steep declines, so that closes reach half of
+# SMA240 and the 2B deviation flavor is exercised at all (the base batch is unchanged).
+DECLINE_DRIFTS = (-0.008, -0.005, -0.002, 0.0, 0.002)
+BATCHES = (("base", RANDOM_SEED, RANDOM_WALKS, BASE_DRIFTS), ("deep_decline", RANDOM_SEED + 1, 100, DECLINE_DRIFTS))
+
+
+def random_walk(rng: np.random.Generator, n: int, drifts: tuple[float, ...] = BASE_DRIFTS) -> tuple[np.ndarray, ...]:
     drift = np.zeros(n)
     t = 0
     while t < n:
         span = int(rng.integers(40, 200))
-        drift[t : t + span] = rng.choice((-0.003, -0.001, 0.0, 0.001, 0.003))
+        drift[t : t + span] = rng.choice(drifts)
         t += span
     vol = rng.uniform(0.012, 0.028)
     c = 50.0 * np.exp(np.cumsum(drift + rng.normal(0, vol, n)))
@@ -198,33 +217,48 @@ def random_walk(rng: np.random.Generator, n: int) -> tuple[np.ndarray, ...]:
     o, c = np.round(o / TICK) * TICK, np.round(c / TICK) * TICK
     h = np.maximum(np.ceil(h / TICK) * TICK, np.maximum(o, c))
     lo = np.minimum(np.floor(lo / TICK) * TICK, np.minimum(o, c))
+    lo = np.maximum(lo, TICK)  # a deep decline must not reach a zero or negative price
     quality = rng.random(n) > GAP_PROB
     return o, h, lo, c, quality
 
 
 def run_random(m: dict[str, Any]) -> dict[str, Any]:
-    rng = np.random.default_rng(RANDOM_SEED)
-    totals: Counter[str] = Counter()
-    bad: list[dict[str, Any]] = []
-    for walk in range(RANDOM_WALKS):
-        o, h, lo, c, quality = random_walk(rng, RANDOM_LENGTH)
-        bars = m["bars"].Bars.from_frame(frame_of(o, h, lo, c, quality, m))
-        a, b = ref_view(bars), lei_view(bars, m)
-        diff = compare(a, b)
-        for key in ("bottoms", "tops", "ls", "lp", "lw"):
-            totals[f"{key}_ref"] += diff[key]["ref"]
-            totals[f"{key}_lei"] += diff[key]["lei"]
-            totals[f"{key}_only_ref"] += diff[key]["n_only_ref"]
-            totals[f"{key}_only_lei"] += diff[key]["n_only_lei"]
-        totals["two_b_ref"] += diff["two_b"]["ref"]
-        totals["two_b_lei"] += diff["two_b"]["lei"]
-        totals["invalid_compared"] += diff["invalid_at"]["compared"]
-        totals["invalid_differ"] += diff["invalid_at"]["differ"]
-        if not clean(diff):
-            totals["walks_with_difference"] += 1
-            if len(bad) < 5:
-                bad.append({"walk": walk, "diff": diff})
-    return {"walks": RANDOM_WALKS, "length": RANDOM_LENGTH, "seed": RANDOM_SEED, "gap_prob": GAP_PROB, "tick": TICK, "totals": dict(totals), "examples": bad}
+    report: dict[str, Any] = {}
+    for name, seed, walks, drifts in BATCHES:
+        rng = np.random.default_rng(seed)
+        totals: Counter[str] = Counter()
+        bad: list[dict[str, Any]] = []
+        for walk in range(walks):
+            o, h, lo, c, quality = random_walk(rng, RANDOM_LENGTH, drifts)
+            bars = m["bars"].Bars.from_frame(frame_of(o, h, lo, c, quality, m))
+            a, b = ref_view(bars), lei_view(bars, m)
+            diff = compare(a, b)
+            for key in (*SETS, *MAPS):
+                for field in ("ref", "lei", "n_only_ref", "n_only_lei"):
+                    totals[f"{key}.{field}"] += diff[key][field]
+            for key in MAPS:
+                totals[f"{key}.n_anchor_differ"] += diff[key]["n_anchor_differ"]
+            totals["invalid_at.compared"] += diff["invalid_at"]["compared"]
+            totals["invalid_at.differ"] += diff["invalid_at"]["differ"]
+            for family, count in subtype_counts(b).items():
+                totals[f"events.{family}"] += count
+            for name_, count in a["stats"].items():
+                totals[f"exercised.{name_}"] += count
+            if not clean(diff):
+                totals["walks_with_difference"] += 1
+                if len(bad) < 5:
+                    bad.append({"walk": walk, "diff": diff})
+        report[name] = {
+            "walks": walks,
+            "length": RANDOM_LENGTH,
+            "seed": seed,
+            "drifts": drifts,
+            "gap_prob": GAP_PROB,
+            "tick": TICK,
+            "totals": dict(sorted(totals.items())),
+            "examples": bad,
+        }
+    return report
 
 
 # ---------------------------------------------------------------- part 3: where #197's false alarms come from
@@ -348,9 +382,16 @@ def main() -> None:
     tmp.replace(OUT / "results.json")
     hand = report["hand_cases"]
     print("hand cases:", sum(r["lei_ok"] for r in hand), "/", len(hand), "#177;", sum(r["ref_ok"] for r in hand), "/", len(hand), "reference")
-    print("random:", json.dumps(report["random"]["totals"]))
+    for name, batch in report["random"].items():
+        print("random", name, json.dumps(batch["totals"]))
     fa = report["false_alarms"]
     print("false alarms:", fa["false_alarms"], "of", fa["structures"], "per1000", fa["fa_per_1000"])
+    failed = [r["id"] for r in hand if not (r["lei_ok"] and r["ref_ok"])]
+    differing = {name: b["totals"].get("walks_with_difference", 0) for name, b in report["random"].items()}
+    if failed or any(differing.values()):
+        # results.json is kept with the examples; a difference is an acceptance failure, not a report line
+        print("ACCEPTANCE FAILED: hand cases", failed, "walks with a difference", differing, file=sys.stderr)
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":

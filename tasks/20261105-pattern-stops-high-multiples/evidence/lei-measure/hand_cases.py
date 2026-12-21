@@ -38,19 +38,29 @@ def _mirror(bars: list[tuple[float, float, float]]) -> list[tuple[float, float, 
 
 
 def _case(
-    cid: str, checks: str, body: list[tuple[float, float, float]], expect: dict[str, Any], atr_one: tuple[int, ...] = (W,), mirror: bool = False
+    cid: str,
+    checks: str,
+    body: list[tuple[float, float, float]],
+    expect: dict[str, Any],
+    atr_one: tuple[int, ...] = (W,),
+    mirror: bool = False,
+    missing: tuple[int, ...] = (),
+    warm: int = WARM,
 ) -> dict[str, Any]:
-    bars = [FLAT] * WARM + body
+    bars = [FLAT] * warm + body
     if mirror:
         bars = _mirror(bars)
-    return {"id": cid, "checks": checks, "ohlc": _ohlc(bars), "expect": expect, "atr_one": atr_one}
+    quality = np.ones(len(bars), dtype=bool)
+    quality[list(missing)] = False
+    return {"id": cid, "checks": checks, "ohlc": _ohlc(bars), "quality": quality, "expect": expect, "atr_one": atr_one}
 
 
 ALL_2B = [f"2B_bottom_{m}_bc{b}_ca{a}" for m in ("strict", "loose") for b in (3, 5, 10) for a in (2, 3, 5)]
+ALL_2B_TOP = [c.replace("_bottom_", "_top_") for c in ALL_2B]
 
 
-def _cells(day: int, keep: list[str]) -> dict[str, list[int]]:
-    return {f"two_b:{c}": ([day] if c in keep else []) for c in ALL_2B}
+def _cells(day: int, keep: list[str], cells: list[str] = ALL_2B, prefix: str = "two_b") -> dict[str, list[int]]:
+    return {f"{prefix}:{c}": ([day] if c in keep else []) for c in cells}
 
 
 def _w_body(l2_low: float, breakout_close: float) -> list[tuple[float, float, float]]:
@@ -161,6 +171,23 @@ def cases() -> Iterator[dict[str, Any]]:
         ],
         {**_cells(W + 8, [c for c in ALL_2B if "_loose_" in c and "_bc3_" not in c])},
     )
+    b1 = [*base, (101.0, 100.0, 100.8), (100.8, 99.8, 100.0), (100.0, 98.6, 98.8), (99.6, 98.7, 99.4), (99.5, 98.8, 99.2)]
+    yield _case("B8", "top 2B: mirror of B1, all 18 top cells", b1, {**_cells(W + 6, ALL_2B_TOP, ALL_2B_TOP)}, mirror=True)
+    yield _case(
+        "B9",
+        "2B: the bar after C is missing, so every cell is unknown on that bar and none is an event",
+        [*base, (101.0, 100.0, 100.8), (100.8, 99.8, 100.0), (100.0, 98.6, 98.8), (99.6, 98.7, 99.0), (99.6, 98.7, 99.4), (99.5, 98.8, 99.2)],
+        {**_cells(W + 7, []), **_cells(W + 6, ALL_2B, prefix="unknown2b")},
+        missing=(W + 6,),
+    )
+    yield _case(
+        "E1",
+        "LS and LP are unknown when fewer than 60 sessions end at X",
+        [X, Y, (100.6, 99.6, 100.3), QUIET],
+        {"bottoms": [(40, 42, 99.0)], "ls": [], "lp": [], "rows_unknown": [("LP_uptrend_pullback", 42), ("LS_bottom_after_decline", 42)]},
+        atr_one=(40,),
+        warm=40,
+    )
     w_ok = _w_body(96.0, 100.1)
     breakout = W + len(w_ok) - 2
     yield _case("W1", "W bottom: L1 95, neckline 100, L2 96, first close above 100", w_ok, {"lw": [breakout]}, atr_one=())
@@ -175,5 +202,9 @@ def observe(view: dict[str, Any], key: str) -> Any:
     if key.startswith("invalid:"):
         return view["invalid"].get(("bottom", int(key.split(":")[1])))
     if key.startswith("two_b:"):
-        return sorted(view["two_b"].get(key.split(":", 1)[1], set()))
+        sid = key.split(":", 1)[1]
+        return sorted(day for s, day in view["two_b"] if s == sid)
+    if key.startswith("unknown2b:"):
+        sid = key.split(":", 1)[1]
+        return sorted(day for s, day in view["two_b_unknown"] if s == sid)
     return sorted(view[key])

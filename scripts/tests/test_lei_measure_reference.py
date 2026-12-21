@@ -32,31 +32,20 @@ REF = _load("reference")
 HAND = _load("hand_cases")
 
 
-def _view(o: np.ndarray, h: np.ndarray, lo: np.ndarray, c: np.ndarray) -> dict[str, object]:
+def _view(o: np.ndarray, h: np.ndarray, lo: np.ndarray, c: np.ndarray, quality: np.ndarray) -> dict[str, object]:
     index = pd.bdate_range("2000-01-03", periods=len(c))
-    prepared = pd.DataFrame({"Open": o, "High": h, "Low": lo, "Close": c, "Quality": True, "VolumeLots": 1000.0}, index=index)
+    prepared = pd.DataFrame({"Open": o, "High": h, "Low": lo, "Close": c, "Quality": quality, "VolumeLots": 1000.0}, index=index)
     daily, _ = technical_daily_v1.compute_technical("SYN", prepared)
-    atr = daily["ATR14"].to_numpy(float)
-    sma60 = daily["SMA60"].to_numpy(float)
-    valid = np.ones(len(c), dtype=bool)
-    bots, tps = REF.bottoms(h, lo, atr, valid), REF.tops(h, lo, atr, valid)
-    rank = REF.kept_rank(REF.kept_mask(h, lo, valid))
-    kinds = {s.z: REF.ls_lp(s, lo, c, sma60, valid) for s in bots}
-    return {
-        "bottoms": {(s.x, s.y, s.z, s.level) for s in bots},
-        "tops": {(s.x, s.y, s.z, s.level) for s in tps},
-        "invalid": {("bottom", s.z): REF.first_close_beyond(c, s.z + 1, s.level, True) for s in bots},
-        "ls": {z for z, k in kinds.items() if k == "LS"},
-        "lp": {z for z, k in kinds.items() if k == "LP"},
-        "two_b": REF.two_b_bottom_days(h, lo, c, atr, valid, bots, tps, rank),
-        "lw": REF.w_bottom_days(lo, c, valid, bots, tps, rank),
-        "atr": atr,
-    }
+    atr, sma60, sma240 = (daily[k].to_numpy(float) for k in ("ATR14", "SMA60", "SMA240"))
+    view = REF.view(h, lo, c, atr, sma60, sma240, quality.astype(bool))
+    view["atr"] = atr
+    return view
 
 
 def test_reference_answers_every_hand_case() -> None:
     for case in HAND.cases():
-        view = _view(*case["ohlc"])
+        o, h, lo, c = case["ohlc"]
+        view = _view(o, h, lo, c, case["quality"])
         atr = view["atr"]
         assert isinstance(atr, np.ndarray)
         assert all(abs(atr[i] - 1.0) < 1e-12 for i in case["atr_one"]), case["id"]

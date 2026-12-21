@@ -9,7 +9,9 @@ included); indexes are bar positions.
 
 from __future__ import annotations
 
+from collections import Counter
 from dataclasses import dataclass
+from typing import Any
 
 import numpy as np
 from numpy.typing import NDArray
@@ -123,66 +125,203 @@ def all_valid(valid: B, a: int, b: int) -> bool:
 
 
 def ls_lp(s: Struct, lo: F, c: F, sma60: F, valid: B) -> str:
-    """E1-E3: 'LS', 'LP', 'none' or 'unknown' for one bottom structure."""
+    """E1-E3: 'LS', 'LP', 'none', 'unknown_both' (E1 window) or 'unknown_lp' (E3 inputs) for one bottom structure."""
     if s.x < LOW_WINDOW - 1 or not all_valid(valid, s.x - LOW_WINDOW + 1, s.x):
-        return "unknown"
+        return "unknown_both"
     if s.level <= float(np.min(lo[s.x - LOW_WINDOW + 1 : s.x + 1])):
         return "LS"
     z = s.z
     if z < TREND_LAG or not (np.isfinite(sma60[z]) and np.isfinite(sma60[z - TREND_LAG]) and np.isfinite(c[z])):
-        return "unknown"
+        return "unknown_lp"
     return "LP" if c[z] > sma60[z] and sma60[z] > sma60[z - TREND_LAG] else "none"
 
 
-def two_b_bottom_days(h: F, lo: F, c: F, atr: F, valid: B, bots: list[Struct], tps: list[Struct], rank: NDArray[np.int64]) -> dict[str, set[int]]:
-    """T1-T8, bottom side, plain flavor: subtype -> set of event days."""
-    out: dict[str, set[int]] = {}
-    for a in bots:
-        cbar = first_low_below(lo, a.z + 1, a.level)  # T2
-        if cbar is None or cbar - a.x < 2 or not all_valid(valid, a.x, cbar) or cbar <= a.z + 1:
+Key = tuple[str, int]  # (subtype, day)
+
+
+def two_b(
+    side: str,
+    h: F,
+    lo: F,
+    c: F,
+    atr: F,
+    sma240: F,
+    valid: B,
+    bots: list[Struct],
+    tps: list[Struct],
+    rank: NDArray[np.int64],
+    stats: Counter[str] | None = None,
+) -> tuple[dict[Key, tuple[float, ...]], set[Key]]:
+    """T1-T10 for one side: events (subtype, day) -> chosen anchors, and unknown (subtype, day).
+
+    Anchors are (A.x, A.z, A level, B, B price, C, C price) in real prices. The top side is
+    the bottom rules on (-Low, -High, -Close) with the bottom structures as "other".
+    """
+    sign = 1.0 if side == "bottom" else -1.0
+    hi, lw, cl = (h, lo, c) if side == "bottom" else (-lo, -h, -c)
+    own, other = (bots, tps) if side == "bottom" else (tps, bots)
+    n = len(c)
+    chosen: dict[Key, tuple[int, tuple[float, ...]]] = {}
+    unknown: set[Key] = set()
+    contested: set[Key] = set()
+    for a in own:
+        level = sign * a.level
+        cbar = first_low_below(lw, a.z + 1, level)  # T2
+        if cbar is None or cbar - a.x < 2 or cbar <= a.z + 1 or not all_valid(valid, a.x, cbar):
             continue
-        seg = h[a.z + 1 : cbar]
-        b = a.z + 1 + max(range(len(seg)), key=lambda k: (seg[k], k))  # T3: highest High, latest on ties
-        rebound = (float(h[b]) - a.level) / float(atr[a.x]) >= REBOUND_ATR  # T4
-        strict_ok = not any(t.x > a.x and t.z < cbar for t in tps)  # T7 strict
+        seg = hi[a.z + 1 : cbar]
+        b = a.z + 1 + max(range(len(seg)), key=lambda k: (seg[k], k))  # T3
+        rebound = (float(hi[b]) - level) / float(atr[a.x]) >= REBOUND_ATR  # T4
+        inside = any(t.x > a.x and t.z < cbar for t in other)  # T7 strict
         loose_ok = int(rank[b] - rank[a.x]) <= LOOSE_MAX_KEPT  # T7 loose
-        for n_bc in BC_GRID:
-            for n_ca in CA_GRID:
-                day = None
-                for t in range(cbar + 1, min(cbar + n_ca, len(c) - 1) + 1):  # T6
-                    if not valid[t]:
-                        break
-                    if c[t] > a.level:
-                        day = t
-                        break
-                if day is None or not rebound or cbar - b > n_bc:  # T5
-                    continue
-                for mode, ok in (("strict", strict_ok), ("loose", loose_ok)):
-                    if ok:
-                        out.setdefault(f"2B_bottom_{mode}_bc{n_bc}_ca{n_ca}", set()).add(day)
-    return out
+        dev = side == "bottom" and bool(np.isfinite(sma240[cbar]) and c[cbar] <= 0.5 * sma240[cbar])  # T9
+        anchors = (float(a.x), float(a.z), a.level, float(b), sign * float(hi[b]), float(cbar), sign * float(lw[cbar]))
+        for n_ca in CA_GRID:
+            status, day = "pending", -1  # T6
+            for t in range(cbar + 1, min(cbar + n_ca, n - 1) + 1):
+                if not valid[t]:
+                    status, day = "gap", t
+                    break
+                if cl[t] > level:
+                    status, day = "ok", t
+                    break
+            else:
+                if cbar + n_ca <= n - 1:
+                    status = "none"
+            for n_bc in BC_GRID:
+                for mode, shape in (("strict", not inside), ("loose", loose_ok)):
+                    if not (rebound and cbar - b <= n_bc and shape) or status not in ("ok", "gap"):  # T5
+                        continue
+                    for flavor in ("", "_dev") if dev else ("",):
+                        sid = f"2B_{side}_{mode}_bc{n_bc}_ca{n_ca}{flavor}"
+                        if status == "ok":
+                            key = (sid, day)
+                            if key in chosen:
+                                contested.add(key)
+                            if key not in chosen or chosen[key][0] < a.z:  # T8: the most recently confirmed A
+                                chosen[key] = (a.z, (*anchors, float(day)))
+                        else:
+                            unknown.add((sid, day))  # T10
+    events = {k: v[1] for k, v in chosen.items()}
+    if stats is not None:
+        stats[f"2B_{side}_days_with_several_A"] += len(contested)
+    return events, {k for k in unknown if k not in events}
 
 
-def w_bottom_days(lo: F, c: F, valid: B, bots: list[Struct], tps: list[Struct], rank: NDArray[np.int64]) -> set[int]:
-    """W1-W7: set of LW event days."""
-    days: set[int] = set()
-    for t in tps:
-        d = first_close_beyond(c, t.z + 1, t.level, below=False)  # W5: breakout = first close above the neckline
+def _breakout(c: F, t: Struct) -> int | None:
+    return first_close_beyond(c, t.z + 1, t.level, below=False)  # W5
+
+
+def _chain_ok(lo: F, rank: NDArray[np.int64], l1: Struct, t: Struct, l2: Struct, d: int) -> bool:
+    if not (l1.z < t.x and t.z < l2.x and l2.z < d <= l2.z + WAIT):  # W2, W6
+        return False
+    if int(rank[t.x] - rank[l1.x]) < LEG_KEPT or int(rank[l2.x] - rank[t.x]) < LEG_KEPT:  # W3
+        return False
+    pierce = first_low_below(lo, l1.z + 1, l1.level)
+    return l2.level >= l1.level and (pierce is None or pierce > d)  # W4
+
+
+def _legs_and_level(lo: F, rank: NDArray[np.int64], l1: Struct, t: Struct, l2: Struct, until: int) -> bool:
+    """W3 and W4 up to ``until`` (W9 checks these without a breakout day)."""
+    if int(rank[t.x] - rank[l1.x]) < LEG_KEPT or int(rank[l2.x] - rank[t.x]) < LEG_KEPT:
+        return False
+    pierce = first_low_below(lo, l1.z + 1, l1.level)
+    return l2.level >= l1.level and (pierce is None or pierce > until)
+
+
+def w_bottom(
+    lo: F, c: F, valid: B, bots: list[Struct], tps: list[Struct], rank: NDArray[np.int64], stats: Counter[str] | None = None
+) -> tuple[dict[int, tuple[float, ...]], set[int], set[int]]:
+    """W1-W9: events day -> (L1.x, L1.z, T.x, T.z, L2.x, L2.z, neckline); unknown days (W7, W9); all breakout days.
+
+    W8: on a day with several chains, the T confirmed last wins, then the L2 confirmed last,
+    then the L1 confirmed last, among chains whose bars are all valid (W7).
+    """
+    events: dict[int, tuple[float, ...]] = {}
+    gapped: set[int] = set()
+    breakouts: set[int] = set()
+    settled: set[int] = set()  # T (by z) that produced an event or a W7 unknown on its breakout day
+    for t in sorted(tps, key=lambda s: -s.z):
+        d = _breakout(c, t)
         if d is None:
             continue
-        for l2 in bots:
-            if not (l2.x > t.z and l2.z < d <= l2.z + WAIT):  # W2, W6
+        breakouts.add(d)
+        if d in events:
+            continue
+        found_gap = False
+        for l2 in sorted(bots, key=lambda s: -s.z):
+            for l1 in sorted(bots, key=lambda s: -s.z):
+                if not _chain_ok(lo, rank, l1, t, l2, d):
+                    continue
+                if all_valid(valid, l1.x, d):
+                    events[d] = (float(l1.x), float(l1.z), float(t.x), float(t.z), float(l2.x), float(l2.z), t.level)
+                    break
+                found_gap = True
+            if d in events:
+                break
+        if d in events or found_gap:
+            settled.add(t.z)
+            if d not in events:
+                gapped.add(d)
+    deadline_unknown: set[int] = set()
+    n = len(c)
+    for t in tps:  # W9: a chain that reached its 60-session deadline with no breakout but has a missing bar
+        if t.z in settled:
+            continue
+        d = _breakout(c, t)
+        l1s = sorted((s for s in bots if s.z < t.x), key=lambda s: -s.z)
+        for l2 in [s for s in bots if s.x > t.z][:10]:
+            deadline = l2.z + WAIT
+            if deadline >= n or (d is not None and d <= deadline):
                 continue
-            if int(rank[l2.x] - rank[t.x]) < LEG_KEPT:  # W3
+            hit = next((l1 for l1 in l1s if _legs_and_level(lo, rank, l1, t, l2, deadline)), None)
+            if hit is None:
                 continue
-            for l1 in bots:
-                if not (l1.z < t.x and int(rank[t.x] - rank[l1.x]) >= LEG_KEPT):  # W2, W3
-                    continue
-                if l2.level < l1.level:  # W4
-                    continue
-                pierce = first_low_below(lo, l1.z + 1, l1.level)
-                if pierce is not None and pierce <= d:  # W4: no Low below L1 through the breakout day
-                    continue
-                if all_valid(valid, l1.x, d):  # W7
-                    days.add(d)
-    return days
+            if not all_valid(valid, hit.x, deadline):
+                deadline_unknown.add(deadline)
+                continue
+            break
+    if stats is not None:  # how often W8 had to choose: days with more than one complete chain
+        for d in events:
+            chains = sum(
+                1 for t in tps if _breakout(c, t) == d for l2 in bots for l1 in bots if _chain_ok(lo, rank, l1, t, l2, d) and all_valid(valid, l1.x, d)
+            )
+            stats["LW_days_with_several_chains"] += chains > 1
+    return events, (gapped | deadline_unknown) - set(events), breakouts
+
+
+LS_ID = "LS_bottom_after_decline"
+LP_ID = "LP_uptrend_pullback"
+
+
+def view(h: F, lo: F, c: F, atr: F, sma60: F, sma240: F, valid: B) -> dict[str, Any]:
+    """Everything the formulas decide for one symbol, in the shape measure.py compares."""
+    bots = bottoms(h, lo, atr, valid)
+    tps = tops(h, lo, atr, valid)
+    rank = kept_rank(kept_mask(h, lo, valid))
+    kinds = {s.z: ls_lp(s, lo, c, sma60, valid) for s in bots}
+    two: dict[Key, tuple[float, ...]] = {}
+    two_unknown: set[Key] = set()
+    stats: Counter[str] = Counter()
+    for side in ("bottom", "top"):
+        ev, unk = two_b(side, h, lo, c, atr, sma240, valid, bots, tps, rank, stats)
+        two.update(ev)
+        two_unknown |= unk
+    lw, lw_unknown, _ = w_bottom(lo, c, valid, bots, tps, rank, stats)
+    return {
+        "bottoms": {(s.x, s.y, s.z, s.level) for s in bots},
+        "tops": {(s.x, s.y, s.z, s.level) for s in tps},
+        "invalid": {
+            **{("bottom", s.z): first_close_beyond(c, s.z + 1, s.level, True) for s in bots},
+            **{("top", s.z): first_close_beyond(c, s.z + 1, s.level, False) for s in tps},
+        },
+        "ls": {z for z, k in kinds.items() if k == "LS"},
+        "lp": {z for z, k in kinds.items() if k == "LP"},
+        "rows_unknown": {(LS_ID, z) for z, k in kinds.items() if k == "unknown_both"}
+        | {(LP_ID, z) for z, k in kinds.items() if k in ("unknown_both", "unknown_lp")},
+        "two_b": two,
+        "two_b_unknown": two_unknown,
+        "lw": lw,
+        "lw_unknown": lw_unknown,
+        "stats": stats,
+    }

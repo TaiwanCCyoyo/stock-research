@@ -66,6 +66,8 @@
 
 ### 要測這件事，設計大概長這樣（只寫設計，沒跑資料）
 
+> **這一小節是 2026-12-21 的歷史草案，不是登記的規格。** 均線版已另開研究並預先登記在 [#205](https://github.com/TaiwanCCyoyo/stock-research/pull/205)（[`tasks/20261221-ma-bull-terrain/mission.md`](../../../20261221-ma-bull-terrain/mission.md)），分組、結果定義與比較方法以那份為準。下面保留原文，只供追溯，不另外登記。
+
 **訊號（先做一種，不必等例圖）**：MA1 多頭排列首日（SMA5 > SMA10 > SMA20 > SMA60 的第一天，卡 [ma1-bull-alignment.md](../../cards/ma1-bull-alignment.md)）。均線卡不需要看圖確認，可以先做。型態版（LW 頸線突破、2B 站回、LS/LP 構造成立）等例圖確認後用同一套分組。
 
 **分組（全部只用 t0 收盤以前的資料，帶用 `volume-by-price.v1` 的 `bands_at`）**：
