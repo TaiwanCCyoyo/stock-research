@@ -92,6 +92,9 @@ def make_price_reference(
         directory = checked_path(root / "derived" / maintained.FAMILY / "generations" / generation)
         checked_path(directory / "status.json")
         status = maintained.current_generation(root, generation=generation)
+        if status.get("layout", {}).get("name", maintained.LAYOUT_SINGLE) != maintained.LAYOUT_SINGLE:
+            # This frozen binding names one raw.parquet file; bind a single-file generation.
+            raise ValueError("PR17 shared prices bind single-file generations only; this generation is partitioned")
         if (
             status.get("schema") != maintained.SCHEMA
             or status.get("family") != maintained.FAMILY

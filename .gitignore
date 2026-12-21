@@ -314,6 +314,18 @@ verify-*.png
 !tasks/20261021-momentum-only-doubling/amendments/
 !tasks/20261021-momentum-only-doubling/amendments/*.md
 
+# Pattern-stops study: authored definition cards (mission M10); generated example charts stay out until a later PR decides their home.
+!tasks/20261105-pattern-stops-high-multiples/cards/
+!tasks/20261105-pattern-stops-high-multiples/cards/*.md
+
+# Volume-terrain study: authored definition cards (volume-by-price.v1 now; WP0 terrain cards later).
+!tasks/20261218-volume-terrain/cards/
+!tasks/20261218-volume-terrain/cards/*.md
+
+# MA bull alignment x support/resistance study: authored definition card (WP0).
+!tasks/20261221-ma-bull-terrain/cards/
+!tasks/20261221-ma-bull-terrain/cards/*.md
+
 # Tenbagger study: final aggregate tables and receipts only; intermediates live in shared scratch.
 !tasks/20261024-tenbagger-drivers/results/
 !tasks/20261024-tenbagger-drivers/results/retro/

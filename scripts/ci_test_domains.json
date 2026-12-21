@@ -55,6 +55,7 @@
                 "research_core/scratch_runs.py",
                 "scripts/scratch_runs.py",
                 "research_core/maintained_adjusted_daily.py",
+                "research_core/adjusted_daily_parts.py",
                 "research_core/technical_daily_v1.py",
                 "research_core/daily_conditions_v1.py",
                 "research_core/pattern_scan_daily_values_v1.py",
@@ -66,6 +67,7 @@
             "tests": [
                 "scripts/tests/test_derived_features_chunk_v2.py",
                 "scripts/tests/test_maintained_adjusted_daily.py",
+                "scripts/tests/test_adjusted_daily_parts.py",
                 "scripts/tests/test_maintain_adjusted_daily_cli.py",
                 "scripts/tests/test_live_producer_writers.py",
                 "scripts/tests/test_research_data_catalog.py",
@@ -104,6 +106,12 @@
                 "scripts/scheduled_catch_up.py"
             ],
             "tests": ["scripts/tests/test_scheduled_catch_up.py"]
+        },
+        "turn_compare": {
+            "paths": [
+                "tasks/20261105-pattern-stops-high-multiples/evidence/turn-compare/*"
+            ],
+            "tests": ["scripts/tests/test_turn_compare_pinned.py"]
         },
         "owner_hhhl_labels": {
             "paths": [
@@ -466,6 +474,10 @@
         },
         "pattern_scan": {
             "paths": [
+                "research_core/pattern_state_v1.py",
+                "research_core/pattern_state_check_v1.py",
+                "research_core/pattern_state_reference_v1.py",
+                "scripts/pattern_state.py",
                 "research_core/pattern_scan*.py",
                 "research_core/patterns/*",
                 "scripts/pattern_scan.py",
@@ -489,6 +501,7 @@
                 "scripts/pattern_example_charts.py"
             ],
             "tests": [
+                "scripts/tests/test_pattern_state_v1.py",
                 "scripts/tests/test_pattern_scan*.py",
                 "scripts/tests/test_momentum_only_v1.py"
             ],
@@ -566,6 +579,10 @@
                 "scripts/tests/test_strength_flag_counts_v1.py"
             ]
         },
+        "stop_buyback_engine": {
+            "paths": ["research_core/stop_buyback_engine_v1.py"],
+            "tests": ["scripts/tests/test_stop_buyback_engine_v1.py"]
+        },
         "pattern_stops": {
             "paths": [
                 "research_core/pattern_stops_events_v1.py",
@@ -578,6 +595,22 @@
                 "scripts/tests/test_pattern_stops_grades_v1.py",
                 "scripts/tests/test_pattern_stops_inference_v1.py"
             ]
+        },
+        "volume_by_price": {
+            "paths": [
+                "research_core/volume_by_price_v1.py",
+                "scripts/check_volume_by_price.py"
+            ],
+            "tests": ["scripts/tests/test_volume_by_price_v1.py"],
+            "consumers": ["volume_terrain", "ma_bull_terrain"]
+        },
+        "volume_terrain": {
+            "paths": ["research_core/volume_terrain_v1.py"],
+            "tests": ["scripts/tests/test_volume_terrain_v1.py"]
+        },
+        "ma_bull_terrain": {
+            "paths": ["research_core/ma_bull_terrain_v1.py"],
+            "tests": ["scripts/tests/test_ma_bull_terrain_v1.py"]
         },
         "multi_timeframe_ma": {
             "paths": [
@@ -639,6 +672,7 @@
                 "research_core/hhhl_variants_features.py",
                 "research_core/hhhl_variants_selection.py",
                 "research_core/maintained_adjusted_daily.py",
+                "research_core/adjusted_daily_parts.py",
                 "research_core/count_cube_v1.py",
                 "tasks/20261027-entry-window/implementation-handoff.md",
                 "tasks/20261027-entry-window/bootstrap-handoff.md",
@@ -734,6 +768,7 @@
         ".claude/hooks/tests/test_claude_post_tool_use_hygiene.py",
         ".codex/hooks/tests/test_post_tool_use_hygiene.py",
         "scripts/tests/test_added_file_size_limits.py",
+        "scripts/tests/test_adjusted_daily_parts.py",
         "scripts/tests/test_agent_instruction_contract.py",
         "scripts/tests/test_annual_completion.py",
         "scripts/tests/test_annual_completion_evidence.py",
@@ -834,6 +869,7 @@
         "scripts/tests/test_institutional_flow_v1.py",
         "scripts/tests/test_json_integrity.py",
         "scripts/tests/test_live_producer_writers.py",
+        "scripts/tests/test_ma_bull_terrain_v1.py",
         "scripts/tests/test_maintain_adjusted_daily_cli.py",
         "scripts/tests/test_maintained_adjusted_daily.py",
         "scripts/tests/test_market_context.py",
@@ -898,6 +934,7 @@
         "scripts/tests/test_pattern_scan_cross_section_v1.py",
         "scripts/tests/test_pattern_scan_daily_values_v1.py",
         "scripts/tests/test_pattern_scan_dense_counts_v1.py",
+        "scripts/tests/test_pattern_scan_entry_states_v1.py",
         "scripts/tests/test_pattern_scan_episode_coverage_v1.py",
         "scripts/tests/test_pattern_scan_episode_run_v1.py",
         "scripts/tests/test_pattern_scan_episode_tables_v1.py",
@@ -963,6 +1000,7 @@
         "scripts/tests/test_pattern_scan_summary_store_v1.py",
         "scripts/tests/test_pattern_scan_transport_v1.py",
         "scripts/tests/test_pattern_sources.py",
+        "scripts/tests/test_pattern_state_v1.py",
         "scripts/tests/test_pattern_stops_events_v1.py",
         "scripts/tests/test_pattern_stops_grades_v1.py",
         "scripts/tests/test_pattern_stops_inference_v1.py",
@@ -1033,6 +1071,7 @@
         "scripts/tests/test_start_research_web.py",
         "scripts/tests/test_stock_feature_pool_v1.py",
         "scripts/tests/test_stock_feature_pool_v2.py",
+        "scripts/tests/test_stop_buyback_engine_v1.py",
         "scripts/tests/test_strategy_map_capture.py",
         "scripts/tests/test_strength_flag_counts_v1.py",
         "scripts/tests/test_strength_flags_v1.py",
@@ -1044,9 +1083,12 @@
         "scripts/tests/test_technical_daily_v1.py",
         "scripts/tests/test_tenbagger_drivers_run_v1.py",
         "scripts/tests/test_tenbagger_drivers_v1.py",
+        "scripts/tests/test_turn_compare_pinned.py",
         "scripts/tests/test_validate_hhhl_v4_source.py",
         "scripts/tests/test_verify_opportunity_history.py",
         "scripts/tests/test_verify_published_artifacts.py",
+        "scripts/tests/test_volume_by_price_v1.py",
+        "scripts/tests/test_volume_terrain_v1.py",
         "scripts/tests/test_windows_viewer_launcher.py",
         "scripts/tests/test_worktree_inventory.py",
         "tests/test_backtest_capital_mode_comparison.py",

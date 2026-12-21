@@ -36,14 +36,18 @@ a symbol's first..last quote need no stored row: they are calendar positions wit
 
 from __future__ import annotations
 
+import hashlib
 import logging
+import multiprocessing
 import os
 import re
 import shutil
 import sys
 import time
 import uuid
+from collections import deque
 from collections.abc import Callable, Iterator, Sequence
+from concurrent.futures import Future, ProcessPoolExecutor
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
@@ -51,13 +55,16 @@ from typing import IO, Any, TypeVar, cast
 
 import pandas as pd
 import pyarrow as pa
+import pyarrow.compute as pc
 import pyarrow.parquet as pq
 
+from research_core import adjusted_daily_parts as parts
 from research_core import daily_conditions_v1, price_basis, technical_daily_v1
 from research_core.artifact_store import file_digest, object_digest, publish_noreplace, read_json, write_json
 from research_core.artifact_store import release_os_lock as _release_os_lock
 from research_core.artifact_store import try_os_lock as _try_os_lock
 from research_core.live_producer import assert_producer_idle, read_stable, readonly_sqlite
+from research_core.research_measurement_v1 import phase_receipt, resource_sample
 from research_core.run_receipt import InputSpec, assert_inputs_unchanged, changed_inputs, code_identity, fingerprint_inputs
 from research_core.shared_data import shared_data_root
 
@@ -87,7 +94,25 @@ TECHNICAL_TABLES = {
     "pivots": ("technical_pivots.parquet", technical_daily_v1.PIVOTS_SCHEMA),
     "conditions": ("daily_conditions.parquet", daily_conditions_v1.SCHEMA),
 }
+LAYOUT_SINGLE = "single"
+LAYOUTS = (LAYOUT_SINGLE, parts.LAYOUT)
+LAYOUT_SINGLE = "single"
+LAYOUTS = (LAYOUT_SINGLE, parts.LAYOUT)
 RAW_QUOTE_COLUMNS = {"RawOpen": "Open", "RawHigh": "High", "RawLow": "Low", "RawClose": "Close", "VolumeLots": "Volume"}
+# A build is started only when at least this much of the caller's time budget is left:
+# 1.5x the last published build's total, never less than 20 minutes, and 45 minutes when no
+# generation records one yet (2026-10-19 measured 755 s; the 2026-12-16 run is thought to
+# have rebuilt for about 33 minutes after waiting, which is why the floor is generous).
+# Symbols submitted ahead per worker: keeps every worker busy while capping the parent's memory.
+IN_FLIGHT_PER_WORKER = 4
+DEFAULT_WORKERS = 4
+BUILD_RESERVE_FACTOR = 1.5
+BUILD_RESERVE_FLOOR_SECONDS = 20 * 60.0
+BUILD_RESERVE_UNKNOWN_SECONDS = 45 * 60.0
+
+
+class BuildBudgetError(RuntimeError):
+    """Too little of the caller's time budget is left to finish a build; nothing was built."""
 
 
 def family_dir(root: Path | None = None) -> Path:
@@ -147,12 +172,60 @@ def session_calendar(bars: pd.DataFrame) -> pd.DatetimeIndex:
     return pd.DatetimeIndex(sorted(bars["Date"].unique()))
 
 
-def compute(bars: pd.DataFrame, actions: pd.DataFrame, writers: dict[str, Any] | None = None, *, codes: Sequence[str] | None = None) -> dict[str, Any]:
+def _symbol_tables(code: str, raw: pd.DataFrame, events: pd.DataFrame, calendar: pd.DatetimeIndex, cutoff: pd.Timestamp) -> dict[str, pd.DataFrame]:
+    """One symbol's rows for every basis and technical table, keyed like the writers.
+
+    Top-level and free of shared state so a worker process computes exactly what the serial
+    loop does; the caller writes the results in symbol order either way.
+    """
+    tables: dict[str, pd.DataFrame] = {}
+    for basis in BASES:
+        frame = _prepare_symbol(code, raw, events, calendar, basis, cutoff)
+        tables[basis] = frame
+        if basis == technical_daily_v1.BASIS:
+            prepared = frame.set_index("Date")
+            daily, pivots = technical_daily_v1.compute_technical(code, prepared)
+            conditions = daily_conditions_v1.compute_conditions(code, prepared, daily, pivots)
+            tables.update({"daily": daily, "pivots": pivots, "conditions": conditions})
+    return tables
+
+
+def _ordered_symbol_tables(
+    jobs: Iterator[tuple[str, pd.DataFrame, pd.DataFrame]], calendar: pd.DatetimeIndex, cutoff: pd.Timestamp, workers: int
+) -> Iterator[tuple[str, dict[str, pd.DataFrame]]]:
+    """Yield `(code, tables)` in the jobs' order, computed serially or by `workers` processes.
+
+    At most `workers * IN_FLIGHT_PER_WORKER` symbols are submitted ahead of the one being
+    written, which bounds the parent's memory; results are consumed strictly in order, so the
+    files are written exactly as the serial loop writes them.
+    """
+    if workers <= 1:
+        for code, raw, events in jobs:
+            yield code, _symbol_tables(code, raw, events, calendar, cutoff)
+        return
+    pending: deque[tuple[str, Future[dict[str, pd.DataFrame]]]] = deque()
+    # spawn on every platform: the scheduled build runs on Windows, where it is the only
+    # start method, and tests on other platforms then exercise the same path.
+    with ProcessPoolExecutor(max_workers=workers, mp_context=multiprocessing.get_context("spawn")) as pool:
+        for code, raw, events in jobs:
+            pending.append((code, pool.submit(_symbol_tables, code, raw, events, calendar, cutoff)))
+            if len(pending) >= workers * IN_FLIGHT_PER_WORKER:
+                done, future = pending.popleft()
+                yield done, future.result()
+        while pending:
+            done, future = pending.popleft()
+            yield done, future.result()
+
+
+def compute(
+    bars: pd.DataFrame, actions: pd.DataFrame, writers: dict[str, Any] | None = None, *, codes: Sequence[str] | None = None, workers: int = 1
+) -> dict[str, Any]:
     """Prepare every symbol for every basis and its technical tables; stream into `writers`.
 
     `writers` maps each basis and each `TECHNICAL_TABLES` name to an open ParquetWriter.
     Returns calendar, cutoff and per-basis and per-table counts. Without writers it only
-    measures.
+    measures. `workers > 1` computes symbols in that many processes; the output is written in
+    the same symbol order with the same calls, so the files are byte-identical to `workers=1`.
     """
     calendar = session_calendar(bars)
     cutoff = cast(pd.Timestamp, calendar.max())
@@ -162,10 +235,12 @@ def compute(bars: pd.DataFrame, actions: pd.DataFrame, writers: dict[str, Any] |
     selected = sorted(by_code) if codes is None else list(codes)
     counts: dict[str, dict[str, Any]] = {basis: {"rows": 0, "valid_rows": 0, "quality_reasons": {}} for basis in BASES}
     technical: dict[str, dict[str, Any]] = {name: {"rows": 0} for name in TECHNICAL_TABLES}
-    for position, code in enumerate(selected, 1):
-        raw, events = by_code[code], events_by_code.get(code, empty_events)
+    started = time.monotonic()
+    jobs = ((code, by_code[code], events_by_code.get(code, empty_events)) for code in selected)
+    LOGGER.info("Computing %d symbols with %d worker(s)", len(selected), workers)
+    for position, (_, tables) in enumerate(_ordered_symbol_tables(jobs, calendar, cutoff, workers), 1):
         for basis in BASES:
-            frame = _prepare_symbol(code, raw, events, calendar, basis, cutoff)
+            frame = tables[basis]
             tally = counts[basis]
             tally["rows"] += len(frame)
             tally["valid_rows"] += int(frame["Quality"].sum())
@@ -173,17 +248,13 @@ def compute(bars: pd.DataFrame, actions: pd.DataFrame, writers: dict[str, Any] |
                 tally["quality_reasons"][str(reason)] = tally["quality_reasons"].get(str(reason), 0) + int(count)
             if writers is not None:
                 writers[basis].write_table(pa.Table.from_pandas(frame, schema=ARROW_SCHEMA, preserve_index=False))
-            if basis == technical_daily_v1.BASIS:
-                prepared = frame.set_index("Date")
-                daily, pivots = technical_daily_v1.compute_technical(code, prepared)
-                conditions = daily_conditions_v1.compute_conditions(code, prepared, daily, pivots)
-                tables = {"daily": daily, "pivots": pivots, "conditions": conditions}
-                for name, table in tables.items():
-                    technical[name]["rows"] += len(table)
-                    if writers is not None:
-                        writers[name].write_table(pa.Table.from_pandas(table, schema=TECHNICAL_TABLES[name][1], preserve_index=False))
+        for name, (_, schema) in TECHNICAL_TABLES.items():
+            table = tables[name]
+            technical[name]["rows"] += len(table)
+            if writers is not None:
+                writers[name].write_table(pa.Table.from_pandas(table, schema=schema, preserve_index=False))
         if position % 250 == 0:
-            LOGGER.info("Prepared %d/%d symbols", position, len(selected))
+            LOGGER.info("Prepared %d/%d symbols in %.0fs", position, len(selected), time.monotonic() - started)
     after_cutoff = int(pd.to_datetime(actions["ex_date"]).gt(cutoff).sum())
     unsupported = int((~actions["event_type"].isin(sorted(price_basis.PERMANENT_FACTOR_EVENTS | price_basis.CASH_WINDOW_EVENTS))).sum())
     return {
@@ -205,11 +276,54 @@ def compute(bars: pd.DataFrame, actions: pd.DataFrame, writers: dict[str, Any] |
     }
 
 
-def _write_as_of_inputs(directory: Path, bars: pd.DataFrame, actions: pd.DataFrame) -> dict[str, Any]:
+def default_workers() -> int:
+    """Build processes when none is named: 4, or fewer on a machine with fewer logical processors.
+
+    2026-12-17, synthetic 100-symbol input on a 4-processor Linux sandbox (not the owner's PC):
+    1 worker 52.5 s, 2 workers 22.6 s, 3 workers 16.9 s, 4 workers 11.7 s; each worker peaked
+    near 235 MB and the parent near 280 MB. Re-measure on the real machine with
+    `maintain_adjusted_daily measure --workers 1,4`.
+    """
+    return max(1, min(DEFAULT_WORKERS, os.cpu_count() or 1))
+
+
+def compare_workers(bars: pd.DataFrame, actions: pd.DataFrame, codes: Sequence[str], worker_counts: Sequence[int]) -> dict[str, Any]:
+    """Build `codes` once per worker count into memory and compare every output's SHA-256.
+
+    Writes nothing to disk. `identical` is true when every count produced the same bytes for
+    every basis and technical table, which is the equivalence a parallel build must keep.
+    """
+    runs: dict[str, Any] = {}
+    for count in worker_counts:
+        sinks = {name: pa.BufferOutputStream() for name in (*BASES, *TECHNICAL_TABLES)}
+        writers: dict[str, Any] = {basis: pq.ParquetWriter(sinks[basis], ARROW_SCHEMA, compression="zstd") for basis in BASES}
+        writers.update({name: pq.ParquetWriter(sinks[name], schema, compression="zstd") for name, (_, schema) in TECHNICAL_TABLES.items()})
+        started = time.monotonic()
+        try:
+            compute(bars, actions, writers, codes=codes, workers=count)
+        finally:
+            for writer in writers.values():
+                writer.close()
+        seconds = time.monotonic() - started
+        digests = {name: hashlib.sha256(sink.getvalue().to_pybytes()).hexdigest() for name, sink in sinks.items()}
+        runs[str(count)] = {"seconds": round(seconds, 1), "per_symbol_seconds": round(seconds / max(1, len(codes)), 3), "sha256": digests}
+    reference = next(iter(runs.values()))["sha256"] if runs else {}
+    return {"symbols": len(codes), "runs": runs, "identical": all(run["sha256"] == reference for run in runs.values())}
+
+
+def _write_as_of_inputs(
+    directory: Path,
+    bars: pd.DataFrame,
+    actions: pd.DataFrame,
+    previous: tuple[Path, dict[str, Any]] | None = None,
+    reused: list[str] | None = None,
+) -> dict[str, Any]:
     """Persist what an as_of read needs besides the raw basis: the actions and the calendar.
 
     Actions keep every row the build saw (including ex-dates after asof); price factors are
-    stored as `prepare_prices` reads them (numeric, unparseable as null).
+    stored as `prepare_prices` reads them (numeric, unparseable as null). With `previous`
+    (the previous generation's directory and `as_of_inputs`), a file whose bytes are unchanged
+    is hard-linked from it and its name appended to `reused`. Returns the record.
     """
     snapshot = pd.DataFrame({
         "code": actions["code"].astype(str),
@@ -221,9 +335,31 @@ def _write_as_of_inputs(directory: Path, bars: pd.DataFrame, actions: pd.DataFra
     recorded: dict[str, Any] = {}
     for name, frame, schema, file in (("actions", snapshot, ACTIONS_SCHEMA, ACTIONS_FILE), ("calendar", calendar, CALENDAR_SCHEMA, CALENDAR_FILE)):
         path = directory / file
-        pq.write_table(pa.Table.from_pandas(frame, schema=schema, preserve_index=False), path, compression="zstd")
-        recorded[name] = {"file": file, "rows": len(frame), "bytes": path.stat().st_size, "sha256": file_digest(path)}
+        sink = pa.BufferOutputStream()
+        pq.write_table(pa.Table.from_pandas(frame, schema=schema, preserve_index=False), sink, compression="zstd")
+        data = sink.getvalue().to_pybytes()
+        recorded[name] = {"file": file, "rows": len(frame), "bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}
+        if previous is not None and _link_unchanged(previous[0] / file, path, previous[1].get(name), recorded[name]):
+            if reused is not None:
+                reused.append(file)
+        else:
+            with path.open("xb") as handle:
+                handle.write(data)
     return recorded
+
+
+def _link_unchanged(source: Path, target: Path, before: dict[str, Any] | None, now: dict[str, Any]) -> bool:
+    """Hard-link `source` to `target` when its recorded and actual bytes equal what `now` describes."""
+    if before is None or before.get("sha256") != now["sha256"] or before.get("bytes") != now["bytes"] or before.get("file") != now["file"]:
+        return False
+    try:
+        if source.stat().st_size != now["bytes"] or file_digest(source) != now["sha256"]:
+            return False
+        os.link(source, target)
+    except OSError as error:
+        LOGGER.warning("could not link %s (%s); writing it again", source, error)
+        return False
+    return True
 
 
 WRITER_LOCK_MARKER = b"writer-lock-v2\n"
@@ -440,11 +576,122 @@ def _unchanged_since_current(previous: str | None, root: Path | None, producer_r
         return None
 
 
-def update(*, producer_root: Path, root: Path | None = None, skip_unchanged: bool = False) -> dict[str, Any]:
+def _io_record(producer_root: Path, staging: Path, before: dict[str, Any], after: dict[str, Any], reused: set[str] | None = None) -> dict[str, Any]:
+    """Bytes this build read and wrote: input and output file sizes, plus Windows process counters.
+
+    File sizes are what the build is designed to move, keyed by the generation's top-level
+    entry (a file, or a partitioned table's directory). Files hard-linked from the previous
+    generation (`reused`, paths relative to `staging`) are counted under `reused_*`, not as
+    written. The process counters (Windows only, None elsewhere) are what the build actually
+    transferred, cached reads and the SHA-256 reads included.
+    """
+    inputs = {name: path.stat().st_size for name, path in input_paths(producer_root).items() if path.is_file()}
+    written: dict[str, int] = {}
+    linked: dict[str, int] = {}
+    for path in sorted(staging.rglob("*")):
+        if not path.is_file():
+            continue
+        relative = path.relative_to(staging)
+        tally = linked if relative.as_posix() in (reused or set()) else written
+        tally[relative.parts[0]] = tally.get(relative.parts[0], 0) + path.stat().st_size
+    process = phase_receipt("build", before, after)["native"]
+    return {
+        "input_file_bytes": inputs,
+        "input_bytes_total": sum(inputs.values()),
+        "written_file_bytes": written,
+        "written_bytes_total": sum(written.values()),
+        "reused_file_bytes": linked,
+        "reused_bytes_total": sum(linked.values()),
+        "generation_bytes_total": sum(written.values()) + sum(linked.values()),
+        "process_io": None if process is None else process["io_delta"],
+        "process_io_scope": None if process is None else process["io_scope"],
+    }
+
+
+def _layout_name(status: dict[str, Any]) -> str:
+    return str((status.get("layout") or {}).get("name", LAYOUT_SINGLE))
+
+
+def _table_layout() -> dict[str, tuple[str, pa.Schema]]:
+    """Each table's directory name and schema in a partitioned generation."""
+    return {
+        **{basis: (basis, ARROW_SCHEMA) for basis in BASES},
+        **{name: (file.removesuffix(".parquet"), schema) for name, (file, schema) in TECHNICAL_TABLES.items()},
+    }
+
+
+def _previous_parts(root: Path | None, previous: str | None) -> dict[str, Any] | None:
+    """The previous generation's verified part manifests and as-of inputs, if it is partitioned.
+
+    None (build everything) when there is no previous generation, it uses another layout, or
+    anything about it fails to verify.
+    """
+    if previous is None:
+        return None
+    try:
+        status = current_generation(root, generation=previous)
+        if (status.get("layout") or {}).get("name") != parts.LAYOUT:
+            return None
+        directory = Path(status["path"])
+        metadata = {**status["bases"], **status["technical"]["tables"]}
+        tables: dict[str, tuple[Path, dict[str, dict[str, Any]]]] = {}
+        for name in _table_layout():
+            manifest = _read_verified(directory / metadata[name]["file"], metadata[name], read_json)
+            tables[name] = ((directory / metadata[name]["file"]).parent, {part["file"]: part for part in manifest["parts"]})
+        return {"tables": tables, "as_of_inputs": (directory, status["as_of_inputs"])}
+    except (OSError, KeyError, ValueError, TypeError) as error:
+        LOGGER.warning("previous generation %s cannot be reused, writing every part: %s", previous, error)
+        return None
+
+
+def build_reserve_seconds(root: Path | None = None) -> float:
+    """Time a build should have left before it starts, from the current generation's measured total.
+
+    1.5x the last published build's `timings_seconds.total`, never less than 20 minutes; 45 minutes
+    when there is no current generation or it records no total. Reading it never fails a run.
+    """
+    try:
+        family = family_dir(root)
+        pointer = read_json(family / "current.json")
+        total = read_json(family / "generations" / pointer["generation"] / "status.json")["timings_seconds"]["total"]
+        measured = float(total)
+    except Exception as error:  # noqa: BLE001 - sizing the reserve must never stop the run
+        LOGGER.info("no measured build time to size the reserve (%s: %s); assuming %.0fs", type(error).__name__, error, BUILD_RESERVE_UNKNOWN_SECONDS)
+        return BUILD_RESERVE_UNKNOWN_SECONDS
+    return max(BUILD_RESERVE_FLOOR_SECONDS, BUILD_RESERVE_FACTOR * measured)
+
+
+def update(
+    *,
+    producer_root: Path,
+    root: Path | None = None,
+    skip_unchanged: bool = False,
+    waited_seconds: float | None = None,
+    finish_by: float | None = None,
+    workers: int = 1,
+    layout: str = LAYOUT_SINGLE,
+    reuse: bool = True,
+) -> dict[str, Any]:
     """Build a complete new generation from live producer data and make it current.
 
     With `skip_unchanged`, a producer that has not changed since the current generation was
     built (same fingerprinted size/time/WAL, same clean code commit) publishes nothing.
+
+    `finish_by` is a `time.monotonic()` instant the caller must be done by (a scheduled task's
+    time limit). When less than `build_reserve_seconds()` is left at the point a build would
+    start, and waiting (`waited_seconds`) is what used up the difference, `BuildBudgetError`
+    is raised and nothing is built or published: a later run with a fresh budget can fit it.
+    When the reserve exceeds even what was left before waiting (one slow earlier build makes
+    the estimate larger than the whole budget), the build starts anyway, because deferring
+    would only repeat on every retry and no new build would ever correct the estimate. This
+    limits waiting and starting only; a build that has started is not stopped.
+    `waited_seconds` (time the caller spent waiting for an idle producer) is recorded beside
+    the build's own phase timings. `workers` is passed to `compute`; it changes only how long
+    the build takes, never the files.
+
+    `layout=parts.LAYOUT` stores each table as bucket/year parts (see `adjusted_daily_parts`)
+    and, with `reuse`, hard-links every part and as-of input whose bytes equal the previous
+    partitioned generation's instead of writing it. Readers return the same rows either way.
     """
     started = time.monotonic()
     family = family_dir(root)
@@ -456,6 +703,9 @@ def update(*, producer_root: Path, root: Path | None = None, skip_unchanged: boo
         if skip_unchanged:
             assert_producer_idle()
             unchanged = _unchanged_since_current(previous, root, producer_root)
+            if unchanged is not None and _layout_name(unchanged) != layout:
+                LOGGER.info("inputs unchanged since %s but its layout is %s; rebuilding as %s", previous, _layout_name(unchanged), layout)
+                unchanged = None
             if unchanged is not None:
                 LOGGER.info("unchanged since generation %s; skipped", previous)
                 return {
@@ -468,28 +718,80 @@ def update(*, producer_root: Path, root: Path | None = None, skip_unchanged: boo
                     "path": unchanged["path"],
                     "unchanged": True,
                 }
+        if finish_by is not None:
+            reserve = build_reserve_seconds(root)
+            left = finish_by - time.monotonic()
+            waited = waited_seconds or 0.0
+            if left < reserve <= left + waited:
+                LOGGER.error(
+                    "deferred: %.0fs left of the time budget after waiting %.0fs, a build needs %.0fs; nothing built, current %s kept",
+                    left,
+                    waited,
+                    reserve,
+                    previous,
+                )
+                raise BuildBudgetError(f"{left:.0f}s left of the time budget is less than the {reserve:.0f}s a build needs")
+            if left < reserve:
+                LOGGER.warning(
+                    "time budget: %.0fs left is less than the %.0fs build reserve, but waiting did not cause it (waited %.0fs); "
+                    "building anyway so a slow earlier build cannot hold every later run back",
+                    left,
+                    reserve,
+                    waited,
+                )
+            else:
+                LOGGER.info("time budget: %.0fs left, build reserve %.0fs", left, reserve)
+        sample = resource_sample()
         bars, actions, fingerprint, source_policy = load_inputs(producer_root)
         loaded = time.monotonic()
         asof = cast(pd.Timestamp, bars["Date"].max()).date().isoformat()
         generation = f"{asof}-{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}"
         staging = family / "generations" / f".staging-{generation}"
         staging.mkdir()
-        writers: dict[str, Any] = {basis: pq.ParquetWriter(staging / f"{basis}.parquet", ARROW_SCHEMA, compression="zstd") for basis in BASES}
-        writers.update({name: pq.ParquetWriter(staging / file, schema, compression="zstd") for name, (file, schema) in TECHNICAL_TABLES.items()})
+        partitioned = layout == parts.LAYOUT
+        if layout not in LAYOUTS:
+            raise ValueError(f"unknown layout {layout!r}; choose one of {LAYOUTS}")
+        before = _previous_parts(root, previous) if partitioned and reuse else None
+        writers: dict[str, Any]
+        if partitioned:
+            writers = {}
+            for name, (directory, schema) in _table_layout().items():
+                previous_dir, previous_parts = (None, None) if before is None else before["tables"].get(name, (None, None))
+                writers[name] = parts.PartWriter(
+                    staging / directory, name, schema, by_year=name != "pivots", previous=previous_parts, previous_dir=previous_dir
+                )
+        else:
+            writers = {basis: pq.ParquetWriter(staging / f"{basis}.parquet", ARROW_SCHEMA, compression="zstd") for basis in BASES}
+            writers.update({name: pq.ParquetWriter(staging / file, schema, compression="zstd") for name, (file, schema) in TECHNICAL_TABLES.items()})
         try:
-            summary = compute(bars, actions, writers)
+            summary = compute(bars, actions, writers, workers=workers)
         finally:
             for writer in writers.values():
                 writer.close()
         computed = time.monotonic()
         assert_inputs_unchanged(fingerprint)
-        for basis in BASES:
-            path = staging / f"{basis}.parquet"
-            summary["bases"][basis].update({"file": path.name, "bytes": path.stat().st_size, "sha256": file_digest(path)})
-        for name, (file, _) in TECHNICAL_TABLES.items():
-            path = staging / file
-            summary["technical"]["tables"][name].update({"file": file, "bytes": path.stat().st_size, "sha256": file_digest(path)})
-        as_of_inputs = _write_as_of_inputs(staging, bars, actions)
+        verified = time.monotonic()
+        reused: set[str] = set()
+        if partitioned:
+            for basis in BASES:
+                summary["bases"][basis].update(writers[basis].close())
+                reused.update(writers[basis].reused_files())
+            for name in TECHNICAL_TABLES:
+                summary["technical"]["tables"][name].update(writers[name].close())
+                reused.update(writers[name].reused_files())
+        else:
+            for basis in BASES:
+                path = staging / f"{basis}.parquet"
+                summary["bases"][basis].update({"file": path.name, "bytes": path.stat().st_size, "sha256": file_digest(path)})
+            for name, (file, _) in TECHNICAL_TABLES.items():
+                path = staging / file
+                summary["technical"]["tables"][name].update({"file": file, "bytes": path.stat().st_size, "sha256": file_digest(path)})
+        hashed = time.monotonic()
+        linked_inputs: list[str] = []
+        as_of_inputs = _write_as_of_inputs(staging, bars, actions, None if before is None else before["as_of_inputs"], linked_inputs)
+        reused.update(linked_inputs)
+        snapshotted = time.monotonic()
+        io = _io_record(producer_root, staging, sample, resource_sample(), reused)
         status = {
             "schema": SCHEMA,
             "family": FAMILY,
@@ -504,18 +806,41 @@ def update(*, producer_root: Path, root: Path | None = None, skip_unchanged: boo
             "previous_generation": previous,
             "built_at_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "timings_seconds": {
+                **({} if waited_seconds is None else {"wait": round(waited_seconds, 1)}),
                 "load": round(loaded - started, 1),
                 "compute_write": round(computed - loaded, 1),
+                "verify_inputs": round(verified - computed, 1),
+                "hash": round(hashed - verified, 1),
+                "as_of_inputs": round(snapshotted - hashed, 1),
                 "total": round(time.monotonic() - started, 1),
             },
+            "io": io,
+            "build": {"workers": workers, "reused_from": None if before is None else previous},
+            **(
+                {"layout": {"name": parts.LAYOUT, "bucket": parts.BUCKET_RULE, "period": parts.PERIOD_RULE, "manifest_schema": parts.MANIFEST_SCHEMA}}
+                if partitioned
+                else {}
+            ),
         }
         write_json(staging / "status.json", status)
         final = family / "generations" / generation
         publish_noreplace(staging, final)
         staging = None
         _write_current(family, generation, file_digest(final / "status.json"))
+        published = time.monotonic()
         removed = _prune(family, [generation] + ([previous] if previous else []))
+        built = status["timings_seconds"]
+        timings = {**built, "publish": round(published - started - built["total"], 1), "prune": round(time.monotonic() - published, 1)}
         LOGGER.info("Published %s generation %s asof=%s codes=%d", FAMILY, generation, asof, summary["codes"])
+        LOGGER.info("timings_seconds %s", " ".join(f"{name}={value}" for name, value in timings.items()))
+        LOGGER.info(
+            "io_bytes read_inputs=%d written=%d reused=%d process_read=%s process_write=%s",
+            io["input_bytes_total"],
+            io["written_bytes_total"],
+            io["reused_bytes_total"],
+            None if io["process_io"] is None else io["process_io"].get("ReadTransferCount"),
+            None if io["process_io"] is None else io["process_io"].get("WriteTransferCount"),
+        )
         return {
             "family": FAMILY,
             "generation": generation,
@@ -524,7 +849,8 @@ def update(*, producer_root: Path, root: Path | None = None, skip_unchanged: boo
             "pruned": removed,
             "held": sorted(held_generations(root)),
             "path": str(final),
-            "timings_seconds": status["timings_seconds"],
+            "timings_seconds": timings,
+            "io": {key: io[key] for key in ("input_bytes_total", "written_bytes_total", "reused_bytes_total", "process_io")},
         }
     except BaseException:
         if staging is not None and staging.exists():
@@ -607,10 +933,10 @@ def read_adjusted_daily(
         return _read_as_of(status, cast(price_basis.PriceBasis, basis), as_of, calendar, codes, columns)
     if calendar is not None:
         raise ValueError("calendar= aligns a cutoff read; pass as_of= as well")
-    path = Path(status["path"]) / f"{basis}.parquet"
-    filters = None if codes is None else [("Code", "in", [str(code) for code in codes])]
+    wanted = None if codes is None else [str(code) for code in codes]
+    filters = None if wanted is None else [("Code", "in", wanted)]
     selected = None if columns is None else list(columns)
-    table = _read_verified(path, status["bases"][basis], lambda source: pq.read_table(source, columns=selected, filters=filters))
+    table = _read_rows(status, status["bases"][basis], columns=selected, filters=filters, codes=wanted)
     frame = cast(pd.DataFrame, table.to_pandas())
     LOGGER.debug("Read %s %s rows=%d generation=%s", FAMILY, basis, len(frame), status["generation"])
     return frame, _record(status, basis)
@@ -650,9 +976,10 @@ def read_technical(
     if expected is None:
         raise ValueError(f"generation {status['generation']} has no {table!r} table; run scripts.maintain_adjusted_daily update")
     path = Path(status["path"]) / expected["file"]
-    filters = None if codes is None else [("Code", "in", [str(code) for code in codes])]
-    selected = None if columns is None else list(dict.fromkeys(["Code", *(["Date"] if daily_rows else []), *columns]))
-    frame = cast(pd.DataFrame, _read_verified(path, expected, lambda source: pq.read_table(source, columns=selected, filters=filters)).to_pandas())
+    wanted = None if codes is None else [str(code) for code in codes]
+    filters = None if wanted is None else [("Code", "in", wanted)]
+    selected: list[str] | None = None if columns is None else [str(name) for name in dict.fromkeys(["Code", *(["Date"] if daily_rows else []), *columns])]
+    frame = cast(pd.DataFrame, _read_rows(status, expected, columns=selected, filters=filters, codes=wanted).to_pandas())
     record = {
         "family": FAMILY,
         "generation": status["generation"],
@@ -678,7 +1005,7 @@ def _record(status: dict[str, Any], basis: str) -> dict[str, Any]:
         "generation": status["generation"],
         "asof": status["asof"],
         "basis": basis,
-        "file": str(Path(status["path"]) / f"{basis}.parquet"),
+        "file": str(Path(status["path"]) / status["bases"][basis]["file"]),
         "sha256": status["bases"][basis]["sha256"],
         "status_sha256": status["status_sha256"],
     }
@@ -690,6 +1017,52 @@ def _read_verified(path: Path, expected: dict[str, Any], read: Callable[[Path], 
     if _file_identity(path) != _VERIFIED.get(key):
         raise ValueError(f"{path} changed after its SHA-256 was verified")
     return value
+
+
+def table_files(status: dict[str, Any], metadata: dict[str, Any]) -> list[dict[str, Any]]:
+    """The physical Parquet files of one stored table, each as `{"path", "bytes", "sha256"}`.
+
+    A single-file table is its one file. A partitioned table is its parts, in bucket then year
+    order; the manifest that lists them is verified against `metadata` here. Callers that scan
+    the files themselves verify each file's bytes and SHA-256 as they would the single file.
+    """
+    path = Path(status["path"]) / metadata["file"]
+    if not parts.is_manifest(metadata):
+        return [{"path": path, "bytes": metadata["bytes"], "sha256": metadata["sha256"]}]
+    manifest = _read_verified(path, metadata, read_json)
+    return [{"path": path.parent / part["file"], "bytes": part["bytes"], "sha256": part["sha256"]} for part in parts.select_parts(manifest)]
+
+
+def _read_rows(
+    status: dict[str, Any],
+    metadata: dict[str, Any],
+    *,
+    columns: list[str] | None,
+    filters: Any,
+    codes: list[str] | None = None,
+    until: pd.Timestamp | None = None,
+) -> pa.Table:
+    """Read one table of a generation in either layout, every file verified against its SHA-256.
+
+    A partitioned table reads only the parts `codes` and `until` can touch and returns the rows
+    in the single-file order (`Code`, then `Date`; pivots keep their written order), so callers
+    get the same rows from both layouts.
+    """
+    path = Path(status["path"]) / metadata["file"]
+    if not parts.is_manifest(metadata):
+        return _read_verified(path, metadata, lambda source: pq.read_table(source, columns=columns, filters=filters))
+    manifest = _read_verified(path, metadata, read_json)
+    by_year = manifest.get("period") is not None
+    needed = None if columns is None else list(dict.fromkeys([*columns, *(["Code", "Date"] if by_year else [])]))
+    chosen = parts.select_parts(manifest, codes=codes, until_year=None if until is None else until.year)
+    if not chosen and manifest["parts"]:
+        # Read nothing from one part, so an empty result has exactly the stored column types.
+        chosen, filters = manifest["parts"][:1], pc.field("Code").isin(pa.array([], type=pa.string()))
+    tables = [_read_verified(path.parent / part["file"], part, lambda source: pq.read_table(source, columns=needed, filters=filters)) for part in chosen]
+    table = pa.concat_tables(tables) if tables else parts.manifest_schema(manifest).empty_table()
+    if by_year and table.num_rows:
+        table = table.sort_by([("Code", "ascending"), ("Date", "ascending")])
+    return table if columns is None else table.select(columns)
 
 
 def _stored_quotes(stored: pd.DataFrame) -> pd.DataFrame:
@@ -709,13 +1082,11 @@ def _stored_quotes(stored: pd.DataFrame) -> pd.DataFrame:
 def _read_stored_quotes(status: dict[str, Any], cutoff: pd.Timestamp, codes: Sequence[str] | None) -> pd.DataFrame:
     """The verified official quotes on or before `cutoff` that this generation was built from."""
     filters: list[Any] = [("Date", "<=", cutoff)]
-    if codes is not None:
-        filters.append(("Code", "in", [str(code) for code in codes]))
-    stored = _read_verified(
-        Path(status["path"]) / "raw.parquet",
-        status["bases"]["raw"],
-        lambda source: pq.read_table(source, columns=["Code", "Date", *RAW_QUOTE_COLUMNS, "quality_reason"], filters=filters).to_pandas(),
-    )
+    wanted = None if codes is None else [str(code) for code in codes]
+    if wanted is not None:
+        filters.append(("Code", "in", wanted))
+    columns = ["Code", "Date", *RAW_QUOTE_COLUMNS, "quality_reason"]
+    stored = cast(pd.DataFrame, _read_rows(status, status["bases"]["raw"], columns=columns, filters=filters, codes=wanted, until=cutoff).to_pandas())
     return _stored_quotes(stored)
 
 
@@ -855,3 +1226,71 @@ def _read_as_of(
         time.monotonic() - started,
     )
     return result, record
+
+
+def compare_layouts(producer_root: Path, scratch: Path, *, workers: int = DEFAULT_WORKERS) -> dict[str, Any]:
+    """Build the producer's data single-file and partitioned under `scratch`, and compare every cell.
+
+    Three builds, all under `scratch` (never the shared root): single-file, partitioned cold, and
+    partitioned again on top of that, which hard-links every unchanged part. Every basis and
+    technical table is then read through the public readers one code bucket at a time and compared
+    with `pandas.testing.assert_frame_equal(check_exact=True)`; the second partitioned build's
+    manifests must equal the cold build's. `identical` is true only if all of that holds and the
+    producer's inputs did not change between the builds.
+    """
+    scratch = Path(scratch).resolve()
+    shared = shared_data_root().resolve()
+    if scratch == shared or scratch.is_relative_to(shared) or shared.is_relative_to(scratch):
+        raise ValueError(f"scratch {scratch} must be outside the shared root {shared}")
+    if scratch.exists() and any(scratch.iterdir()):
+        raise ValueError(f"scratch {scratch} must be empty or absent")
+    roots = {name: scratch / name for name in ("single", "partitioned")}
+    for path in roots.values():
+        path.mkdir(parents=True)
+    started = time.monotonic()
+    single = update(producer_root=producer_root, root=roots["single"], workers=workers)
+    cold = update(producer_root=producer_root, root=roots["partitioned"], workers=workers, layout=parts.LAYOUT)
+    reused = update(producer_root=producer_root, root=roots["partitioned"], workers=workers, layout=parts.LAYOUT)
+    statuses = {
+        name: current_generation(roots["single" if name == "single" else "partitioned"], generation=result["generation"])
+        for name, result in (("single", single), ("cold", cold), ("reused", reused))
+    }
+    fingerprints = {name: object_digest(status["input_fingerprint"]["inputs"]) for name, status in statuses.items()}
+    report: dict[str, Any] = {
+        "scratch": str(scratch),
+        "generations": {name: status["generation"] for name, status in statuses.items()},
+        "inputs_unchanged": len(set(fingerprints.values())) == 1,
+        "build_seconds": round(time.monotonic() - started, 1),
+        "io": {name: status.get("io") for name, status in statuses.items()},
+        "manifests_equal": all(statuses["reused"]["bases"][name]["sha256"] == statuses["cold"]["bases"][name]["sha256"] for name in BASES)
+        and all(
+            statuses["reused"]["technical"]["tables"][name]["sha256"] == statuses["cold"]["technical"]["tables"][name]["sha256"] for name in TECHNICAL_TABLES
+        ),
+        "tables": {},
+        "mismatches": [],
+    }
+    codes, _ = read_adjusted_daily("raw", columns=["Code"], root=roots["single"], generation=statuses["single"]["generation"])
+    buckets: dict[str, list[str]] = {}
+    for code in sorted(set(codes["Code"])):
+        buckets.setdefault(parts.bucket_of(code), []).append(code)
+    readers: list[tuple[str, Callable[..., tuple[pd.DataFrame, dict[str, Any]]]]] = [
+        *((basis, lambda chosen, root, generation, basis=basis: read_adjusted_daily(basis, codes=chosen, root=root, generation=generation)) for basis in BASES),
+        *(
+            (f"technical_{table}", lambda chosen, root, generation, table=table: read_technical(table, codes=chosen, root=root, generation=generation))
+            for table in ("daily", "pivots", "conditions")
+        ),
+    ]
+    for name, read in readers:
+        rows = 0
+        for bucket, chosen in buckets.items():
+            expected, _ = read(chosen, roots["single"], statuses["single"]["generation"])
+            actual, _ = read(chosen, roots["partitioned"], statuses["reused"]["generation"])
+            try:
+                pd.testing.assert_frame_equal(actual, expected, check_exact=True)
+            except AssertionError as error:
+                report["mismatches"].append({"table": name, "bucket": bucket, "error": str(error).splitlines()[0][:200]})
+            rows += len(expected)
+        report["tables"][name] = {"rows": rows, "buckets": len(buckets)}
+        LOGGER.info("compared %s: %d rows in %d buckets", name, rows, len(buckets))
+    report["identical"] = report["inputs_unchanged"] and report["manifests_equal"] and not report["mismatches"]
+    return report
