@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
-from typing import cast
+from functools import cache
+from typing import NamedTuple, cast
 
 import numpy as np
 import pandas as pd
@@ -552,3 +553,295 @@ def test_each_day_is_checked_against_its_own_segment() -> None:
     # a span that crosses the ex-date does not.
     wrong = vt.daily_equivalence(later, [(dates[-1], _as_of(quotes, _cash(dates[165], 0.9), dates[-1]))])
     assert wrong[150] == () and wrong[170] == ("price_scale_differs",)
+
+
+# --- point-in-time equivalence across ex-dates (V1b comparison coordinate) ------------------------
+#
+# Every stock is read once with adjusted prices as of the last date; decisions are made on those
+# rows. These tests build raw quotes from an economic path Q so that adjusting them as of the last
+# date gives Q back, then compare each decision with a scan that only knows the data of its own day.
+
+_PIT_SEED, _PIT_ROWS = 14, 240
+_LATER_EX = _PIT_ROWS - 3  # a second, later action: the point-in-time rows do not know it yet
+
+
+class _Kind(NamedTuple):
+    event_type: str
+    factor: float  # at the ex-date that sits inside the decision
+    later_factor: float  # at the later ex-date, unknown to the point-in-time rows
+
+    @property
+    def share_count(self) -> bool:
+        return self.event_type == "ETF_SPLIT"
+
+
+_CASH_KIND = _Kind("CASH_DIVIDEND", 0.95, 0.97)
+_SHARE_KIND = _Kind("ETF_SPLIT", 0.5, 0.8)
+_KINDS = [pytest.param(_CASH_KIND, id="cash_dividend"), pytest.param(_SHARE_KIND, id="share_count")]
+
+_IDENTITY = ("direction", "question", "day", "complete_day", "selected_day", "freeze_day", "approached", "gap_open")
+_RATIOS = ("band_share", "distance", "velocity", "width", "share", "overshoot", "touches", "test_ratio", "depth", "dwell", "rel_volume")
+_LEVELS = ("band_low", "band_high", "frozen_atr")
+
+
+class _World(NamedTuple):
+    raw: pd.DataFrame
+    table: pd.DataFrame
+    dates: list[pd.Timestamp]
+    final: vt.Rows
+    events: pd.DataFrame
+    known_at: dict[int, vt.Rows]  # point-in-time rows by cut-off row, filled on demand
+
+
+def _labelled(rows: vt.Rows) -> pd.DataFrame:
+    masks = vt.synthetic_masks(rows)
+    return vt.label_outcomes(rows, vt.scan(rows, eligible=masks["eligible"], known=masks["known"], unproven=masks["unproven"]).events)
+
+
+def _action_table(dates: list[pd.Timestamp], actions: list[tuple[int, str, float]]) -> pd.DataFrame:
+    return pd.DataFrame({
+        "code": "1234",
+        "ex_date": [dates[row] for row, _, _ in actions],
+        "event_type": [kind for _, kind, _ in actions],
+        "price_factor": [factor for _, _, factor in actions],
+    })
+
+
+def _raw_quotes(path: pd.DataFrame, actions: list[tuple[int, str, float]]) -> pd.DataFrame:
+    """Quotes that adjust back to `path`: rows before an ex-date are divided by its factor (and, for a share-count action, their volume is multiplied by it)."""
+    price, lots = np.ones(len(path)), np.ones(len(path))
+    for row, kind, factor in actions:
+        price[:row] *= factor
+        if kind == "ETF_SPLIT":
+            lots[:row] *= factor
+    raw = path.copy()
+    for column in ("Open", "High", "Low", "Close"):
+        raw[column] = path[column] / price
+    raw["Volume"] = path["Volume"] * lots
+    return raw
+
+
+def _same_rows(rows: vt.Rows, other: vt.Rows) -> None:
+    for name in ("open", "atr"):
+        np.testing.assert_allclose(getattr(rows, name), getattr(other, name), rtol=1e-9, atol=0)
+    for name in ("high", "low", "close", "shares"):
+        np.testing.assert_allclose(getattr(rows.bars, name), getattr(other.bars, name), rtol=1e-9, atol=0)
+    assert np.array_equal(rows.price_valid, other.price_valid)
+
+
+def _world(path: pd.DataFrame, actions: list[tuple[int, str, float]]) -> _World:
+    dates = _dates(path)
+    raw, table = _raw_quotes(path, actions), _action_table(dates, actions)
+    final = _as_of(raw, table, dates[-1])
+    _same_rows(final, _economic_rows())  # the construction itself: raw + actions gives back Q
+    return _World(raw, table, dates, final, _labelled(final), {})
+
+
+def _reason(value: object) -> str | None:
+    return value if isinstance(value, str) else None
+
+
+def _disagreement(event: pd.Series, found: pd.DataFrame) -> str | None:
+    """Why `found` (a scan on other rows) does not hold this event, or None when it holds the same event on one price scale and one share scale."""
+    same = found[found["direction"].eq(event["direction"]) & found["question"].eq(event["question"]) & found["day"].eq(event["day"])]
+    if len(same) != 1:
+        return "event_set"
+    other = same.iloc[0]
+    for column in _IDENTITY:
+        if other[column] != event[column]:
+            return column
+    # The cut-off truncates the rows, so a horizon that ends past them is the one allowed difference.
+    if _reason(other["unknown_reason"]) != _reason(event["unknown_reason"]) and _reason(other["unknown_reason"]) != "horizon_beyond_end":
+        return "unknown_reason"
+    for column in _RATIOS:
+        if not np.isclose(float(event[column]), float(other[column]), rtol=1e-9, atol=0, equal_nan=True):
+            return column
+    scales = [float(event[column]) / float(other[column]) for column in _LEVELS]
+    if not (scales[0] > 0 and np.allclose(scales, scales[0], rtol=1e-9, atol=0)):
+        return "price_scale"
+    share_scale = float(event["band_volume"]) / float(other["band_volume"])
+    return None if share_scale > 0 and np.isfinite(share_scale) else "share_scale"
+
+
+def _scales(event: pd.Series, found: pd.DataFrame) -> tuple[float, float]:
+    other = found[found["direction"].eq(event["direction"]) & found["question"].eq(event["question"]) & found["day"].eq(event["day"])].iloc[0]
+    return float(event["band_low"]) / float(other["band_low"]), float(event["band_volume"]) / float(other["band_volume"])
+
+
+def _spanning(world: _World, ex: int) -> pd.DataFrame:
+    """Final events whose span, selection to completion, holds the ex-date and ends before the later action."""
+    events = world.events
+    return cast(pd.DataFrame, events.loc[events["selected_day"].le(ex) & events["complete_day"].ge(ex) & events["complete_day"].lt(_LATER_EX)])
+
+
+def _pit_rows(world: _World, day: int, table: pd.DataFrame | None = None) -> vt.Rows:
+    if table is not None:
+        return _as_of(world.raw, table, world.dates[day])
+    if day not in world.known_at:
+        world.known_at[day] = _as_of(world.raw, world.table, world.dates[day])
+    return world.known_at[day]
+
+
+def _pit(world: _World, day: int) -> pd.DataFrame:
+    return _labelled(_pit_rows(world, day))
+
+
+def _first(events: pd.DataFrame, mask: pd.Series) -> pd.Series:
+    chosen = events[mask]
+    assert len(chosen), "the seed holds no event of this placement"
+    return chosen.iloc[0]
+
+
+def _known_crosses(events: pd.DataFrame) -> pd.DataFrame:
+    return cast(pd.DataFrame, events.loc[events["question"].eq(vt.CROSS) & events["unknown_reason"].isna() & events["complete_day"].lt(_LATER_EX - 1)])
+
+
+def _build(kind: _Kind, ex: int) -> _World:
+    return _world(_quotes(_PIT_ROWS, _PIT_SEED), [(ex, kind.event_type, kind.factor), (_LATER_EX, kind.event_type, kind.later_factor)])
+
+
+@cache
+def _economic_rows() -> vt.Rows:
+    path = _quotes(_PIT_ROWS, _PIT_SEED)
+    return _as_of(path, _cash(NEVER), _dates(path)[-1])
+
+
+@cache
+def _economic_events() -> pd.DataFrame:
+    return _labelled(_economic_rows())
+
+
+def _assert_point_in_time(world: _World, kind: _Kind, ex: int, pick: pd.Series, spanning: pd.DataFrame | None = None) -> pd.DataFrame:
+    """Invariant A for every spanning event (by default `_spanning`); returns them."""
+    spanning = _spanning(world, ex) if spanning is None else spanning
+    assert ((spanning["direction"] == pick["direction"]) & (spanning["question"] == pick["question"]) & (spanning["day"] == pick["day"])).any()
+    for _, event in spanning.iterrows():
+        day = int(event["complete_day"])
+        found = _pit(world, day)
+        assert _disagreement(event, found) is None, (dict(event[list(_IDENTITY)]), _disagreement(event, found))
+        price_scale, share_scale = _scales(event, found)
+        assert price_scale == pytest.approx(kind.later_factor, rel=1e-9)
+        assert share_scale == pytest.approx(1 / kind.later_factor if kind.share_count else 1.0, rel=1e-9)
+        assert vt.equivalence_reasons(world.final, _pit_rows(world, day), day) == ()
+    return spanning
+
+
+@pytest.mark.parametrize("kind", _KINDS)
+def test_an_ex_date_inside_the_band_selection_span_gives_the_same_decisions_as_a_point_in_time_scan(kind: _Kind) -> None:
+    # The ex-date is the day the approach freezes the band, one row after the band was selected: the band's
+    # 120-row window lies wholly before it, the ATR and distances after.
+    economic = _economic_events()
+    pick = _first(
+        economic,
+        economic["approached"]
+        & economic["unknown_reason"].isna()
+        & economic["freeze_day"].gt(economic["selected_day"])
+        & economic["complete_day"].lt(_LATER_EX - 1),
+    )
+    ex = int(pick["freeze_day"])
+    assert pick["selected_day"] < ex <= pick["freeze_day"]
+    world = _build(kind, ex)
+    _assert_point_in_time(world, kind, ex, pick)
+
+
+@pytest.mark.parametrize("kind", _KINDS)
+def test_an_ex_date_inside_the_120_rows_the_band_is_chosen_from_gives_the_same_decisions(kind: _Kind) -> None:
+    # The ex-date sits half way into the 120 rows the band is chosen from, so the volume-by-price bins mix
+    # rows from before and after it; every event chosen from such a window agrees with a point-in-time scan.
+    economic = _economic_events()
+    pick = _first(economic, economic["approached"] & economic["unknown_reason"].isna() & economic["complete_day"].lt(_LATER_EX - 1))
+    ex = int(pick["selected_day"]) - vbp.WINDOW // 2
+    world = _build(kind, ex)
+    events = world.events
+    chosen = events["selected_day"].sub(vbp.WINDOW).le(ex) & events["selected_day"].gt(ex) & events["complete_day"].lt(_LATER_EX)
+    _assert_point_in_time(world, kind, ex, pick, cast(pd.DataFrame, events.loc[chosen]))
+
+
+@pytest.mark.parametrize("kind", _KINDS)
+def test_an_ex_date_between_freeze_and_touch_keeps_band_and_prices_on_one_scale(kind: _Kind) -> None:
+    # The ex-date falls half way between the frozen band and the crossing: the frozen band and ATR are on the
+    # old scale, the closes that cross it on the new one, and the point-in-time rows agree with the final ones.
+    economic = _economic_events()
+    crosses = _known_crosses(economic)
+    pick = _first(crosses, (crosses["day"] - crosses["freeze_day"]).ge(3))
+    ex = int((pick["freeze_day"] + pick["day"]) // 2)
+    assert pick["freeze_day"] < ex <= pick["complete_day"]
+    world = _build(kind, ex)
+    _assert_point_in_time(world, kind, ex, pick)
+
+
+@pytest.mark.parametrize(
+    ("kind", "direction"),
+    [pytest.param(_CASH_KIND, vt.UP, id="cash_dividend-high_touches"), pytest.param(_SHARE_KIND, vt.DOWN, id="share_count-low_touches")],
+)
+def test_an_ex_date_bar_that_touches_by_its_extreme_but_closes_outside_the_band_is_still_the_touch(kind: _Kind, direction: int) -> None:
+    # The first touch happens on the ex-date bar itself: its High (looking up) or Low (looking down) reaches the
+    # band, its Close stays short of it. Both bars read the band and ATR frozen before the ex-date.
+    economic = _economic_events()
+    touches = cast(pd.DataFrame, economic.loc[economic["question"].eq(vt.TOUCH) & economic["direction"].eq(direction) & economic["unknown_reason"].isna()])
+    pick = _first(touches, touches["detail"].eq("rejected") & touches["complete_day"].lt(_LATER_EX - 1))
+    ex = int(pick["day"])
+    assert ex == pick["complete_day"] and pick["selected_day"] <= pick["freeze_day"] <= ex
+    world = _build(kind, ex)
+    spanning = _assert_point_in_time(world, kind, ex, pick)
+    event = spanning[spanning["question"].eq(vt.TOUCH) & spanning["day"].eq(ex) & spanning["direction"].eq(direction)].iloc[0]
+    bars = world.final.bars
+    near = event["band_low"] if direction == vt.UP else event["band_high"]
+    extreme = bars.high[ex] if direction == vt.UP else bars.low[ex]
+    assert direction * (extreme - near) >= 0 > direction * (bars.close[ex] - near)  # touched by the extreme, closed short of the band
+
+
+@pytest.mark.parametrize("kind", _KINDS)
+def test_an_ex_date_inside_the_result_window_gives_the_same_outcomes(kind: _Kind) -> None:
+    # The ex-date lands two sessions after the crossing, inside the five sessions question 2 reads. Point-in-time
+    # rows that stop at the end of that window label the same continuation, retreat or undecided.
+    economic = _economic_events()
+    crosses = _known_crosses(economic)
+    pick = _first(crosses, cast(pd.Series, crosses["day"].ge(130)))
+    ex = int(pick["day"]) + 2
+    assert pick["day"] < ex <= pick["complete_day"]
+    world = _build(kind, ex)
+    spanning = _assert_point_in_time(world, kind, ex, pick)
+    inside = spanning[spanning["question"].eq(vt.CROSS) & spanning["day"].lt(ex)]
+    assert len(inside)
+    for _, event in inside.iterrows():
+        found = _pit(world, int(event["complete_day"]))
+        other = found[found["direction"].eq(event["direction"]) & found["question"].eq(vt.CROSS) & found["day"].eq(event["day"])].iloc[0]
+        assert (event["detail"], bool(event["false_break"])) == (other["detail"], bool(other["false_break"]))
+        assert np.isclose(float(event["outcome"]), float(other["outcome"]), equal_nan=True)
+
+
+def test_unadjusted_quotes_do_not_reproduce_the_events_around_an_ex_date() -> None:
+    # The tests above are not trivial: read without the actions, the same quotes give another event table
+    # around the ex-date, so the adjustment is what makes the point-in-time scan agree.
+    economic = _economic_events()
+    crosses = _known_crosses(economic)
+    pick = _first(crosses, (crosses["day"] - crosses["freeze_day"]).ge(3))
+    ex = int((pick["freeze_day"] + pick["day"]) // 2)
+    world = _build(_CASH_KIND, ex)
+    unadjusted = _labelled(_as_of(world.raw, _cash(NEVER), world.dates[-1]))
+    spanning = _spanning(world, ex)
+    assert len(spanning)
+    assert any(_disagreement(event, unadjusted) is not None for _, event in spanning.iterrows())
+
+
+def test_a_point_in_time_read_with_a_different_factor_than_the_one_kept_later_is_reported_not_repaired() -> None:
+    # Known limitation, documented rather than fixed: when the factor known on the day (0.90) is not the one
+    # kept later (0.95), the rows differ by more than one scale, `equivalence_reasons` says so, and the
+    # decisions that span the ex-date are no longer the final ones.
+    economic = _economic_events()
+    crosses = _known_crosses(economic)
+    pick = _first(crosses, (crosses["day"] - crosses["freeze_day"]).ge(3))
+    ex = int((pick["freeze_day"] + pick["day"]) // 2)
+    world = _build(_CASH_KIND, ex)
+    wrong_table = _action_table(world.dates, [(ex, "CASH_DIVIDEND", 0.90)])
+    spanning = _spanning(world, ex)
+    assert len(spanning)
+    differs = 0
+    for _, event in spanning.iterrows():
+        day = int(event["complete_day"])
+        assert vt.equivalence_reasons(world.final, _pit_rows(world, day), day) == ()
+        wrong_rows = _pit_rows(world, day, wrong_table)
+        assert "price_scale_differs" in vt.equivalence_reasons(world.final, wrong_rows, day)
+        differs += _disagreement(event, _labelled(wrong_rows)) is not None
+    assert differs >= 1
