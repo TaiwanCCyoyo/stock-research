@@ -1,0 +1,60 @@
+# 卡片：均線多頭排列 × 支撐壓力的事件、分組、結果與打分（`ma-bull-terrain.v1`）
+
+- 卡片版本：v1（2026-12-21）。本研究 [mission](../mission.md) 的 WP0：把 V1–V6 與 V3、V4、V5 的打分寫成程式。
+- 程式：`research_core/ma_bull_terrain_v1.py`；合成資料測試：`scripts/tests/test_ma_bull_terrain_v1.py`。測試不讀任何市場資料。
+- 事件用 `entry-states.v1` 的 `ma1`；帶用 [`volume-by-price.v1`](../../20261218-volume-terrain/cards/volume-by-price.md)；冷卻用 `pattern_scan_events_v1.per_group_cooldown`。這張卡不改它們。
+- **規則以 mission 為準。** 這張卡只寫 mission 以外、程式寫到才碰到的細節（第 3 節），都是代理預設：WP2（第一次讀結果）開始前可以經審查修改，改法走 amendment PR；WP2 開始後一律不改。
+- **撰寫者**：Coda 研究均線多頭 × 支撐壓力的分身。
+
+## 1. 對應表
+
+| mission             | 程式                                                                                                                                                           | 讀不讀 t0 以後 |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
+| V1 事件、資格、冷卻 | `select_events(ma1, eligible)`                                                                                                                                 | 否             |
+| V1 一檔的列         | `Bars.from_arrays(open, high, low, close, status)`；`status` 是 `DAY_VALID`、`DAY_SUSPENDED`（停牌）或 `DAY_MISSING`（缺價）                                   | —              |
+| V2 結果用的季線 `Q` | `outcome_average(close, valid)`                                                                                                                                | —              |
+| V2 主結果           | `label_outcome(bars, t0, atr0, last)` → `Outcome`（`kind`、`y`、`decision`、`label_day`、停牌與缺價天數）                                                      | **是**         |
+| V3 帶               | `volume_bands(stock_bars)`（分價量）、`price_lines(bars)`（價格前高前低，X 族）；都回傳 `BandSource`，`BandView.known` 為 False 是無法判定，一側 None 是沒有帶 | 否             |
+| V3 三個旗標         | `flag_a`（A1／A2／A3／none／unknown）、`flag_s`（S／S_in_band／none／unknown）、`flag_r`（R／none／unknown）、`flags`                                          | 否             |
+| V3 主分組           | `main_group(flags)`（G0、G1a、G1b、G1c、G2、G3 或 unknown）；`g0_kind`（no_band／away）                                                                        | 否             |
+| V3 控制變數         | `controls(bars, t0, sma60, atr0, turnover20)`                                                                                                                  | 否             |
+| V4 W 族             | `w1`（糾結後發散）、`w2`（相對放量）、`w3`（長均線向上）、`w4`（接近一年高點）                                                                                 | 否             |
+| V5 子群             | `market_up(close0050, valid0050, t0)`、`electronics(industry)`                                                                                                 | 否             |
+| V6 單筆進出         | `trade(bars, outcome, t0, last, bench_open, bench_valid)` → `Trade`；`stopped_returns`（中途停止的兩個敏感度）                                                 | **是**         |
+| V3 模型與控制後差距 | `fit_logistic`（加權 IRLS、L2 λ＝1、只標準化連續變數）、`design`、`fit_groups`、`contrasts`（P1–P4）                                                           | **是**（用 Y） |
+| V3 重抽與 p 值      | `bootstrap(events, statistic)`（股票×年度兩向、每輪重估）、`interval_and_p`                                                                                    | **是**         |
+| V4 判定             | `comparison_gate`、`holm`、`verdict`、`overall`、`half_split`                                                                                                  | **是**         |
+| V4 X、W 族          | `indicator_ame(events, indicators, target)`                                                                                                                    | **是**         |
+| V5 S 族             | `interaction(events, name, level)`：`AME(level=1) − AME(level=0)`                                                                                              | **是**         |
+| V3 逐年 Brier、重疊 | `rolling_brier(events, calendar)`（`label_day` 早於該年第一個交易日才進訓練）、`overlap`                                                                       | **是**         |
+
+**WP1 只能用「讀不讀 t0 以後」為「否」的函式**（加上母體覆蓋的計數）。`label_outcome`、`trade` 與打分函式都屬於 WP2。
+
+打分函式吃的事件表一列一個事件，欄位：`code`、`year`（t0 的日曆年）、`t0`（日曆位置）、`label_day`、`group`、`y`，以及 `dist60`、`ret20`、`atrp`、`liq`；X、W 族另加 0/1 的條件欄，S 族另加 0/1 的子群欄。排除（未知、無法分組、控制變數未知）由呼叫端先做，函式不補值。
+
+## 2. 合成測試對應 mission 與審查列的邊界
+
+| 邊界                                                                                               | 測試                                                                                                                                    |
+| -------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| 第 1 天達標、第 5 天跌破、同一天兩者都成立（算跌破）                                               | `test_first_day_up`、`test_day_five_down`、`test_same_day_up_and_down_counts_as_down`                                                   |
+| 季線窗口內有停牌，仍同一天判斷兩個條件；停牌 80 天後才達標；停牌與缺價分開計數                     | `test_suspension_inside_the_average_window_…`、`test_up_after_an_80_day_suspension`                                                     |
+| 120 天未決（Y = 0，標籤在 t0+120 可知）；結果決定前全段停止；決定後才停止不改結果                  | `test_undecided_after_120_sessions_…`、`test_stopped_before_a_decision`、`test_stopping_after_…`                                        |
+| 排除只看 t0 已知的事                                                                               | `test_window_past_the_cutoff_and_bad_atr_…`                                                                                             |
+| 突破後 A1／A2／A3／失效、突破日影線不算回測、取較晚的突破、s = t0、較晚候選無法判定                | `test_breakout_held_…`、`test_a_wick_…`、`test_back_in_band_…`、`test_a_failed_later_…` 等                                              |
+| 支撐：收在上緣（S）、帶內（S_in_band）、超過 1 ATR 一點、跌破一天、沒測試、振幅剛好 4 ATR 與多一點 | `test_support_flag_edges`、`test_support_broken_once_…`、`test_slow_range_…`                                                            |
+| 旗標 A 與 R 同時成立（主分組 G1，重疊照數）；主分組遇到無法判定的取值                              | `test_resistance_flag_and_overlap_…`、`test_main_group_order_and_unknowns`                                                              |
+| D+1 開盤買、D+1 收盤達標、D+2 開盤賣；5 天都一價到底；決定日早於進場日；0050 沒有有效開盤；不結算  | `test_buy_on_t0_plus_1_…`、`test_one_price_days_…`、`test_a_decision_strictly_…`、`test_no_benchmark_…`、`test_exit_after_the_cutoff_…` |
+| 逐年 Brier：走滿 120 日的未決要到 t0+120 後才進訓練                                                | `test_rolling_brier_trains_on_labels_known_before_the_year`                                                                             |
+
+## 3. 程式才碰到的細節（代理預設）
+
+- **3.1 一價到底當成交不到的近似。** 開盤無效或最高價等於最低價的日子不能進出場。這是「買不到或賣不掉」的近似，不一定是漲跌停；報告寫進限制。各組的淨報酬分母（結算筆數）與超額分母（0050 可對照的筆數）分開報。
+- **3.2 t0 的 `Q` 一定有值。** t0 是合格日（60 個連續有效研究價），所以 `Q(t0)` 有定義；沒有時 `label_outcome` 報錯而不是記未知，因為那代表呼叫端沒先套資格。
+- **3.3 中途停止的判定。** 未決時，若這檔在 t0 之後到 `last` 的最後一個有效日早於 t0+120，記中途停止；最後有效日剛好是 t0+120 仍算未決。兩者 Y 都是 0、標籤可取得日都是 t0+120。
+- **3.4 價格前高前低只在正確的一側算帶。** `H(d)` 只有高於 d 的收盤時才當上方帶，`M(d)` 只有低於收盤時才當下方帶，與 `bands_at` 的「完全在上方／下方」一致。
+- **3.5 旗標 A 的候選有無效收盤。** 某個候選 s 的 [s, t0] 有無效收盤時，和帶無法判定一樣處理：在找到較晚的符合候選之前遇到，旗標 A 記無法判定。
+- **3.6 子群內的平均。** S 族的子群 AME 只在該子群、比較兩組的事件上平均；P1 的 G1a、G1b 依該子群裡的事件數加權。
+- **3.7 W1 的最小值。** 糾結窗口裡的 spread 都是正數時，`spread(t0) ≥ 2 × 最小 spread`；最小值剛好是 0（四條均線相同）時，條件只剩 `SMA5` 上升。
+- **3.8 逐年 Brier 跳過的年份。** 除了訓練少於 200 筆，訓練事件全是同一種結果時也跳過（模型估不出來）。
+- **3.9 持有期最大跌幅。** 從進場開盤價算，到出場前一天為止的有效收盤最低點；沒有跌就是 0。
+- **3.10 重抽輪次。** 某一輪的權重全是 0（沒抽到任何事件）就記缺值、不補輪，報告寫出缺值輪數。
