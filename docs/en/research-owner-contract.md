@@ -3,11 +3,40 @@
 Recorded 2026-09-06; objective wording reconciled on 2026-09-08 at the owner's request.
 Latest prospective direction/manual-execution clarification: 2026-10-04, below;
 the revised App goal was applied and resumed on 2026-10-05.
+Precision standard for shape formulas and corporate actions: 2026-12-20, below.
 This is prospective research authority, not a revision of past preregistrations or a
 claim that a strategy passed. Read the current [goal text](research-goal.md), the
 [research foundation](research-foundation.md), historical `research-objective.md`,
 and the next task's mission. The new goal preserves the remaining numerical demands;
 measurement definitions still need prospective finalization before evaluation.
+
+## Precision where the judgment is made — 2026-12-20
+
+The owner set this standard for backtests and descriptive studies.
+
+- **Shape formulas must be exact.** The mathematical definitions of the candlestick
+  shapes a study tests (patterns, turns, price bands, entry and stop lines) must be
+  written out precisely and tested, because small definition changes move the
+  judgment a lot. Review them at that level of detail.
+- **Corporate actions are simplified by default.** Unless a study is about corporate
+  actions, it does not reconstruct their announcement history action by action (when
+  each factor became known, which announcement version stood, rebuild checks between
+  ex-dates). Use the maintained adjusted prices, record the generation read, and
+  disclose the approximation and its plausible impact.
+- **Check before relying on it where it could matter.** When concrete evidence or a
+  reasonable concern shows the simplification could change the shapes found, the
+  sample, feasibility or a main conclusion (for example, a band and the prices
+  compared with it ending up on different scales across a split), first run the
+  smallest sufficient impact check. A material problem found that way can still block
+  the study.
+- **Registered rules stand until amended.** This standard does not change any
+  study's registered rules or thresholds by itself; a study adopts it through its own
+  amendment.
+- **Unchanged.** Decision timing of prices, survivor and membership coverage and
+  truthful missingness still apply. Account backtests still carry the economic
+  effect of corporate actions through adjusted prices or the cash model (the
+  "corporate economic effects" of the 2026-09-09 update below); only proving when
+  each factor was known is relaxed.
 
 ## Goal resumption and artifact reuse — 2026-10-05
 
