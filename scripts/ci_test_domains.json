@@ -107,6 +107,14 @@
             ],
             "tests": ["scripts/tests/test_scheduled_catch_up.py"]
         },
+        "lei_measure": {
+            "paths": [
+                "research_core/patterns/lei_formula_reference_v1.py",
+                "scripts/tests/fixtures/lei_formula_hand_cases.py",
+                "tasks/20261105-pattern-stops-high-multiples/evidence/lei-measure/*"
+            ],
+            "tests": ["scripts/tests/test_lei_measure_reference.py"]
+        },
         "turn_compare": {
             "paths": [
                 "tasks/20261105-pattern-stops-high-multiples/evidence/turn-compare/*"
@@ -868,6 +876,7 @@
         "scripts/tests/test_industry_role_runner.py",
         "scripts/tests/test_institutional_flow_v1.py",
         "scripts/tests/test_json_integrity.py",
+        "scripts/tests/test_lei_measure_reference.py",
         "scripts/tests/test_live_producer_writers.py",
         "scripts/tests/test_ma_bull_terrain_v1.py",
         "scripts/tests/test_maintain_adjusted_daily_cli.py",
