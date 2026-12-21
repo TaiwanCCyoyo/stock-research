@@ -1,22 +1,33 @@
-"""Lei 2B (card 2B v0.1): break of a confirmed structure's extreme and a quick reclaim.
+"""Lei 2B (card 2B v0.2), a combination pattern built from landmarks; the top 2B is the exact mirror.
 
-Bottom view (the top 2B is the exact mirror, with highs and lows swapped):
-  A = a confirmed bottom structure's level (X's Low), known at its `z`.
-  C = the first bar after A's `z` whose Low is below A's level (an intraday break is enough;
-      A is not invalidated by C's own close).
-  B = the bar with the highest High from A.z+1 to C-1 (after A's confirmation; latest on ties).
-  Rules: rebound B.High - A >= 1.5 * ATR14 at A.x, measured only over those later bars (`rebound`); C within n_BC bars of B
-  (`bc_window`, n_BC in 3/5/10); the first close above A within C+1..C+n_CA (`reclaim_window`,
-  n_CA in 2/3/5), where every bar from C+1 up to the reclaim (or up to the deadline when there is none)
-  must be valid: a missing or invalid bar there makes the case unknown (state -1), never stitched over;
-  B is not a structure: strict = no confirmed top structure inside A..C
-  (`b_is_structure`), loose = the rebound A.x -> B spans at most 8 kept bars (`bounce_too_long`).
-  Event day = the reclaim close. Bottom variants also have a deviation flavor: the close at C
-  is at most 0.5 * SMA240 (`deviation`). When several A's give the same subtype/day the most
-  recent A wins. An unknown (missing bar after C) is written on the first missing bar itself, a date fixed
-  as soon as that bar exists, so adding later bars never moves or rewrites an already decided day.
-  A near miss is a candidate with exactly one rule false (decision day = the
-  reclaim close, or C + n_CA when there is none).
+Source (老雷〈2B結構〉 02:14-08:17 and 〈頂底構造〉 16:31-17:12, per the 12/22 hand-over; the videos
+were not re-opened here): after a move, a pullback, a new extreme past landmark A and a quick turn
+back; A and C both need a landmark, and the bounce B must not form a complete reverse landmark. A
+variant comes close to A without crossing it. The 2B is small relative to the move before it.
+
+Bottom view:
+  A = a confirmed bottom landmark (raw), level a = Low[A.x], known at A.z.
+  Crossing (typical) case: C = the first bar after A.z whose Low is below a (intraday is enough).
+  Near-A variant: no bar below a yet, and C = the first later bottom landmark whose level is in
+  [a, a + 0.5 x ATR14(A.x)] (the 0.5 is a proxy); the event is that landmark's confirmation.
+  B = the bar with the highest High from A.z+1 to C-1 (latest on ties).
+  Rules: `rebound` B.High - a >= 1.5 x ATR14(A.x) (proxy); `bc_window` C - B <= n_BC in 3/5/10
+  sessions (proxy for the video's "quick"); shape `b_reverse_wave` (strict: no top landmark that
+  shares no bar with A, `start > A.z`, is confirmed before C) or `bounce_too_long` (loose: A.x -> B
+  spans at most 8 kept bars, proxy). Crossing only: `reclaim_window`, the first close above a
+  within C+1..C+n_CA, n_CA in 2/3/5 sessions (proxy, the fast reclaim).
+Flavors recorded as separate columns: `_cmark` also needs C's own bottom landmark (the first one
+whose extreme is at or after C) confirmed by C + n_CA, the event day being the later of the
+reclaim and that confirmation; `_dev` needs Close[C] <= 0.5 x SMA240[C] (a second-hand rule, not the
+video's). Every event also records the move before A (`prior_move_atr`: highest High of the 60
+sessions ending at A.x minus a, in ATR) and `swing_ratio` = rebound / that move; the video's "about a
+fifth" is a loose reference, so it is recorded, not gated.
+
+A missing or invalid bar from C+1 up to the decision (reclaim, landmark confirmation or deadline)
+makes the case unknown (state -1) on the first missing bar itself, never stitched over; a missing
+bar between A.x and C drops the case. When several A's give the same subtype and day the most
+recent A wins (proxy). A near miss is a crossing candidate with exactly one rule false (decision day
+= the reclaim close, or C + n_CA when there is none).
 """
 
 from __future__ import annotations
@@ -30,21 +41,31 @@ from research_core.patterns.near_miss_v1 import NearMiss
 from research_core.patterns.scan_contract_v1 import Bars, DetectorEvent, DetectorScan, finish_scan
 
 REBOUND_ATR = 1.5
+NEAR_A_ATR = 0.5
 LOOSE_MAX_KEPT_BARS = 8
 DEVIATION_MAX_RATIO = 0.5
+PRIOR_SESSIONS = 60
 BC_GRID = (3, 5, 10)
 CA_GRID = (2, 3, 5)
 MODES = ("strict", "loose")
 _GAP = -3
 
 
-def subtype_id(side: str, mode: str, n_bc: int, n_ca: int, deviation: bool = False) -> str:
-    return f"2B_{side}_{mode}_bc{n_bc}_ca{n_ca}" + ("_dev" if deviation else "")
+def subtype_id(side: str, mode: str, n_bc: int, n_ca: int, deviation: bool = False, cmark: bool = False) -> str:
+    return f"2B_{side}_{mode}_bc{n_bc}_ca{n_ca}" + ("_dev" if deviation else "") + ("_cmark" if cmark else "")
+
+
+def near_subtype_id(side: str, mode: str, n_bc: int) -> str:
+    return f"2B_{side}_near_{mode}_bc{n_bc}"
+
+
+def _flavors(side: str) -> tuple[tuple[bool, bool], ...]:
+    return ((False, False), (False, True), (True, False), (True, True)) if side == "bottom" else ((False, False), (False, True))
 
 
 def subtype_ids(side: str) -> tuple[str, ...]:
-    flavors = (False, True) if side == "bottom" else (False,)
-    return tuple(subtype_id(side, m, bc, ca, dev) for m in MODES for bc in BC_GRID for ca in CA_GRID for dev in flavors)
+    cross = tuple(subtype_id(side, m, bc, ca, dev, cm) for m in MODES for bc in BC_GRID for ca in CA_GRID for dev, cm in _flavors(side))
+    return cross + tuple(near_subtype_id(side, m, bc) for m in MODES for bc in BC_GRID)
 
 
 def pattern_id(side: str) -> str:
@@ -54,14 +75,19 @@ def pattern_id(side: str) -> str:
 @dataclass(frozen=True)
 class _Base:
     a: Structure
+    near: bool  # True: the near-A variant (C is a landmark that did not cross A)
     c: int
     b: int
     rebound_atr: float
-    top_inside: bool
+    reverse_wave: bool
     kept_bounce: int
-    recover: tuple[int, ...]  # reclaim close for n_CA = 2, 3, 5 (-1 none within n_CA; -2 not decidable yet; -3 a bar is missing first)
+    recover: tuple[int, ...]  # crossing only, per n_CA = 2, 3, 5: reclaim close (-1 none in window; -2 not decidable yet; -3 a bar is missing first)
     gap_day: tuple[int, ...]  # for -3 only: the first missing bar after C, the day the unknown is written on (else -1)
+    cmark: tuple[int, ...]  # same codes for the `_cmark` flavor: the event day when C's landmark is also confirmed in time
+    cmark_gap: tuple[int, ...]
+    c_mark: Structure | None  # C's own landmark (the first own-side landmark whose extreme is at or after C)
     deviation: bool
+    prior_move_atr: float | None
 
 
 def _views(bars: Bars, side: str) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -69,75 +95,119 @@ def _views(bars: Bars, side: str) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     return (h, low, c) if side == "bottom" else (-low, -h, -c)
 
 
+def _first_missing(bars: Bars, start: int) -> int:
+    prefix = bars.invalid_prefix
+    return int(np.searchsorted(prefix, prefix[start], side="right")) - 1
+
+
+def _decide(bars: Bars, c: int, n_ca: int, hit: int | None) -> tuple[int, int]:
+    """(code, gap day) for a decision that needs bars C+1..hit valid, or C+1..C+n_CA when hit is None."""
+    n = len(bars)
+    stop = min(c + n_ca, n - 1)
+    last_needed = hit if hit is not None else stop
+    if last_needed > c and not bars.complete(c + 1, last_needed):
+        return _GAP, _first_missing(bars, c + 1)
+    if hit is not None:
+        return hit, -1
+    return (-1 if c + n_ca <= n - 1 else -2), -1
+
+
+def _common(bars: Bars, ss: StructureSet, side: str, a: Structure, c: int) -> tuple[int, float, bool, int, float | None] | None:
+    hi, lo, _ = _views(bars, side)
+    sign = 1.0 if side == "bottom" else -1.0
+    level = sign * a.level
+    window = hi[a.z + 1 : c]  # only bars after A's confirmation: the landmark's own range is not a rebound
+    if not len(window):
+        return None
+    b = a.z + 1 + int(len(window) - 1 - np.argmax(window[::-1]))
+    other = ss.tops if side == "bottom" else ss.bottoms
+    reverse_wave = any(s.start > a.z and s.z < c for s in other)
+    first = a.x - PRIOR_SESSIONS + 1
+    prior = None
+    if first >= 0 and bars.complete(first, a.x):
+        prior = round(float(hi[first : a.x + 1].max() - level) / a.atr, 3)
+    return b, (float(hi[b]) - level) / a.atr, reverse_wave, int(ss.kept_rank[b] - ss.kept_rank[a.x]), prior
+
+
 def _bases(bars: Bars, ss: StructureSet, side: str) -> list[_Base]:
     hi, lo, cl = _views(bars, side)
-    n = len(bars)
     sma240 = bars.values("SMA240")
     own = ss.bottoms if side == "bottom" else ss.tops
-    other = ss.tops if side == "bottom" else ss.bottoms
+    by_x = sorted(own, key=lambda s: s.x)
     sign = 1.0 if side == "bottom" else -1.0
     result: list[_Base] = []
     for a in own:
+        if not (np.isfinite(a.atr) and a.atr > 0):
+            continue  # no ATR14 yet: the rebound cannot be measured
         level = sign * a.level
         beyond = np.flatnonzero(lo[a.z + 1 :] < level)
-        if not beyond.size:
+        cross = a.z + 1 + int(beyond[0]) if beyond.size else None
+        # Near-A variant: the first later own landmark inside [a, a + 0.5 ATR], before any bar crosses a.
+        for mark in by_x:
+            if mark.x <= a.z or (cross is not None and mark.x >= cross):
+                continue
+            gap = sign * mark.level - level
+            if 0 <= gap <= NEAR_A_ATR * a.atr and bars.complete(a.x, mark.z):
+                common = _common(bars, ss, side, a, mark.x)
+                if common is not None:
+                    b, rebound, reverse, kept, prior = common
+                    result.append(_Base(a, True, mark.x, b, rebound, reverse, kept, (), (), (), (), mark, False, prior))
+                break
+        if cross is None:
             continue
-        c = a.z + 1 + int(beyond[0])
+        c = cross
         if c - a.x < 2 or not bars.complete(a.x, c):
             continue
-        window = hi[a.z + 1 : c]  # only bars after A's confirmation: the structure's own range is not a rebound
-        if not len(window):
+        common = _common(bars, ss, side, a, c)
+        if common is None:
             continue
-        b = a.z + 1 + int(len(window) - 1 - np.argmax(window[::-1]))
-        recover = []
-        gap_day = []
+        b, rebound, reverse, kept, prior = common
+        c_mark = next((s for s in by_x if s.x >= c), None)
+        if c_mark is not None and not sign * c_mark.level < level:
+            c_mark = None
+        recover, gap_day, cmark, cmark_gap = [], [], [], []
         for n_ca in CA_GRID:
-            stop = min(c + n_ca, n - 1)
+            stop = min(c + n_ca, len(bars) - 1)
             hits = np.flatnonzero(cl[c + 1 : stop + 1] > level)
-            reclaim = c + 1 + int(hits[0]) if hits.size else None
-            # every bar after C up to the reclaim (or the whole available deadline window) must be valid
-            last_needed = reclaim if reclaim is not None else stop
-            if last_needed > c and not bars.complete(c + 1, last_needed):
-                recover.append(_GAP)
-                prefix = bars.invalid_prefix
-                gap_day.append(int(np.searchsorted(prefix, prefix[c + 1], side="right")) - 1)  # first missing bar from C+1
+            code, gap = _decide(bars, c, n_ca, c + 1 + int(hits[0]) if hits.size else None)
+            recover.append(code)
+            gap_day.append(gap)
+            if code < 0:
+                cmark.append(code)
+                cmark_gap.append(gap)
                 continue
-            gap_day.append(-1)
-            if reclaim is not None:
-                recover.append(reclaim)
-            else:
-                recover.append(-1 if c + n_ca <= n - 1 else -2)  # -2: not decidable yet
-        top_inside = any(s.x > a.x and s.z < c for s in other)
+            in_time = c_mark is not None and c_mark.z <= c + n_ca
+            code2, gap2 = _decide(bars, c, n_ca, max(code, c_mark.z) if in_time and c_mark is not None else None)
+            cmark.append(code2)
+            cmark_gap.append(gap2)
         deviation = side == "bottom" and bool(np.isfinite(sma240[c]) and bars.values("Close")[c] <= DEVIATION_MAX_RATIO * sma240[c])
-        result.append(
-            _Base(a, c, b, (float(hi[b]) - level) / a.atr, top_inside, int(ss.kept_rank[b] - ss.kept_rank[a.x]), tuple(recover), tuple(gap_day), deviation)
-        )
+        result.append(_Base(a, False, c, b, rebound, reverse, kept, tuple(recover), tuple(gap_day), tuple(cmark), tuple(cmark_gap), c_mark, deviation, prior))
     return result
 
 
-def _rules(base: _Base, mode: str, n_bc: int, i_ca: int) -> dict[str, bool]:
-    shape = {"strict": ("b_is_structure", not base.top_inside), "loose": ("bounce_too_long", base.kept_bounce <= LOOSE_MAX_KEPT_BARS)}[mode]
-    return {
-        "rebound": base.rebound_atr >= REBOUND_ATR,
-        "bc_window": base.c - base.b <= n_bc,
-        "reclaim_window": base.recover[i_ca] >= 0,
-        shape[0]: shape[1],
-    }
+def _rules(base: _Base, mode: str, n_bc: int, i_ca: int | None) -> dict[str, bool]:
+    shape = {"strict": ("b_reverse_wave", not base.reverse_wave), "loose": ("bounce_too_long", base.kept_bounce <= LOOSE_MAX_KEPT_BARS)}[mode]
+    rules = {"rebound": base.rebound_atr >= REBOUND_ATR, "bc_window": base.c - base.b <= n_bc, shape[0]: shape[1]}
+    if i_ca is not None:
+        rules["reclaim_window"] = base.recover[i_ca] >= 0
+    return rules
 
 
 def _event(side: str, sid: str, base: _Base, day: int, bars: Bars) -> DetectorEvent:
     a = base.a
     hi, lo, _ = _views(bars, side)
     sign = 1.0 if side == "bottom" else -1.0
-    level = a.level
-    details = (
-        ("a_x", a.x), ("a_z", a.z), ("a_level", level), ("b", base.b), ("b_price", sign * float(hi[base.b])), ("c", base.c),
-        ("c_price", sign * float(lo[base.c])), ("rebound_atr", round(base.rebound_atr, 3)), ("kept_bounce", base.kept_bounce),
-        ("top_inside" if side == "bottom" else "bottom_inside", base.top_inside), ("reclaim", day),
-    )  # fmt: skip
     extreme = sign * float(hi[base.b])
     c_price = sign * float(lo[base.c])
-    return DetectorEvent(pattern_id(side), sid, day, a.x, level, c_price if side == "bottom" else extreme, c_price, details)
+    prior = base.prior_move_atr
+    mark = base.c_mark if base.c_mark is not None and base.c_mark.z <= day else None  # never a confirmation that comes later
+    details = (
+        ("a_x", a.x), ("a_z", a.z), ("a_level", a.level), ("b", base.b), ("b_price", extreme), ("c", base.c), ("c_price", c_price),
+        ("variant", "near_a" if base.near else "cross"), ("rebound_atr", round(base.rebound_atr, 3)), ("kept_bounce", base.kept_bounce),
+        ("reverse_wave", base.reverse_wave), ("c_mark_x", mark.x if mark else None), ("c_mark_z", mark.z if mark else None),
+        ("prior_move_atr", prior), ("swing_ratio", round(base.rebound_atr / prior, 3) if prior else None), ("reclaim", day),
+    )  # fmt: skip
+    return DetectorEvent(pattern_id(side), sid, day, a.start, a.level, c_price if side == "bottom" else extreme, c_price, details)
 
 
 def scan(bars: Bars, side: str = "bottom", structures: StructureSet | None = None) -> DetectorScan:
@@ -145,38 +215,49 @@ def scan(bars: Bars, side: str = "bottom", structures: StructureSet | None = Non
     ids = subtype_ids(side)
     states = np.zeros((len(bars), len(ids)), dtype=np.int8)
     best: dict[tuple[str, int], tuple[int, DetectorEvent]] = {}
-    for base in _bases(bars, ss, side):
+    bases = _bases(bars, ss, side)
+
+    def keep(sid: str, day: int, base: _Base) -> None:
+        key = (sid, day)
+        if key not in best or best[key][0] < base.a.z:
+            best[key] = (base.a.z, _event(side, sid, base, day, bars))
+
+    for base in bases:
         for mode in MODES:
             for n_bc in BC_GRID:
+                if base.near:
+                    if all(_rules(base, mode, n_bc, None).values()) and base.c_mark is not None:
+                        keep(near_subtype_id(side, mode, n_bc), base.c_mark.z, base)
+                    continue
                 for i_ca, n_ca in enumerate(CA_GRID):
                     if not all(_rules(base, mode, n_bc, i_ca).values()):
                         continue
-                    day = base.recover[i_ca]
-                    for dev in (False, True) if side == "bottom" else (False,):
+                    for dev, cm in _flavors(side):
                         if dev and not base.deviation:
                             continue
-                        sid = subtype_id(side, mode, n_bc, n_ca, dev)
-                        key = (sid, day)
-                        if key not in best or best[key][0] < base.a.z:
-                            best[key] = (base.a.z, _event(side, sid, base, day, bars))
+                        day = base.cmark[i_ca] if cm else base.recover[i_ca]
+                        if day >= 0:
+                            keep(subtype_id(side, mode, n_bc, n_ca, dev, cm), day, base)
     events = []
     for (sid, day), (_, event) in best.items():
         states[day, ids.index(sid)] = 1
         events.append(event)
     unknown: list[tuple[str, int, str]] = []
-    for base in _bases(bars, ss, side):
+    for base in bases:
+        if base.near:
+            continue
         for i_ca, n_ca in enumerate(CA_GRID):
-            if base.recover[i_ca] != _GAP:
-                continue
-            day = base.gap_day[i_ca]  # the first missing bar: fixed once seen, so later data never moves it
             for mode in MODES:
                 for n_bc in BC_GRID:
                     others = {k: v for k, v in _rules(base, mode, n_bc, i_ca).items() if k != "reclaim_window"}
                     if not all(others.values()):
                         continue  # already false whatever the missing bar was
-                    for dev in (False, True) if side == "bottom" else (False,):
-                        sid = subtype_id(side, mode, n_bc, n_ca, dev)
-                        if (dev and not base.deviation) or states[day, ids.index(sid)] != 0:
+                    for dev, cm in _flavors(side):
+                        code, day = (base.cmark[i_ca], base.cmark_gap[i_ca]) if cm else (base.recover[i_ca], base.gap_day[i_ca])
+                        if code != _GAP or (dev and not base.deviation):
+                            continue
+                        sid = subtype_id(side, mode, n_bc, n_ca, dev, cm)
+                        if states[day, ids.index(sid)] != 0:
                             continue
                         states[day, ids.index(sid)] = -1
                         unknown.append((sid, day, "missing_or_invalid_bar_between_c_and_reclaim"))
@@ -184,12 +265,12 @@ def scan(bars: Bars, side: str = "bottom", structures: StructureSet | None = Non
 
 
 def near_misses(bars: Bars, side: str = "bottom", structures: StructureSet | None = None, *, n_bc: int = 5, n_ca: int = 3) -> list[NearMiss]:
-    """Exactly-one-rule failures for one grid cell (default 5/3), strict and loose, plain flavor."""
+    """Exactly-one-rule failures of the crossing case for one grid cell (default 5/3), strict and loose, plain flavor."""
     ss = find_structures(bars) if structures is None else structures
     i_ca = CA_GRID.index(n_ca)
     out: list[NearMiss] = []
     for base in _bases(bars, ss, side):
-        if base.recover[i_ca] in (-2, _GAP):  # not decidable yet, or a missing bar: never a negative example
+        if base.near or base.recover[i_ca] in (-2, _GAP):  # not decidable yet, or a missing bar: never a negative example
             continue
         for mode in MODES:
             rules = _rules(base, mode, n_bc, i_ca)
@@ -198,5 +279,5 @@ def near_misses(bars: Bars, side: str = "bottom", structures: StructureSet | Non
                 continue
             day = base.c + n_ca if failed[0] == "reclaim_window" else base.recover[i_ca]
             sid = subtype_id(side, mode, n_bc, n_ca)
-            out.append(NearMiss(pattern_id(side), sid, day, failed[0], base.a.x, _event(side, sid, base, day, bars).details))
+            out.append(NearMiss(pattern_id(side), sid, day, failed[0], base.a.start, _event(side, sid, base, day, bars).details))
     return sorted(out, key=lambda m: (m.decision_day, m.subtype_id))

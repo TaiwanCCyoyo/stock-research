@@ -23,7 +23,7 @@ from numpy.typing import NDArray
 from research_core.patterns import squeeze_v1
 from research_core.patterns.indicator_frame_v1 import detector_frame
 from research_core.patterns.lei_v1 import entry_rows, two_b, w_bottom
-from research_core.patterns.lei_v1.structure import Structure, StructureSet, find_structures
+from research_core.patterns.lei_v1.structure import Candidate, Structure, StructureSet, find_structures
 from research_core.patterns.scan_contract_v1 import Bars
 
 LOGGER = logging.getLogger(__name__)
@@ -33,16 +33,20 @@ PIVOT_NEAR_RATIO = 1.0
 CELL = (5, 3)  # the 2B grid cell drawn in the gallery: B->C within 5 bars, C->A within 3 bars
 MAX_WINDOW = 240
 
-# (type id, title, positive-set title)
+# (type id, title)
 TYPES: tuple[tuple[str, str], ...] = (
-    ("LS_bottom", "老雷底部構造 LS（#172，不分前面走勢）"),
-    (entry_rows.LS_ID, "老雷底部構造（先跌過）LS"),
+    ("LS_bottom", "底路標（老雷頂底構造）"),
+    ("LS_top", "頂路標（老雷頂底構造）"),
+    ("LS_bottom_scaled", "底路標・研究規模篩選（範圍至少 1.5 倍 ATR，代理）"),
+    ("LS_after", "事後觀察：底路標之後被破壞，或守住"),
+    (entry_rows.LS_ID, "底路標（先跌過）LS"),
     (entry_rows.LP_ID, "上升中繼底 LP（代理）"),
-    ("LS_top", "老雷頂部構造 LS（頂）"),
-    ("LW", "老雷 W 底 LW"),
-    ("2B_bottom_strict", "老雷底部 2B・嚴格版（反彈 5 根內破底、3 根內站回）"),
-    ("2B_bottom_loose", "老雷底部 2B・寬鬆版（反彈 5 根內破底、3 根內站回）"),
-    ("2B_top", "老雷頂部 2B（5 根內創高、3 根內跌回；嚴格與寬鬆合併）"),
+    ("LW", "W 底（組合型態：底、頂、底三個路標串成）"),
+    ("LW_lower_second", "W 底・第二底較低（組合型態）"),
+    ("2B_bottom_strict", "底部 2B・嚴格版（組合型態；反彈 5 根內破底、3 根內站回）"),
+    ("2B_bottom_loose", "底部 2B・寬鬆版（組合型態；反彈 5 根內破底、3 根內站回）"),
+    ("2B_bottom_near", "底部 2B・接近 A 未跌破的變形（組合型態；5 根內回到 A 附近）"),
+    ("2B_top", "頂部 2B（組合型態；5 根內創高、3 根內跌回；嚴格與寬鬆合併）"),
     ("SQ-W", "糾結突破・老王版 SQ-W"),
     ("SQ-L", "糾結突破・雷公版 SQ-L"),
     ("SQ-F", "糾結突破・民間版 SQ-F"),
@@ -50,18 +54,23 @@ TYPES: tuple[tuple[str, str], ...] = (
 )
 TYPE_IDS = tuple(t for t, _ in TYPES)
 PROPOSAL_TYPES = frozenset({entry_rows.LS_ID, entry_rows.LP_ID})  # rows added to the mission by #180; detector rules still await chart confirmation
+POST_HOC_TYPES = frozenset({"LS_after"})  # drawn past the decision day, marked as after-the-fact observation
+HELD_SESSIONS = 20
+LANDMARK_NOTE = "頂/底路標（老雷頂底構造）是兩三根 K 線的局部轉折路標，之後可能被破壞、再重建，不代表大趨勢反轉。"
 LINE_COLORS = {
     "SMA5": "#e07b00", "SMA10": "#b8860b", "SMA20": "#2f6fdb", "SMA60": "#7a3fc8", "SMA120": "#555555",
     "EMA20": "#3aa0c8", "EMA60": "#b04fa8", "EMA120": "#8a8a8a",
 }  # fmt: skip
 RULE_TEXT = {
-    "too_small": "構造範圍不到 1.5 倍平均每日波動（ATR14）",
-    "second_bottom_lower": "第二個底跌破了第一個底",
-    "leg_too_short": "其中一段波段不到 6 根 K 線",
+    "too_small": "路標範圍不到 1.5 倍平均每日波動（ATR14），沒過研究規模篩選",
+    "superseded": "候選還沒確認，下一根 K 線就再創新低（或同時突破前高前低），候選被取代",
+    "held_20": "確認後 20 個交易日內都沒有被盤中跌破，路標守住",
+    "shares_bars": "兩個路標共用 K 線，中間不是完整波段",
+    "undercut": "突破頸線前，價格跌破了兩個底中較低的那個",
     "no_breakout_in_60": "第二個底確認後 60 個交易日內都沒有收盤突破頸線",
     "bc_window": "從反彈最高點到破前低超過 5 根 K 線，不夠「快」",
     "reclaim_window": "破前低後 3 根內沒有收盤站回前低之上",
-    "b_is_structure": "反彈最高點已經形成頂部構造（嚴格版不接受）",
+    "b_reverse_wave": "破底前，反彈已形成一個不和 A 共用 K 線的完整頂路標（反向波段），嚴格版不接受",
     "bounce_too_long": "反彈超過 8 根 K 線（寬鬆版不接受）",
     "rebound": "反彈不到 1.5 倍 ATR",
     "tight": "均線沒有擠得夠緊",
@@ -86,13 +95,14 @@ class Case:
     type_id: str
     polarity: str  # "pos" or "neg"
     code: str
-    t: int  # last drawn index: the confirmation / decision day
+    t: int  # last drawn index: the decision day, or the end of an after-the-fact observation
     start: int
     marks: tuple[Mark, ...]
     hlines: tuple[tuple[float, str], ...]
     lines: tuple[str, ...]
     caption: str
     failed_rule: str | None = None
+    decided_at: int | None = None  # after-the-fact charts only: the decision day, earlier than `t`
 
 
 @dataclass(frozen=True)
@@ -157,85 +167,136 @@ def _px(value: float) -> str:
     return f"{value:.2f}"
 
 
-def _structure_case(bars: Bars, code: str, s: Structure) -> Case:
+def _landmark_marks(s: Structure) -> tuple[Mark, ...]:
+    edge, other = ("low", "high") if s.side == "bottom" else ("high", "low")
+    return (Mark(s.x, edge, "極值/候選"), Mark(s.z, other, "確認"))
+
+
+def _structure_case(bars: Bars, code: str, s: Structure, type_id: str) -> Case:
     d = bars.dates
     bottom = s.side == "bottom"
-    edge, other = ("low", "high") if bottom else ("high", "low")
-    name = "底部" if bottom else "頂部"
+    name = "底路標" if bottom else "頂路標"
     first = "創新低" if bottom else "創新高"
-    caption = (
-        f"{code} 在 {_d(d, s.z)} 收盤後，系統確認出一個{name}構造。價格先在 {_d(d, s.x)} {first}（{_px(s.level)}），"
-        f"接著{'不再創新低' if bottom else '不再創新高'}，{_d(d, s.z)} 出現{'比前一根更高的高點' if bottom else '比前一根更低的低點'}。"
-        f"構造範圍是 {s.size_atr:.1f} 倍平均每日波動（門檻 1.5 倍），夠大，所以成立。"
+    how = (
+        f"{_d(d, s.x)} 是同時突破前一根高點和低點的極端 K 線，{_d(d, s.z)} {'往上' if bottom else '往下'}走，決定它是{name}"
+        if s.kind == "outside_bar"
+        else f"價格在 {_d(d, s.x)} {first}（{_px(s.level)}），{_d(d, s.z)} 同時出現{'更高的高點和更高的低點' if bottom else '更低的高點和更低的低點'}"
     )
-    marks = (Mark(s.x, edge, "X"), Mark(s.y, edge, "Y"), Mark(s.z, other, "Z"))
-    label = "構造低點" if bottom else "構造高點"
-    return Case(f"LS_{s.side}", "pos", code, s.z, s.x - 12, marks, ((s.level, label),), (), caption)
+    size = f"範圍 {s.size_atr:.1f} 倍平均每日波動（ATR14）。" if np.isfinite(s.size_atr) else ""
+    scaled = "有過 1.5 倍 ATR 的研究規模篩選（這是研究用的篩選，不是影片規定）。" if type_id.endswith("_scaled") else ""
+    caption = f"{code} 在 {_d(d, s.z)} 收盤後確認一個{name}：{how}。{size}{scaled}{LANDMARK_NOTE}"
+    label = "路標低點" if bottom else "路標高點"
+    return Case(type_id, "pos", code, s.z, s.x - 12, _landmark_marks(s), ((s.level, label),), (), caption)
+
+
+def _candidate_case(bars: Bars, code: str, cand: Candidate) -> Case:
+    d = bars.dates
+    bottom = cand.side == "bottom"
+    edge = "low" if bottom else "high"
+    caption = (
+        f"{code} 在 {_d(d, cand.x)} {'創新低' if bottom else '創新高'}（{_px(cand.level)}），成為{'底' if bottom else '頂'}路標候選，"
+        f"但 {_d(d, cand.cancelled_at)} 的 K 線{'又創新低' if bottom else '又創新高'}，候選還沒確認就被取代（候選日與取消日分開記錄，不回頭改寫）。{LANDMARK_NOTE}"  # noqa: E501
+    )
+    marks = (Mark(cand.x, edge, "候選"), Mark(cand.cancelled_at, edge, "取代"))
+    return Case(f"LS_{cand.side}", "neg", code, cand.cancelled_at, cand.x - 12, marks, ((cand.level, "候選價"),), (), caption, "superseded")
+
+
+def _after_case(bars: Bars, code: str, s: Structure) -> Case | None:
+    """After-the-fact: a bottom landmark invalidated by a close within 20 sessions (the decline went on), or one not even pierced in 20 sessions."""
+    d = bars.dates
+    n = len(bars)
+    if s.invalid_at is not None and s.invalid_at <= s.z + HELD_SESSIONS:
+        end = s.invalid_at
+        marks = [*_landmark_marks(s)]
+        if s.pierced_at is not None and s.pierced_at < end:
+            marks.append(Mark(s.pierced_at, "low", "盤中破壞"))
+            marks.append(Mark(end, "low", "收盤失效"))
+            when = f"{_d(d, s.pierced_at)} 盤中跌破、{_d(d, end)} 收盤跌破（兩個日子分開記）"
+        else:
+            marks.append(Mark(end, "low", "盤中破壞＋收盤失效"))
+            when = f"{_d(d, end)} 盤中和收盤都跌破"
+        caption = (
+            f"事後觀察圖：{code} 的底路標在 {_d(d, s.z)} 確認（低點 {_px(s.level)}），之後 {HELD_SESSIONS} 個交易日內{when}，原本的下跌延續。"
+            f"確認當天不知道之後會被破壞；圖上判斷日之後的部分只供事後觀察。{LANDMARK_NOTE}"
+        )
+        return Case("LS_after", "pos", code, end, s.x - 12, tuple(marks), ((s.level, "路標低點"),), (), caption, None, s.z)
+    end = s.z + HELD_SESSIONS
+    if end >= n or (s.pierced_at is not None and s.pierced_at <= end) or not bars.complete(s.z, end):
+        return None
+    caption = (
+        f"事後觀察圖：{code} 的底路標在 {_d(d, s.z)} 確認（低點 {_px(s.level)}），之後 {HELD_SESSIONS} 個交易日都沒有被盤中跌破。"
+        f"確認當天不知道會守住；圖上判斷日之後的部分只供事後觀察。{LANDMARK_NOTE}"
+    )
+    return Case("LS_after", "neg", code, end, s.x - 12, _landmark_marks(s), ((s.level, "路標低點"),), (), caption, "held_20", s.z)
 
 
 def _entry_row_case(bars: Bars, code: str, s: Structure, event: dict[str, float | int | str | bool | None], subtype: str) -> Case:
     d = bars.dates
     low60 = float(event["low60"])  # type: ignore[arg-type]
-    base = f"{code} 在 {_d(d, s.z)} 收盤後，系統確認出一個底部構造：價格在 {_d(d, s.x)} 創新低（{_px(s.level)}），之後不再創新低，{_d(d, s.z)} 出現更高的高點，構造範圍 {s.size_atr:.1f} 倍平均每日波動。"  # noqa: E501
+    base = f"{code} 在 {_d(d, s.z)} 收盤後確認一個底路標：價格在 {_d(d, s.x)} 創新低（{_px(s.level)}），{_d(d, s.z)} 出現更高的高點和低點，範圍 {s.size_atr:.1f} 倍平均每日波動。"  # noqa: E501
     if subtype == entry_rows.LS_ID:
         tail = f"這個低點就是含它在內前 60 個交易日的最低點（{_px(low60)}），代表先跌過一段，所以算「底部構造（先跌過）」。"
     else:
         tail = f"但這個低點不是前 60 個交易日的最低點（那段最低 {_px(low60)}），而且確認日收盤在 60 日均線之上、60 日均線比 20 個交易日前高，是上升途中的回檔，所以算「上升中繼底」。"  # noqa: E501
-    marks = (Mark(s.x, "low", "X"), Mark(s.y, "low", "Y"), Mark(s.z, "high", "Z"))
-    return Case(subtype, "pos", code, s.z, min(s.x - 12, s.x - 60), marks, ((s.level, "構造低點"),), ("SMA60",), base + tail)
+    return Case(subtype, "pos", code, s.z, min(s.x - 12, s.x - 60), _landmark_marks(s), ((s.level, "路標低點"),), ("SMA60",), base + tail)
 
 
 def _entry_row_miss_case(bars: Bars, code: str, subtype: str, details: dict[str, float | int | str | bool | None], day: int, rule: str) -> Case:
     d = bars.dates
-    x, y, z = int(details["x"]), int(details["y"]), int(details["z"])  # type: ignore[arg-type]
+    x, z = int(details["x"]), int(details["z"])  # type: ignore[arg-type]
     level, low60 = float(details["level"]), float(details["low60"])  # type: ignore[arg-type]
     if subtype == entry_rows.LS_ID:
-        caption = f"{code} 在 {_d(d, day)} 確認一個底部構造（低點 {_d(d, x)}，{_px(level)}），但這不是前 60 個交易日的最低點（那段最低 {_px(low60)}），不算「先跌過」，所以系統不算底部構造（先跌過）。"  # noqa: E501
+        caption = f"{code} 在 {_d(d, day)} 確認一個底路標（低點 {_d(d, x)}，{_px(level)}），但這不是前 60 個交易日的最低點（那段最低 {_px(low60)}），不算「先跌過」，所以系統不算底路標（先跌過）。"  # noqa: E501
     else:
-        caption = f"{code} 在 {_d(d, day)} 確認一個底部構造（低點 {_d(d, x)}，{_px(level)}，不是前 60 個交易日的最低點），但{RULE_TEXT[rule]}，所以系統不算上升中繼底。"  # noqa: E501
-    marks = (Mark(x, "low", "X"), Mark(y, "low", "Y"), Mark(z, "high", "Z"))
-    return Case(subtype, "neg", code, day, min(x - 12, x - 60), marks, ((level, "構造低點"),), ("SMA60",), caption, rule)
+        caption = (
+            f"{code} 在 {_d(d, day)} 確認一個底路標（低點 {_d(d, x)}，{_px(level)}，不是前 60 個交易日的最低點），但{RULE_TEXT[rule]}，所以系統不算上升中繼底。"  # noqa: E501
+        )
+    marks = (Mark(x, "low", "極值/候選"), Mark(z, "high", "確認"))
+    return Case(subtype, "neg", code, day, min(x - 12, x - 60), marks, ((level, "路標低點"),), ("SMA60",), caption, rule)
 
 
 def _structure_miss_case(bars: Bars, code: str, side: str, details: dict[str, float | int | str | bool | None], day: int) -> Case:
     d = bars.dates
     bottom = side == "bottom"
-    x, y, z = int(details["x"]), int(details["y"]), int(details["z"])  # type: ignore[arg-type]
+    x, z = int(details["x"]), int(details["z"])  # type: ignore[arg-type]
     edge, other = ("low", "high") if bottom else ("high", "low")
     caption = (
-        f"{code} 在 {_d(d, day)} 看起來像{'底部' if bottom else '頂部'}構造（{_d(d, x)} {'創新低' if bottom else '創新高'}，之後出現三根 K 線的形狀），"
-        f"但構造範圍只有 {float(details['size_atr']):.1f} 倍平均每日波動，不到 1.5 倍，所以系統不算。"  # type: ignore[arg-type]
+        f"{code} 在 {_d(d, day)} 確認一個{'底' if bottom else '頂'}路標（{_d(d, x)} {'創新低' if bottom else '創新高'}），原始路標成立；"
+        f"但範圍只有 {float(details['size_atr']):.1f} 倍平均每日波動，不到研究用的 1.5 倍篩選，所以不在篩選後那一欄。"  # type: ignore[arg-type]
     )
+    level = float(str(details["level"]))
     return Case(
-        f"LS_{side}",
+        f"LS_{side}_scaled",
         "neg",
         code,
         day,
         x - 12,
-        (Mark(x, edge, "X"), Mark(y, edge, "Y"), Mark(z, other, "Z")),
-        ((float(str(details["level"])), "構造低點" if bottom else "構造高點"),),
+        (Mark(x, edge, "極值/候選"), Mark(z, other, "確認")),
+        ((level, "路標低點" if bottom else "路標高點"),),
         (),
         caption,
         "too_small",
-    )  # type: ignore[arg-type]
+    )  # noqa: E501
 
 
 def _lw_case(bars: Bars, code: str, details: dict[str, float | int | str | bool | None], day: int, polarity: str, rule: str | None) -> Case:
     d = bars.dates
     l1x, tx, l2x = int(details["l1_x"]), int(details["t_x"]), int(details["l2_x"])  # type: ignore[arg-type]
     neck = float(details["neckline"])  # type: ignore[arg-type]
+    type_id = "LW_lower_second" if details.get("second_lower") else "LW"
     marks = (Mark(l1x, "low", "底1"), Mark(tx, "high", "頂"), Mark(l2x, "low", "底2"))
     hlines = ((neck, "頸線"), (float(details["l1_level"]), "底1低點"))  # type: ignore[arg-type]
     if polarity == "pos":
         caption = (
-            f"{code} 在 {_d(d, day)} 收盤突破頸線 {_px(neck)}。前面依序有第一個底（{_d(d, l1x)}）、中間的頂（{_d(d, tx)}）和第二個底（{_d(d, l2x)}，"
-            f"沒有低於第一個底 {_px(float(details['l1_level']))}），三段都是系統認可的構造，所以老雷 W 底成立。"  # type: ignore[arg-type]
+            f"{code} 在 {_d(d, day)} 收盤突破頸線 {_px(neck)}。前面依序有第一個底路標（{_d(d, l1x)}）、中間的頂路標（{_d(d, tx)}）和第二個底路標（{_d(d, l2x)}，"  # noqa: E501
+            f"{'比' if details.get('second_lower') else '不低於'}第一個底 {_px(float(details['l1_level']))}{'更低' if details.get('second_lower') else ''}），"  # type: ignore[arg-type]
+            "相鄰兩個路標不共用 K 線，中間是完整波段，所以這個組合型態成立。60 日期限與收盤突破是研究代理。"
         )
     else:
         caption = (
-            f"{code} 在 {_d(d, day)} 前面已有「底、頂、底」的形狀（{_d(d, l1x)}、{_d(d, tx)}、{_d(d, l2x)}），但{RULE_TEXT[rule or '']}，所以系統不算 W 底。"
+            f"{code} 在 {_d(d, day)} 前面已有「底、頂、底」三個路標（{_d(d, l1x)}、{_d(d, tx)}、{_d(d, l2x)}），但{RULE_TEXT[rule or '']}，所以系統不算 W 底。"
         )
-    return Case("LW", polarity, code, day, l1x - 10, marks, hlines, ("SMA20", "SMA60"), caption, rule)
+    return Case(type_id, polarity, code, day, l1x - 10, marks, hlines, ("SMA20", "SMA60"), caption, rule)
 
 
 def _two_b_case(
@@ -248,6 +309,12 @@ def _two_b_case(
     edge, other = ("low", "high") if bottom else ("high", "low")
     marks = (Mark(ax, edge, "A"), Mark(b, other, "B"), Mark(c, edge, "C"))
     version = "嚴格版" if mode == "strict" else "寬鬆版"
+    if details.get("variant") == "near_a":
+        caption = (
+            f"{code} 在 {_d(d, day)} 收盤後成立（接近 A 的變形，{version}）。A 是 {_d(d, ax)} 的低點 {_px(level)}；反彈到 B（{_d(d, b)}）後，"
+            f"{_d(d, c)} 回到 A 附近（{_px(float(details['c_price']))}）但沒有跌破，並形成底路標，{_d(d, day)} 確認。"  # type: ignore[arg-type]
+        )
+        return Case("2B_bottom_near", polarity, code, day, ax - 10, marks, ((level, "A"),), ("SMA20", "SMA60"), caption, rule)
     if polarity == "pos":
         caption = (
             f"{code} 在 {_d(d, day)} 收盤後成立（{version}）。A 是 {_d(d, ax)} 的{'低點' if bottom else '高點'} {_px(level)}；價格{'反彈' if bottom else '回檔'}到 B（{_d(d, b)}）後，"  # noqa: E501
@@ -323,9 +390,19 @@ def collect_cases(code: str, frame: pd.DataFrame) -> list[Case]:
     ss: StructureSet = find_structures(bars)
     cases: list[Case] = []
     for s in (*ss.bottoms, *ss.tops):
-        cases.append(_structure_case(bars, code, s))
+        cases.append(_structure_case(bars, code, s, f"LS_{s.side}"))
+    for s in ss.scaled("bottom"):
+        cases.append(_structure_case(bars, code, s, "LS_bottom_scaled"))
+    for cand in ss.cancelled:
+        if cand.reason == "more_extreme":
+            cases.append(_candidate_case(bars, code, cand))
     for miss in ss.near_misses:
-        cases.append(_structure_miss_case(bars, code, miss.subtype_id.removeprefix("LS_"), dict(miss.details), miss.decision_day))
+        if miss.subtype_id == "LS_bottom_scaled":
+            cases.append(_structure_miss_case(bars, code, "bottom", dict(miss.details), miss.decision_day))
+    for s in ss.bottoms:
+        after = _after_case(bars, code, s)
+        if after is not None:
+            cases.append(after)
     structure_at = {s.z: s for s in ss.bottoms}
     for event in entry_rows.scan(bars, ss).events:
         cases.append(_entry_row_case(bars, code, structure_at[event.t0], dict(event.details), event.subtype_id))
@@ -341,6 +418,9 @@ def collect_cases(code: str, frame: pd.DataFrame) -> list[Case]:
         wanted = {two_b.subtype_id(side, mode, n_bc, n_ca): mode for mode in modes}
         seen_top: set[tuple[int, int]] = set()
         for event in two_b.scan(bars, side, ss).events:
+            if side == "bottom" and event.subtype_id == two_b.near_subtype_id("bottom", "loose", n_bc):
+                cases.append(_two_b_case(bars, code, side, "loose", dict(event.details), event.t0, "pos", None))
+                continue
             if event.subtype_id in wanted:
                 det = dict(event.details)
                 if side == "top":
@@ -442,6 +522,27 @@ def choose(pools: dict[tuple[str, str], list[Case]], per_type: int, seed: int = 
     return chosen
 
 
+def synthetic_prepared(seed: int, n: int = 1600) -> pd.DataFrame:
+    """A random walk with ranges, volume and three missing days, in the shape `detector_frame` reads.
+
+    For a synthetic gallery when the shared prices are not reachable (for example in a cloud
+    checkout); it carries no market information and its rates say nothing about real stocks.
+    """
+    rng = np.random.default_rng(seed)
+    close = 100 * np.exp(np.cumsum(rng.normal(0, 0.02, n)))
+    spread = rng.uniform(0.002, 0.03, n)
+    high = close * (1 + spread * rng.uniform(0.2, 1, n))
+    low = close * (1 - spread * rng.uniform(0.2, 1, n))
+    open_ = low + (high - low) * rng.uniform(0.1, 0.9, n)
+    frame = pd.DataFrame(
+        {"Open": open_, "High": high, "Low": low, "Close": close, "VolumeLots": rng.uniform(500, 1500, n), "Quality": True},
+        index=pd.date_range("2010-01-04", periods=n, freq="B"),
+    )
+    for position in rng.choice(np.arange(300, n - 5), size=3, replace=False):
+        frame.iloc[position, frame.columns.get_loc("Quality")] = False
+    return frame
+
+
 # ---------------------------------------------------------------------------------------------
 # drawing
 
@@ -508,8 +609,16 @@ def chart_svg(frame: pd.DataFrame, case: Case) -> str:
         out.append(
             f'<circle cx="{x(mark.index):.1f}" cy="{y(price):.1f}" r="3.5" fill="none" stroke="#000" stroke-width="1.4"/><text x="{x(mark.index):.1f}" y="{cy:.1f}" font-size="11" text-anchor="middle" font-weight="bold">{html.escape(mark.label)}</text>'  # noqa: E501
         )
-    out.append(f'<line x1="{x(last):.1f}" x2="{x(last):.1f}" y1="{TOP - 6}" y2="{HEIGHT - BOTTOM_PAD}" stroke="#1f6fe0" stroke-dasharray="3 3"/>')
-    out.append(f'<text x="{x(last) - 4:.1f}" y="{TOP - 9}" font-size="10" text-anchor="end" fill="#1f6fe0">判斷日（圖到此為止）</text>')
+    if case.decided_at is not None and first <= case.decided_at < last:
+        # an after-the-fact chart: the decision day is marked separately and the rest is labelled as later observation
+        dx = x(case.decided_at)
+        out.append(f'<rect x="{dx:.1f}" y="{TOP - 6}" width="{x(last) - dx:.1f}" height="{HEIGHT - BOTTOM_PAD - TOP + 6}" fill="#fff4e0" opacity="0.5"/>')
+        out.append(f'<line x1="{dx:.1f}" x2="{dx:.1f}" y1="{TOP - 6}" y2="{HEIGHT - BOTTOM_PAD}" stroke="#1f6fe0" stroke-dasharray="3 3"/>')
+        out.append(f'<text x="{dx - 4:.1f}" y="{TOP - 9}" font-size="10" text-anchor="end" fill="#1f6fe0">判斷日（當時只知道到此）</text>')
+        out.append(f'<text x="{x(last) - 4:.1f}" y="{TOP + 6}" font-size="10" text-anchor="end" fill="#b05a00">事後觀察（圖畫到此）</text>')
+    else:
+        out.append(f'<line x1="{x(last):.1f}" x2="{x(last):.1f}" y1="{TOP - 6}" y2="{HEIGHT - BOTTOM_PAD}" stroke="#1f6fe0" stroke-dasharray="3 3"/>')
+        out.append(f'<text x="{x(last) - 4:.1f}" y="{TOP - 9}" font-size="10" text-anchor="end" fill="#1f6fe0">判斷日（圖到此為止）</text>')
     for position, anchor in ((first, "start"), ((first + last) // 2, "middle"), (last, "end")):
         out.append(f'<text x="{x(position):.1f}" y="{HEIGHT - 6}" font-size="10" text-anchor="{anchor}" fill="#777">{str(frame.index[position])[:10]}</text>')
     legend_x = LEFT + 4
@@ -539,9 +648,9 @@ def render_html(
 ) -> str:
     """One self-contained HTML page: overview table first, then each type with its charts."""
     parts = [
-        f"<!doctype html><html lang='zh-Hant'><head><meta charset='utf-8'><title>定義卡例圖：老雷構造、W 底、2B、糾結突破、前低</title><style>{STYLE}</style></head><body>"  # noqa: E501
+        f"<!doctype html><html lang='zh-Hant'><head><meta charset='utf-8'><title>定義卡例圖：頂/底路標（老雷頂底構造）、W 底、2B、糾結突破、前低</title><style>{STYLE}</style></head><body>"  # noqa: E501
     ]
-    parts.append("<h1>定義卡例圖（代理預設版）</h1>")
+    parts.append("<h1>定義卡例圖（頂/底路標 v0.2）</h1>")
     stamp = "".join(f"<li>{html.escape(k)}：{html.escape(v)}</li>" for k, v in (meta or {}).items())
     follow = "、".join(html.escape(title) for t, title in TYPES if t not in PROPOSAL_TYPES)
     proposal = "、".join(html.escape(title) for t, title in TYPES if t in PROPOSAL_TYPES)
@@ -551,7 +660,12 @@ def render_html(
     )
     parts.append(
         "<p class='note'>怎麼看：每種型態有「系統認為成立」和「差一點、系統認為不成立」各 5 張。請只告訴我哪幾張<b>看起來不對</b>。"
-        "每張圖都只畫到判斷當天（藍色虛線），不畫之後的走勢，也沒有看任何之後的漲跌結果。紅 K 是上漲、綠 K 是下跌。</p>"
+        "每張圖都只畫到判斷當天（藍色虛線），不畫之後的走勢，也沒有看任何之後的漲跌結果；唯一的例外是標明「事後觀察」的那一區，"
+        "它把判斷日之後的走勢畫出來（淡橘色底），只用來說明路標之後被破壞或守住，不是當天可知的資訊。紅 K 是上漲、綠 K 是下跌。</p>"
+    )
+    parts.append(
+        f"<p class='note'>用語：{html.escape(LANDMARK_NOTE)}W 底、2B 是由路標組成的組合型態。圖上「極值/候選」是創新低（高）的那根，"
+        "「確認」是第一次確認的那根；盤中跌破和收盤跌破分開標。1.5 倍 ATR、60 日、3/5/10 根、2/3/5 根等數字是研究代理，不是影片的規定。</p>"
     )
     rows = "".join(
         f"<tr><td><a href='#{t}'>{html.escape(title)}</a></td><td>{len(chosen.get((t, 'pos'), []))}</td><td>{len(chosen.get((t, 'neg'), []))}</td><td>{seen.get((t, 'pos'), 0)}</td><td>{seen.get((t, 'neg'), 0)}</td></tr>"  # noqa: E501
@@ -560,13 +674,18 @@ def render_html(
     parts.append(f"<table><tr><th>型態</th><th>成立圖</th><th>不成立圖</th><th>掃過的股票中成立筆數</th><th>掃過的股票中差一點筆數</th></tr>{rows}</table>")
     cache: dict[str, pd.DataFrame] = {}
     for type_id, title in TYPES:
-        tag = "（提案，待看圖確認）" if type_id in PROPOSAL_TYPES else ""
+        tag = "（提案，待看圖確認）" if type_id in PROPOSAL_TYPES else "（事後觀察圖，畫到判斷日之後）" if type_id in POST_HOC_TYPES else ""
         parts.append(f"<h2 id='{type_id}'>{html.escape(title)}{tag}</h2>")
         if rates is not None:
             parts.append(
                 f"<p class='note'>出現頻率：掃描樣本中每檔每年中位數約 {rates[type_id]:.1f} 次（只算偵測器的成立事件、不含冷卻；不外推到全體股票）。</p>"
             )
-        for polarity, heading in (("pos", "系統認為成立"), ("neg", "系統認為不成立（差一點）")):
+        headings = (
+            (("pos", "之後被破壞（原趨勢延續）"), ("neg", "之後 20 日守住"))
+            if type_id in POST_HOC_TYPES
+            else (("pos", "系統認為成立"), ("neg", "候選未成立就被取代" if type_id in ("LS_bottom", "LS_top") else "系統認為不成立（差一點）"))
+        )
+        for polarity, heading in headings:
             cases = chosen.get((type_id, polarity), [])
             parts.append(f"<h3>{heading}（{len(cases)} 張）</h3>")
             if not cases:

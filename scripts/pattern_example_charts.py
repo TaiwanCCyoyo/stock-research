@@ -3,6 +3,10 @@
 Reads the shared adjusted prices in place (never the producer), writes one self-contained HTML
 into a scratch run (label `pattern-stops-examples`); the file is not committed. No outcome or
 future-return label is read.
+
+`--synthetic OUT.html` draws the same page from seeded random walks instead (no shared data,
+no producer, no scratch run), to check the drawing and wording where the shared prices are not
+reachable. Its charts are not market examples and its rates say nothing about real stocks.
 """
 
 from __future__ import annotations
@@ -42,8 +46,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--pool", type=int, default=300, help="stop scanning once every pool has this many cases")
     parser.add_argument("--max-codes", type=int, default=None, help="scan at most this many (random-order) codes")
     parser.add_argument("--run", default=RUN, help="scratch run id; an existing run is resumed")
+    parser.add_argument("--synthetic", default=None, help="write a synthetic-walk page to this path instead (no shared data)")
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
+    if args.synthetic is not None:
+        return synthetic(args.synthetic, args.seed, args.per_type)
     assert_producer_idle()
     generation = current_generation()["generation"]
     calendar, codes = pr17_calendar(), pr17_codes()
@@ -103,6 +110,36 @@ def main(argv: Sequence[str] | None = None) -> int:
         LOGGER.info("%s %s charts=%d hits_seen=%d", type_id, polarity, len(cases), seen[(type_id, polarity)])
     LOGGER.info("wrote %s", target)
     print(target)  # noqa: T201 - CLI output
+    return 0
+
+
+def synthetic(path: str, seed: int, per_type: int) -> int:
+    """The gallery from 40 seeded random walks: checks drawing and wording only, not market evidence."""
+    codes = [f"SYN{i:02d}" for i in range(1, 41)]
+
+    def prepared(code: str) -> pd.DataFrame:
+        return charts.synthetic_prepared(seed + int(code[3:]))
+
+    def load(batch: Sequence[str]) -> dict[str, pd.DataFrame]:
+        return {code: prepared(code) for code in batch}
+
+    pools, seen, scanned, rates = charts.scan_pools(codes, load, seed=seed, pool_target=10_000, chunk=10)
+    chosen = charts.choose(pools, per_type, seed)
+    summary: dict[str, object] = {
+        "資料": f"合成隨機走勢 {scanned} 條（每條 1,600 根，種子 {seed} 起），不是任何股票；用來檢查畫法、標記與說明文字",
+        "頻率": "頁上的每年中位數只描述這些合成走勢，不代表真實股票",
+        "真實例圖": "要用共用調整後價格在有共用資料的電腦上重產（不加 --synthetic）",
+        "不成立例子": "差一點的例子 = 只有一條規則沒過；路標的反例是「候選未成立就被取代」；事後觀察圖另外標明",
+    }
+    meta = {
+        "程式版本（commit）": code_commit(),
+        "產生時間": datetime.now().astimezone().isoformat(timespec="seconds"),
+        "適用範圍": "合成資料示意，不是市場例圖",
+    }
+    html_text = charts.render_html(chosen, lambda code: charts.detector_frame(code, prepared(code)), summary, seen, rates, meta)
+    with open(path, "w", encoding="utf-8") as handle:
+        handle.write(html_text)
+    print(path)  # noqa: T201 - CLI output
     return 0
 
 

@@ -1,8 +1,9 @@
 """Lei bottom-structure entry rows LS (after a decline) and LP (uptrend pullback), owner split 2026-12-15.
 
-A thin layer over the trend-agnostic bottom structure of `structure.py`, which stays the
-"turning low" used by LW, 2B, S09, S13 and K3. For a bottom structure confirmed at t0 = Z with
-its low bar X, both rows share ONE window: the 60 sessions ending at and including X. The two
+A thin layer over the bottom landmarks of `structure.py` (card LS v0.2). The rows use only the
+landmarks that pass the research size filter (range >= 1.5 x ATR14, a proxy kept from v0.1); W
+bottom and 2B use the raw landmarks. For a bottom landmark confirmed at t0 = Z with its low bar X,
+both rows share ONE window: the 60 sessions ending at and including X. The two
 rows are mutually exclusive:
 
 - `LS_bottom_after_decline`: Low[X] is the lowest Low of that window.
@@ -60,9 +61,9 @@ def _trend(bars: Bars, t0: int) -> tuple[bool, bool] | None:
     return bool(close[t0] > now), now > before
 
 
-def _details(s: Structure, window_min: float, trend: tuple[bool, bool] | None) -> tuple[tuple[str, float | int | bool | None], ...]:
-    base: tuple[tuple[str, float | int | bool | None], ...] = (
-        ("x", s.x), ("y", s.y), ("z", s.z), ("level", s.level), ("extent", s.extent), ("size_atr", round(s.size_atr, 3)),
+def _details(s: Structure, window_min: float, trend: tuple[bool, bool] | None) -> tuple[tuple[str, float | int | bool | str | None], ...]:
+    base: tuple[tuple[str, float | int | bool | str | None], ...] = (
+        ("start", s.start), ("x", s.x), ("z", s.z), ("kind", s.kind), ("level", s.level), ("extent", s.extent), ("size_atr", round(s.size_atr, 3)),
         ("atr", s.atr), ("low60", window_min),
     )  # fmt: skip
     if trend is None:
@@ -71,7 +72,7 @@ def _details(s: Structure, window_min: float, trend: tuple[bool, bool] | None) -
 
 
 def _event(s: Structure, subtype: str, window_min: float, trend: tuple[bool, bool] | None) -> DetectorEvent:
-    return DetectorEvent(PATTERN_ID, subtype, s.z, s.x, s.extent, s.level, s.level, _details(s, window_min, trend))
+    return DetectorEvent(PATTERN_ID, subtype, s.z, s.start, s.extent, s.level, s.level, _details(s, window_min, trend))
 
 
 def scan(bars: Bars, structures: StructureSet | None = None) -> DetectorScan:
@@ -80,7 +81,7 @@ def scan(bars: Bars, structures: StructureSet | None = None) -> DetectorScan:
     states = np.zeros((len(bars), len(SUBTYPES)), dtype=np.int8)
     events: list[DetectorEvent] = []
     unknown: list[tuple[str, int, str]] = []
-    for s in found.bottoms:
+    for s in found.scaled("bottom"):
         lowest, window_min = lowest_in_window(bars, s)
         if lowest is None:
             for col, sid in enumerate(SUBTYPES):
@@ -104,14 +105,14 @@ def near_misses(bars: Bars, structures: StructureSet | None = None) -> list[Near
     """Proven single-rule failures of LS (not the 60-session lowest) or of LP (trend); undeterminable cases are excluded."""
     found = find_structures(bars) if structures is None else structures
     misses: list[NearMiss] = []
-    for s in found.bottoms:
+    for s in found.scaled("bottom"):
         lowest, window_min = lowest_in_window(bars, s)
         if lowest is None or lowest:
             continue
         trend = _trend(bars, s.z)
-        misses.append(NearMiss(PATTERN_ID, LS_ID, s.z, "not_lowest_in_60", s.x, _details(s, float(window_min), trend)))
+        misses.append(NearMiss(PATTERN_ID, LS_ID, s.z, "not_lowest_in_60", s.start, _details(s, float(window_min), trend)))
         if trend is not None and trend[0] != trend[1]:
             rule = "sma60_not_rising" if trend[0] else "close_below_sma60"
-            misses.append(NearMiss(PATTERN_ID, LP_ID, s.z, rule, s.x, _details(s, float(window_min), trend)))
+            misses.append(NearMiss(PATTERN_ID, LP_ID, s.z, rule, s.start, _details(s, float(window_min), trend)))
     misses.sort(key=lambda m: (m.decision_day, m.subtype_id))
     return misses

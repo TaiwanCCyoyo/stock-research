@@ -1,19 +1,28 @@
-"""Lei W bottom (card LW v0.1): bottom structure L1, top structure T, bottom structure L2.
+"""Lei W bottom (card LW v0.2), a combination pattern built from landmarks: bottom L1, top T, bottom L2.
 
-T and L2 share no bar with their predecessor (`T.x > L1.z`, `L2.x > T.z`); each leg
-(L1.x -> T.x, T.x -> L2.x) spans at least 6 kept bars; L2's level is not below L1's and no Low
-between L1's confirmation and the breakout is below it. Neckline = T's level (its High).
-The event is the first close above the neckline (that close is also what invalidates T), on a
-day after L2's confirmation and at most 60 sessions after it. Most recent T, then L2, then L1
-are tried first. Near misses (`second_bottom_lower`, `leg_too_short`, `no_breakout_in_60`) are
-chains where exactly that rule fails.
+Source (老雷〈頂底構造〉11:31-12:13 and 15:07-15:16, per the 12/22 hand-over; not re-opened here):
+two landmarks of opposite direction joined into a wave share no bar, so the simplest wave is six bars,
+three per landmark; the gap between the two extreme days is not a rule. A W needs a complete wave
+between the two bottoms (that is what separates it from a 2B), the second bottom may be lower than
+the first (a variant, kept as its own column), and the neckline break must still be confirmed.
 
-Every bar from L1's low X to the breakout (or to the 60-session deadline of a no-breakout near
-miss) must be valid: each structure is internally gap-free, but the stretches between them are
-not, so a chain that would complete only by stitching over a missing bar is unknown (state -1,
-reason `missing_or_invalid_bar_in_pattern`), never an event and never a near miss. The same holds
-when the 60-session deadline is reached with no visible breakout but the chain contains a missing
-bar (written on the deadline day): only a fully observed chain without a breakout is a 0.
+Rules (raw landmarks from `structure.py`):
+
+- `separate`: T.start > L1.z and L2.start > T.z (each pair of landmarks shares no bar).
+- wave connection (this revision's reading of "the extremes joined into a wave", not a number from
+  the video): Low[L1.x] is the lowest Low and High[T.x] the highest High of L1.x..T.x; High[T.x] is
+  the highest High and Low[L2.x] the lowest Low of T.x..L2.x.
+- `undercut`: no Low from L1.z + 1 to the breakout is below the lower of the two bottom levels.
+- breakout d = first close above the neckline (T's level) after T.z; L2.z < d <= L2.z + 60.
+
+Proxies (kept from v0.1, not claimed as the video's rules): close breakout, the 60-session limit,
+one event per day, and the choice when several chains complete (most recent T, then L2, then L1).
+Columns: `LW` (second bottom not lower) and `LW_lower_second` (second bottom lower).
+
+Every bar from L1's low X to the breakout (or to the deadline of a no-breakout near miss) must be
+valid: a chain that would complete only by stitching over a missing bar is unknown (state -1,
+reason `missing_or_invalid_bar_in_pattern`), never an event and never a near miss. Near misses
+(`shares_bars`, `undercut`, `no_breakout_in_60`) are chains where exactly that rule fails.
 """
 
 from __future__ import annotations
@@ -25,83 +34,123 @@ from research_core.patterns.near_miss_v1 import NearMiss
 from research_core.patterns.scan_contract_v1 import Bars, DetectorEvent, DetectorScan, finish_scan
 
 PATTERN_ID = "LEI_W_BOTTOM"
-SUBTYPES = ("LW",)
-MIN_LEG_KEPT_BARS = 5  # 6 kept bars inclusive
+SUBTYPES = ("LW", "LW_lower_second")
 WAIT_SESSIONS = 60
+MAX_L2_TRIED = 10
 
 
-def _legs_ok(rank: np.ndarray, first: Structure, second: Structure) -> bool:
-    return int(rank[second.x] - rank[first.x]) >= MIN_LEG_KEPT_BARS
+def subtype_of(l1: Structure, l2: Structure) -> str:
+    return "LW" if l2.level >= l1.level else "LW_lower_second"
 
 
-def _chain_flags(ss: StructureSet, l1: Structure, t: Structure, l2: Structure, until: int) -> tuple[bool, bool, bool]:
-    leg1 = _legs_ok(ss.kept_rank, l1, t)
-    leg2 = _legs_ok(ss.kept_rank, t, l2)
-    level_ok = l2.level >= l1.level and (l1.pierced_at is None or l1.pierced_at > until)
-    return leg1, leg2, level_ok
+# Missing rows are skipped here (nanmin/nanmax): a chain with a missing bar is caught by the
+# completeness check and becomes unknown, never an event or a near miss.
+
+
+def _up_wave(hi: np.ndarray, lo: np.ndarray, low_at: int, high_at: int) -> bool:
+    return bool(lo[low_at] <= np.nanmin(lo[low_at : high_at + 1]) and hi[high_at] >= np.nanmax(hi[low_at : high_at + 1]))
+
+
+def _down_wave(hi: np.ndarray, lo: np.ndarray, high_at: int, low_at: int) -> bool:
+    return bool(hi[high_at] >= np.nanmax(hi[high_at : low_at + 1]) and lo[low_at] <= np.nanmin(lo[high_at : low_at + 1]))
+
+
+def _left(bars: Bars, ss: StructureSet, t: Structure) -> tuple[Structure | None, Structure | None]:
+    """(most recent L1 joined to T by a wave and sharing no bar, most recent joined one ignoring the shared-bar rule)."""
+    hi, lo = bars.values("High"), bars.values("Low")
+    any_joined: Structure | None = None
+    for l1 in sorted((s for s in ss.bottoms if s.x < t.x), key=lambda s: -s.x):
+        if np.nanmax(hi[l1.x : t.x + 1]) > hi[t.x]:
+            break  # a higher high between: no earlier bottom can join T either
+        if not _up_wave(hi, lo, l1.x, t.x):
+            continue
+        any_joined = any_joined or l1
+        if t.start > l1.z:
+            return l1, any_joined
+    return None, any_joined
+
+
+def _rights(bars: Bars, ss: StructureSet, t: Structure) -> list[Structure]:
+    """Bottoms after T joined to it by a down wave, in time order, until a higher high than T."""
+    hi, lo = bars.values("High"), bars.values("Low")
+    out: list[Structure] = []
+    for l2 in sorted((s for s in ss.bottoms if s.x > t.x), key=lambda s: s.x):
+        if np.nanmax(hi[t.x : l2.x + 1]) > hi[t.x]:
+            break
+        if _down_wave(hi, lo, t.x, l2.x):
+            out.append(l2)
+    return out
+
+
+def _flags(bars: Bars, l1: Structure, t: Structure, l2: Structure, until: int) -> tuple[bool, bool]:
+    separate = t.start > l1.z and l2.start > t.z
+    floor = min(l1.level, l2.level)
+    undercut_free = bool(np.nanmin(bars.values("Low")[l1.z + 1 : until + 1]) >= floor) if until > l1.z else True
+    return separate, undercut_free
 
 
 def _event(l1: Structure, t: Structure, l2: Structure, day: int) -> DetectorEvent:
     details = (
-        ("l1_x", l1.x), ("l1_z", l1.z), ("l1_level", l1.level), ("t_x", t.x), ("t_z", t.z), ("neckline", t.level),
-        ("l2_x", l2.x), ("l2_z", l2.z), ("l2_level", l2.level), ("breakout", day),
+        ("l1_x", l1.x), ("l1_z", l1.z), ("l1_start", l1.start), ("l1_level", l1.level), ("t_x", t.x), ("t_z", t.z), ("t_start", t.start),
+        ("neckline", t.level), ("l2_x", l2.x), ("l2_z", l2.z), ("l2_start", l2.start), ("l2_level", l2.level),
+        ("second_lower", l2.level < l1.level), ("breakout", day),
     )  # fmt: skip
-    return DetectorEvent(PATTERN_ID, "LW", day, l1.x, t.level, l2.level, l1.level, details)
+    return DetectorEvent(PATTERN_ID, subtype_of(l1, l2), day, l1.start, t.level, l2.level, min(l1.level, l2.level), details)
 
 
-def _candidates(bars: Bars, ss: StructureSet) -> tuple[list[DetectorEvent], list[NearMiss], list[int]]:
+def _candidates(bars: Bars, ss: StructureSet) -> tuple[list[DetectorEvent], list[NearMiss], list[tuple[str, int]]]:
     events: list[DetectorEvent] = []
     misses: list[NearMiss] = []
-    unknown: list[int] = []
-    used: set[int] = set()
+    unknown: list[tuple[str, int]] = []
+    used: set[tuple[str, int]] = set()
     n = len(bars)
     for t in sorted(ss.tops, key=lambda s: -s.z):
         tb = t.invalid_at
-        # Events: breakout day tb with a valid chain.
-        if tb is not None and tb not in used:
-            l2s = [s for s in ss.bottoms if s.x > t.z and s.z < tb and tb - s.z <= WAIT_SESSIONS]
+        l1, l1_any = _left(bars, ss, t)
+        rights = _rights(bars, ss, t)
+        if tb is not None:
+            l2s = [s for s in rights if s.z < tb and tb - s.z <= WAIT_SESSIONS]
             chosen = None
             gapped = False
             for l2 in sorted(l2s, key=lambda s: -s.z):
-                for l1 in sorted((s for s in ss.bottoms if s.z < t.x), key=lambda s: -s.z):
-                    if all(_chain_flags(ss, l1, t, l2, tb)):
-                        if bars.complete(l1.x, tb):
-                            chosen = (l1, l2)
-                            break
-                        gapped = True
-                if chosen:
+                if l1 is None or not all(_flags(bars, l1, t, l2, tb)):
+                    continue
+                if (subtype_of(l1, l2), tb) in used:
+                    continue
+                if bars.complete(l1.x, tb):
+                    chosen = l2
                     break
-            if chosen:
-                used.add(tb)
-                events.append(_event(chosen[0], t, chosen[1], tb))
+                gapped = True
+            if chosen is not None and l1 is not None:
+                used.add((subtype_of(l1, chosen), tb))
+                events.append(_event(l1, t, chosen, tb))
                 continue
-            if gapped:
-                unknown.append(tb)
+            if gapped and l1 is not None:
+                unknown.append((subtype_of(l1, max(l2s, key=lambda s: s.z)), tb))
                 continue
-            # Near miss: most recent L2 and L1 with exactly one failed rule, decided at the breakout.
-            if l2s:
+            # Near miss: most recent L2 and the joined L1 with exactly one failed rule, decided at the breakout.
+            if l2s and (l1 or l1_any):
                 l2 = max(l2s, key=lambda s: s.z)
-                l1s = [s for s in ss.bottoms if s.z < t.x]
-                if l1s:
-                    l1 = max(l1s, key=lambda s: s.z)
-                    flags = _chain_flags(ss, l1, t, l2, tb)
-                    if sum(not f for f in flags) == 1 and bars.complete(l1.x, tb):
-                        rule = ("leg_too_short", "leg_too_short", "second_bottom_lower")[flags.index(False)]
-                        misses.append(NearMiss(PATTERN_ID, "LW", tb, rule, l1.x, _event(l1, t, l2, tb).details))
+                base = l1 or l1_any
+                assert base is not None
+                flags = _flags(bars, base, t, l2, tb)
+                if sum(not f for f in flags) == 1 and bars.complete(base.x, tb):
+                    rule = ("shares_bars", "undercut")[flags.index(False)]
+                    misses.append(NearMiss(PATTERN_ID, subtype_of(base, l2), tb, rule, base.start, _event(base, t, l2, tb).details))
         # Near miss: valid chain, but no close above the neckline in the 60 sessions after L2
         # (one per T, using the first L2 after it that completes a chain; at most 10 tried).
-        l1s = sorted((s for s in ss.bottoms if s.z < t.x), key=lambda s: -s.z)
-        for l2 in [s for s in ss.bottoms if s.x > t.z][:10]:
+        if l1 is None:
+            continue
+        for l2 in rights[:MAX_L2_TRIED]:
             deadline = l2.z + WAIT_SESSIONS
             if deadline >= n or (tb is not None and tb <= deadline):
                 continue
-            hit = next((l1 for l1 in l1s if all(_chain_flags(ss, l1, t, l2, deadline))), None)
-            if hit is None:
+            if not all(_flags(bars, l1, t, l2, deadline)):
                 continue
-            if not bars.complete(hit.x, deadline):
-                unknown.append(deadline)  # a missing bar may hide the breakout: not a proven negative
+            if not bars.complete(l1.x, deadline):
+                unknown.append((subtype_of(l1, l2), deadline))  # a missing bar may hide the breakout: not a proven negative
                 continue
-            misses.append(NearMiss(PATTERN_ID, "LW", deadline, "no_breakout_in_60", hit.x, _event(hit, t, l2, deadline).details))
+            misses.append(NearMiss(PATTERN_ID, subtype_of(l1, l2), deadline, "no_breakout_in_60", l1.start, _event(l1, t, l2, deadline).details))
             break
     return events, misses, unknown
 
@@ -109,17 +158,18 @@ def _candidates(bars: Bars, ss: StructureSet) -> tuple[list[DetectorEvent], list
 def scan(bars: Bars, structures: StructureSet | None = None) -> DetectorScan:
     ss = find_structures(bars) if structures is None else structures
     events, _, unknown = _candidates(bars, ss)
-    states = np.zeros((len(bars), 1), dtype=np.int8)
+    states = np.zeros((len(bars), len(SUBTYPES)), dtype=np.int8)
     for event in events:
-        states[event.t0, 0] = 1
+        states[event.t0, SUBTYPES.index(event.subtype_id)] = 1
     reasons = []
-    for day in unknown:
-        if states[day, 0] == 0:
-            states[day, 0] = -1
-            reasons.append(("LW", day, "missing_or_invalid_bar_in_pattern"))
+    for sid, day in unknown:
+        col = SUBTYPES.index(sid)
+        if states[day, col] == 0:
+            states[day, col] = -1
+            reasons.append((sid, day, "missing_or_invalid_bar_in_pattern"))
     return finish_scan(PATTERN_ID, SUBTYPES, states, events, reasons)
 
 
 def near_misses(bars: Bars, structures: StructureSet | None = None) -> list[NearMiss]:
     ss = find_structures(bars) if structures is None else structures
-    return sorted(_candidates(bars, ss)[1], key=lambda m: m.decision_day)
+    return sorted(_candidates(bars, ss)[1], key=lambda m: (m.decision_day, m.subtype_id))

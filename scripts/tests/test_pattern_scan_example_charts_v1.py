@@ -53,14 +53,15 @@ def test_every_type_has_positive_and_negative_cases_with_plain_captions() -> Non
     cases = [*cases_of(1)[1], *cases_of(4, squeeze_walk)[1], *cases_of(2)[1]]
     keys = {(c.type_id, c.polarity) for c in cases}
     missing = {(t, p) for t in charts.TYPE_IDS for p in ("pos", "neg")} - keys
-    assert missing <= {("SQ-W", "neg"), ("SQ-F", "neg")}, missing  # the near misses of these two need a constructed day
-    assert all(c.caption.startswith("9999") for c in cases)
+    # the near misses of SQ-W and SQ-F need a constructed day; the near-A 2B variant has no near-miss record
+    assert missing <= {("SQ-W", "neg"), ("SQ-F", "neg"), ("2B_bottom_near", "neg")}, missing
+    assert all(c.caption.startswith("9999") or c.caption.startswith("事後觀察圖：9999") for c in cases)
     assert all(c.failed_rule for c in cases if c.polarity == "neg") and not any(c.failed_rule for c in cases if c.polarity == "pos")
 
 
 def test_chart_ends_on_the_decision_day_and_ignores_every_later_row() -> None:
     frame, cases = cases_of(1)
-    for case in cases[:: max(1, len(cases) // 25)]:
+    for case in cases[:: max(1, len(cases) // 25)] + [c for c in cases if c.decided_at is not None][:5]:
         first, last = charts.window_of(case)
         assert last == case.t and all(mark.index <= case.t for mark in case.marks if first <= mark.index)
         svg = charts.chart_svg(frame, case)
@@ -68,6 +69,19 @@ def test_chart_ends_on_the_decision_day_and_ignores_every_later_row() -> None:
         later.iloc[case.t + 1 :] = np.nan  # a different future must not change the picture
         assert charts.chart_svg(later, case) == svg
         assert str(frame.index[case.t])[:10] in svg
+        if case.type_id in charts.POST_HOC_TYPES:
+            assert case.decided_at is not None and case.decided_at < case.t and "事後觀察" in svg and case.caption.startswith("事後觀察圖")
+        else:
+            assert case.decided_at is None and "事後觀察" not in svg
+
+
+def test_landmark_cases_mark_extreme_confirmation_and_breaks_separately() -> None:
+    _, cases = cases_of(2)
+    labels = {(c.type_id, c.polarity): {m.label for m in c.marks} for c in cases}
+    assert {"極值/候選", "確認"} <= labels[("LS_bottom", "pos")] and {"候選", "取代"} <= labels[("LS_bottom", "neg")]
+    broken = [c for c in cases if c.type_id == "LS_after" and c.polarity == "pos"]
+    assert broken and all(any("收盤失效" in m.label for m in c.marks) for c in broken)
+    assert all("不代表大趨勢反轉" in c.caption for c in cases if c.type_id in ("LS_bottom", "LS_top", "LS_after"))
 
 
 def test_sampling_is_seeded_prefers_distinct_stocks_and_pages_are_self_contained() -> None:
@@ -95,5 +109,7 @@ def test_sampling_is_seeded_prefers_distinct_stocks_and_pages_are_self_contained
         and "提案（mission 已在 #180 列入" in page
         and "掃描樣本中每檔每年中位數" in page
         and "id='LS_bottom'" in page
+        and "頂/底路標（老雷頂底構造）" in page
+        and "不代表大趨勢反轉" in page
     )
     assert set(rates) == set(charts.TYPE_IDS) and all(r >= 0 for r in rates.values())
