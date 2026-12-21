@@ -1,10 +1,20 @@
-"""Plain re-statement of the Lei formulas in exploration/lei-measure/formulas.md.
+"""`lei-formula-reference.v1`: research-only diagnostic restatement of the Lei formulas.
 
-Written from that page, not from #177's code, and kept deliberately slow and literal: every
-rule is a separate loop or test so a reader can line it up with the page. ``measure.py``
-compares it with #177 ``44818a61`` on hand-made and random synthetic bars. Inputs are numpy
-arrays of one symbol's High, Low, Close, ATR14 and a validity mask (all bars, missing rows
-included); indexes are bar positions.
+NOT a detector. It is not registered with any detector registry, does not replace
+`research_core.patterns.lei_v1`, and must not feed a study, a gallery or a stop. It exists so
+that the numbered rules in
+`tasks/20261105-pattern-stops-high-multiples/exploration/lei-measure/formulas.md` have one
+literal, slow implementation that a check can hold #177's detectors against
+(`tasks/20261105-pattern-stops-high-multiples/evidence/lei-measure/measure.py`) and that CI can
+hold the hand cases against (`scripts/tests/test_lei_measure_reference.py`). Every rule is a
+separate loop or test so a reader can line it up with that page; the comments carry the rule
+numbers. Rules T8, T10, W8 and W9 write down #177's own choices, so matching them shows
+consistency, not that the choices are right.
+
+Inputs are numpy arrays of one symbol's High, Low, Close, ATR14 (and SMA60, SMA240) and a
+validity mask, all bars kept in position; indexes are bar positions. Only numpy is imported, so
+the check can load this file by path next to #177's pinned tree without importing
+`research_core`.
 """
 
 from __future__ import annotations

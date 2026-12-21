@@ -1,7 +1,8 @@
 """The plain Lei formula statement answers every hand-made case as written in formulas.md.
 
-Runs only the reference and the hand cases: the #177 comparison itself needs the pinned
-commits and is run by ``evidence/lei-measure/measure.py``.
+Runs only the research-only reference (`research_core/patterns/lei_formula_reference_v1.py`)
+and the shared hand-case fixture: the #177 comparison itself needs the pinned commits and is run
+by ``tasks/20261105-pattern-stops-high-multiples/evidence/lei-measure/measure.py``.
 """
 
 from __future__ import annotations
@@ -15,12 +16,13 @@ import numpy as np
 import pandas as pd
 
 from research_core import technical_daily_v1
+from research_core.patterns import lei_formula_reference_v1 as REF
 
-HERE = Path(__file__).resolve().parents[2] / "tasks/20261105-pattern-stops-high-multiples/evidence/lei-measure"
+FIXTURE = Path(__file__).resolve().parent / "fixtures" / "lei_formula_hand_cases.py"
 
 
-def _load(name: str) -> ModuleType:
-    spec = importlib.util.spec_from_file_location(f"lei_measure_{name}", HERE / f"{name}.py")
+def _load(path: Path) -> ModuleType:
+    spec = importlib.util.spec_from_file_location("lei_formula_hand_cases", path)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = module
@@ -28,8 +30,7 @@ def _load(name: str) -> ModuleType:
     return module
 
 
-REF = _load("reference")
-HAND = _load("hand_cases")
+HAND = _load(FIXTURE)
 
 
 def _view(o: np.ndarray, h: np.ndarray, lo: np.ndarray, c: np.ndarray, quality: np.ndarray) -> dict[str, object]:

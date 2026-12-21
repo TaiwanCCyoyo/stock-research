@@ -109,6 +109,8 @@
         },
         "lei_measure": {
             "paths": [
+                "research_core/patterns/lei_formula_reference_v1.py",
+                "scripts/tests/fixtures/lei_formula_hand_cases.py",
                 "tasks/20261105-pattern-stops-high-multiples/evidence/lei-measure/*"
             ],
             "tests": ["scripts/tests/test_lei_measure_reference.py"]

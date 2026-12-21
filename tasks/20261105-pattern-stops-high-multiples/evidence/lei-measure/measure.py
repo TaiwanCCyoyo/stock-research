@@ -7,8 +7,10 @@ Run from the repository root (after ``git fetch origin`` of the two commits name
 
 Three parts, all on synthetic bars (no market data, no study results):
 
-1. Hand cases (``hand_cases.py``): each has an expected answer written from formulas.md.
-2. Random bars: #177 ``44818a61`` against ``reference.py`` on tick-rounded random walks with
+1. Hand cases (``scripts/tests/fixtures/lei_formula_hand_cases.py``): each has an expected answer
+   written from formulas.md.
+2. Random bars: #177 ``44818a61`` against ``research_core/patterns/lei_formula_reference_v1.py``
+   (loaded by path, research-only) on tick-rounded random walks with
    missing rows; every structure, LS/LP row, 2B bottom cell and W bottom day is compared.
 3. False-alarm sources: #177 structures on #197's ``fresh`` suite, matched with #197's own
    rule (#196 ``align``, 5 days), split by what each structure looked like at its X bar.
@@ -19,6 +21,7 @@ Writes ``results.json`` next to the README in ``exploration/lei-measure/``.
 from __future__ import annotations
 
 import importlib
+import importlib.util
 import json
 import sys
 import time
@@ -30,12 +33,23 @@ import numpy as np
 import pandas as pd
 
 HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[3]
 COMPARE = HERE.parent / "turn-compare"
-sys.path.insert(0, str(HERE))
-sys.path.insert(1, str(COMPARE))
+sys.path.insert(0, str(COMPARE))
 
-import hand_cases  # noqa: E402
-import reference as ref  # noqa: E402
+
+def _by_path(name: str, path: Path) -> Any:
+    """Load a numpy-only module by file, so it never imports `research_core` before #177's pinned tree is in place."""
+    spec = importlib.util.spec_from_file_location(name, path)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+ref: Any = _by_path("lei_formula_reference_v1", ROOT / "research_core/patterns/lei_formula_reference_v1.py")
+hand_cases: Any = _by_path("lei_formula_hand_cases", ROOT / "scripts/tests/fixtures/lei_formula_hand_cases.py")
 
 # turn-compare's loader (unpacks #177 44818a61 and #196 98c542f7) and #197's case generator
 pinned: Any = importlib.import_module("pinned")

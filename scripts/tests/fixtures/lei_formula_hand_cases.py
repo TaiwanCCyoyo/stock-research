@@ -1,9 +1,13 @@
-"""Hand-made bars with answers written from exploration/lei-measure/formulas.md before running anything.
+"""Hand-made bars for `lei-formula-reference.v1`, with answers written from formulas.md before running.
+
+Shared fixture: `scripts/tests/test_lei_measure_reference.py` checks the reference against it,
+and `tasks/20261105-pattern-stops-high-multiples/evidence/lei-measure/measure.py` checks #177
+against the same cases. Only numpy is imported, so both load it by path.
 
 Every case starts with ``WARM`` flat bars (High 100.5, Low 99.5, Close 100), so ATR14 is exactly
 1.0 there and stays 1.0 on a later bar whose true range is 1. ``atr_one`` lists the bars where
-a case relies on that (``measure.py`` asserts it). The open of each bar is the previous close,
-clipped into the bar. Indexes in ``expect`` are absolute bar positions.
+a case relies on that. The open of each bar is the previous close, clipped into the bar.
+Indexes in ``expect`` are absolute bar positions.
 """
 
 from __future__ import annotations
