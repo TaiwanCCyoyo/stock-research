@@ -35,8 +35,11 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(1, str(COMPARE))
 
 import hand_cases  # noqa: E402
-import pinned  # noqa: E402  (turn-compare's loader: unpacks #177 44818a61 and #196 98c542f7)
 import reference as ref  # noqa: E402
+
+# turn-compare's loader (unpacks #177 44818a61 and #196 98c542f7) and #197's case generator
+pinned: Any = importlib.import_module("pinned")
+turn_cases: Any = importlib.import_module("turn_cases")
 
 OUT = HERE.parents[1] / "exploration" / "lei-measure"
 RANDOM_WALKS = 300
@@ -120,11 +123,20 @@ def compare(a: dict[str, Any], b: dict[str, Any]) -> dict[str, Any]:
     out: dict[str, Any] = {}
     for key in ("bottoms", "tops", "ls", "lp", "lw"):
         only_ref, only_lei = sorted(a[key] - b[key]), sorted(b[key] - a[key])
-        out[key] = {"ref": len(a[key]), "lei": len(b[key]), "only_ref": only_ref[:5], "only_lei": only_lei[:5], "n_only_ref": len(only_ref), "n_only_lei": len(only_lei)}
+        out[key] = {
+            "ref": len(a[key]),
+            "lei": len(b[key]),
+            "only_ref": only_ref[:5],
+            "only_lei": only_lei[:5],
+            "n_only_ref": len(only_ref),
+            "n_only_lei": len(only_lei),
+        }
     shared = set(a["invalid"]) & set(b["invalid"])
     out["invalid_at"] = {"compared": len(shared), "differ": sum(a["invalid"][k] != b["invalid"][k] for k in shared)}
     cells = sorted(set(a["two_b"]) | set(b["two_b"]))
-    diff = {c: (sorted(a["two_b"].get(c, set()) - b["two_b"].get(c, set()))[:5], sorted(b["two_b"].get(c, set()) - a["two_b"].get(c, set()))[:5]) for c in cells}
+    diff = {
+        c: (sorted(a["two_b"].get(c, set()) - b["two_b"].get(c, set()))[:5], sorted(b["two_b"].get(c, set()) - a["two_b"].get(c, set()))[:5]) for c in cells
+    }
     out["two_b"] = {
         "ref": sum(len(v) for v in a["two_b"].values()),
         "lei": sum(len(v) for v in b["two_b"].values()),
@@ -154,7 +166,15 @@ def run_hand(m: dict[str, Any]) -> list[dict[str, Any]]:
         for who, view in got.items():
             verdict[who] = {k: hand_cases.observe(view, k) for k in case["expect"]}
         ok = {who: all(verdict[who][k] == v for k, v in case["expect"].items()) for who in got}
-        rows.append({"id": case["id"], "checks": case["checks"], "expect": case["expect"], "lei": verdict["lei"], "ref": verdict["ref"], "lei_ok": ok["lei"], "ref_ok": ok["ref"]})
+        rows.append({
+            "id": case["id"],
+            "checks": case["checks"],
+            "expect": case["expect"],
+            "lei": verdict["lei"],
+            "ref": verdict["ref"],
+            "lei_ok": ok["lei"],
+            "ref_ok": ok["ref"],
+        })
     return rows
 
 
@@ -229,12 +249,11 @@ def _bucket(value: float, edges: tuple[float, ...]) -> str:
 
 
 def run_false_alarms(m: dict[str, Any]) -> dict[str, Any]:
-    import turn_cases  # noqa: PLC0415
-
     align = m["eval8"].align
     rows: list[dict[str, Any]] = []
     truths = 0
     scored_days = 0
+    cases = 0
     for case in turn_cases.fresh_cases():
         b = case["b"]
         frame = frame_of(b[0], b[1], b[2], b[3], np.ones(b.shape[1], dtype=bool), m)
@@ -253,21 +272,20 @@ def run_false_alarms(m: dict[str, Any]) -> dict[str, Any]:
         pairs = align(truth, sig, TOL)
         matched = {j for _, j in pairs}
         truths += len(truth)
+        cases += 1
         scored_days += hi_w - lo_w + 1
         for j, s in enumerate(structs):
             sign = -1 if s.side == "bottom" else 1
             regime = int(case["regime"][s.x])
             expect = 1 if s.side == "bottom" else -1  # the direction a correct call starts
             near_minor = any(ms == sign and abs(md - s.x) <= TOL for md, ms in case["minor"])
-            rows.append(
-                {
-                    "hit": j in matched,
-                    "side": s.side,
-                    "near_minor": near_minor,
-                    "context": "with_turn" if regime == expect else ("against" if regime == -expect else "range"),
-                    **_features(s, h, lo, atr),
-                }
-            )
+            rows.append({
+                "hit": j in matched,
+                "side": s.side,
+                "near_minor": near_minor,
+                "context": "with_turn" if regime == expect else ("against" if regime == -expect else "range"),
+                **_features(s, h, lo, atr),
+            })
     frame = pd.DataFrame(rows)
     fa = frame[~frame["hit"]]
     per_k = 1000 / scored_days
@@ -275,18 +293,23 @@ def run_false_alarms(m: dict[str, Any]) -> dict[str, Any]:
     def table(col: str) -> list[dict[str, Any]]:
         out = []
         for key, grp in frame.groupby(col, sort=True):
-            out.append({col: key, "structures": int(len(grp)), "hits": int(grp["hit"].sum()), "false_alarms": int((~grp["hit"]).sum()), "fa_per_1000": round(float((~grp["hit"]).sum() * per_k), 1)})
+            out.append({
+                col: key,
+                "structures": int(len(grp)),
+                "hits": int(grp["hit"].sum()),
+                "false_alarms": int((~grp["hit"]).sum()),
+                "fa_per_1000": round(float((~grp["hit"]).sum() * per_k), 1),
+            })
         return out
 
     frame["prior_bucket"] = [_bucket(v, (0, 1.5, 3, 5, 8)) for v in frame["prior_move_atr"]]
     frame["own_bar_bucket"] = [_bucket(v, (0, 1, 1.5, 2)) for v in frame["own_bar_atr"]]
     frame["size_bucket"] = [_bucket(v, (1.5, 2, 3, 5, 8)) for v in frame["size_atr"]]
-    frame["kind"] = [
-        ("minor_pullback" if r.near_minor else ("against_trend" if r.context == "against" else ("in_range" if r.context == "range" else "with_turn_other"))) for r in frame.itertuples()
-    ]
+    kinds = {"against": "against_trend", "range": "in_range", "with_turn": "with_turn_other"}
+    frame["kind"] = ["minor_pullback" if near else kinds[ctx] for near, ctx in zip(frame["near_minor"], frame["context"], strict=True)]
     return {
         "suite": "fresh",
-        "cases": int(frame.shape[0] and len(list(turn_cases.fresh_cases()))),
+        "cases": cases,
         "scored_days": scored_days,
         "true_turns": truths,
         "structures": int(len(frame)),
@@ -298,8 +321,8 @@ def run_false_alarms(m: dict[str, Any]) -> dict[str, Any]:
         "by_prior_move_atr": table("prior_bucket"),
         "by_own_bar_atr": table("own_bar_bucket"),
         "by_size_atr": table("size_bucket"),
-        "lag_median_hits": float(frame.loc[frame["hit"], "lag"].median()),
-        "lag_median_false": float(fa["lag"].median()),
+        "lag_median_hits": float(np.median(np.asarray(frame["lag"][frame["hit"]], dtype=float))),
+        "lag_median_false": float(np.median(np.asarray(fa["lag"], dtype=float))),
     }
 
 

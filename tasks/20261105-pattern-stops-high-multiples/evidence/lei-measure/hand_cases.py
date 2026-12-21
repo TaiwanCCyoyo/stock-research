@@ -37,7 +37,9 @@ def _mirror(bars: list[tuple[float, float, float]]) -> list[tuple[float, float, 
     return [(200 - lo, 200 - h, 200 - c) for h, lo, c in bars]
 
 
-def _case(cid: str, checks: str, body: list[tuple[float, float, float]], expect: dict[str, Any], atr_one: tuple[int, ...] = (W,), mirror: bool = False) -> dict[str, Any]:
+def _case(
+    cid: str, checks: str, body: list[tuple[float, float, float]], expect: dict[str, Any], atr_one: tuple[int, ...] = (W,), mirror: bool = False
+) -> dict[str, Any]:
     bars = [FLAT] * WARM + body
     if mirror:
         bars = _mirror(bars)
@@ -52,10 +54,10 @@ def _cells(day: int, keep: list[str]) -> dict[str, list[int]]:
 
 
 def _w_body(l2_low: float, breakout_close: float) -> list[tuple[float, float, float]]:
-    down = [(lo + 1, lo, lo + 0.3) for lo in np.arange(99.0, 94.99, -0.5)]  # ends at X1 (Low 95)
-    up = [(lo + 1, lo, lo + 0.7) for lo in np.arange(95.5, 99.01, 0.5)]  # up to the top bar (High 100)
-    down2 = [(lo + 1, lo, lo + 0.3) for lo in np.arange(98.5, l2_low - 0.01, -0.5)]  # ends at X2
-    up2 = [(lo + 1, lo, lo + 0.7) for lo in np.arange(l2_low + 0.5, 99.01, 0.5)]
+    down = [(float(lo) + 1, float(lo), float(lo) + 0.3) for lo in np.arange(99.0, 94.99, -0.5)]  # ends at X1 (Low 95)
+    up = [(float(lo) + 1, float(lo), float(lo) + 0.7) for lo in np.arange(95.5, 99.01, 0.5)]  # up to the top bar (High 100)
+    down2 = [(float(lo) + 1, float(lo), float(lo) + 0.3) for lo in np.arange(98.5, l2_low - 0.01, -0.5)]  # ends at X2
+    up2 = [(float(lo) + 1, float(lo), float(lo) + 0.7) for lo in np.arange(l2_low + 0.5, 99.01, 0.5)]
     last = (100.4, 99.4, breakout_close)
     tail = [(100.6, 99.6, 100.3)]
     return [*down, *up, *down2, *up2, last, *tail]
@@ -131,13 +133,32 @@ def cases() -> Iterator[dict[str, Any]]:
     yield _case(
         "B6",
         "2B: a close equal to A is not a reclaim",
-        [*base, (101.0, 100.0, 100.8), (100.8, 99.8, 100.0), (100.0, 98.6, 98.8), (99.2, 98.7, 99.0), (99.0, 98.7, 98.9), (99.0, 98.7, 98.9), (99.0, 98.7, 98.9), (99.0, 98.7, 98.9)],
+        [
+            *base,
+            (101.0, 100.0, 100.8),
+            (100.8, 99.8, 100.0),
+            (100.0, 98.6, 98.8),
+            (99.2, 98.7, 99.0),
+            (99.0, 98.7, 98.9),
+            (99.0, 98.7, 98.9),
+            (99.0, 98.7, 98.9),
+            (99.0, 98.7, 98.9),
+        ],
         {**_cells(W + 6, [])},
     )
     yield _case(
         "B7",
         "2B: C four bars after B (3-bar cells fail); a top structure between A and C fails strict",
-        [*base, (101.0, 100.0, 100.8), (100.8, 99.8, 100.0), (100.4, 99.5, 99.8), (100.2, 99.2, 99.4), (99.5, 98.6, 98.8), (99.6, 98.7, 99.4), (99.5, 98.8, 99.2)],
+        [
+            *base,
+            (101.0, 100.0, 100.8),
+            (100.8, 99.8, 100.0),
+            (100.4, 99.5, 99.8),
+            (100.2, 99.2, 99.4),
+            (99.5, 98.6, 98.8),
+            (99.6, 98.7, 99.4),
+            (99.5, 98.8, 99.2),
+        ],
         {**_cells(W + 8, [c for c in ALL_2B if "_loose_" in c and "_bc3_" not in c])},
     )
     w_ok = _w_body(96.0, 100.1)
