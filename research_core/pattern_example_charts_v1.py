@@ -180,7 +180,7 @@ def _structure_case(bars: Bars, code: str, s: Structure, type_id: str) -> Case:
     how = (
         f"{_d(d, s.x)} 是同時突破前一根高點和低點的極端 K 線，{_d(d, s.z)} {'往上' if bottom else '往下'}走，決定它是{name}"
         if s.kind == "outside_bar"
-        else f"價格在 {_d(d, s.x)} {first}（{_px(s.level)}），{_d(d, s.z)} 的{'高點高於前一根、低點不低於前一根' if bottom else '低點低於前一根、高點不高於前一根'}"  # noqa: E501
+        else f"價格在 {_d(d, s.x)} {first}（{_px(s.level)}），{_d(d, s.z)} 的{'相對上一根保留 K 高點較高、低點不低於' if bottom else '相對上一根保留 K 低點較低、高點不高於'}"  # noqa: E501
     )
     size = f"範圍 {s.size_atr:.1f} 倍平均每日波動（ATR14）。" if np.isfinite(s.size_atr) else ""
     scaled = "有過 1.5 倍 ATR 的研究規模篩選（這是研究用的篩選，不是影片規定）。" if type_id.endswith("_scaled") else ""
@@ -233,7 +233,7 @@ def _after_case(bars: Bars, code: str, s: Structure) -> Case | None:
 def _entry_row_case(bars: Bars, code: str, s: Structure, event: dict[str, float | int | str | bool | None], subtype: str) -> Case:
     d = bars.dates
     low60 = float(event["low60"])  # type: ignore[arg-type]
-    base = f"{code} 在 {_d(d, s.z)} 收盤後確認一個底路標：價格在 {_d(d, s.x)} 創新低（{_px(s.level)}），{_d(d, s.z)} 出現更高的高點和低點，範圍 {s.size_atr:.1f} 倍平均每日波動。"  # noqa: E501
+    base = f"{code} 在 {_d(d, s.z)} 收盤後確認一個底路標：價格在 {_d(d, s.x)} 創新低（{_px(s.level)}），{_d(d, s.z)} 相對上一根保留 K 高點較高、低點不低於，範圍 {s.size_atr:.1f} 倍平均每日波動。"  # noqa: E501
     if subtype == entry_rows.LS_ID:
         tail = f"這個低點就是含它在內前 60 個交易日的最低點（{_px(low60)}），所以列入 60 日低點篩選的底路標（代理；60 日最低不等於已證明前段跌過）。"
     else:

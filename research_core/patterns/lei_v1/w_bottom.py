@@ -44,8 +44,14 @@ def subtype_of(l1: Structure, l2: Structure) -> str:
     return "LW" if l2.level >= l1.level else "LW_lower_second"
 
 
-# Missing rows are skipped here (nanmin/nanmax): a chain with a missing bar is caught by the
-# completeness check and becomes unknown, never an event or a near miss.
+# Missing or invalid rows are masked out (`_masked`) before any wave or undercut comparison, so a
+# bad row's prices never decide a rule; a chain with such a row is caught by the completeness check
+# and becomes unknown, never an event or a near miss.
+
+
+def _masked(bars: Bars) -> tuple[np.ndarray, np.ndarray]:
+    valid = np.diff(bars.invalid_prefix) == 0  # same per-row validity as `Bars.complete(i, i)`
+    return np.where(valid, bars.values("High"), np.nan), np.where(valid, bars.values("Low"), np.nan)
 
 
 def _up_wave(hi: np.ndarray, lo: np.ndarray, low_at: int, high_at: int) -> bool:
@@ -56,9 +62,8 @@ def _down_wave(hi: np.ndarray, lo: np.ndarray, high_at: int, low_at: int) -> boo
     return bool(hi[high_at] >= np.nanmax(hi[high_at : low_at + 1]) and lo[low_at] <= np.nanmin(lo[high_at : low_at + 1]))
 
 
-def _lefts(bars: Bars, ss: StructureSet, t: Structure) -> list[Structure]:
+def _lefts(hi: np.ndarray, lo: np.ndarray, ss: StructureSet, t: Structure) -> list[Structure]:
     """Bottoms before T joined to it by an up wave, most recent first, until a higher high than T."""
-    hi, lo = bars.values("High"), bars.values("Low")
     out: list[Structure] = []
     for l1 in sorted((s for s in ss.bottoms if s.x < t.x), key=lambda s: -s.x):
         if np.nanmax(hi[l1.x : t.x + 1]) > hi[t.x]:
@@ -68,9 +73,8 @@ def _lefts(bars: Bars, ss: StructureSet, t: Structure) -> list[Structure]:
     return out
 
 
-def _rights(bars: Bars, ss: StructureSet, t: Structure) -> list[Structure]:
+def _rights(hi: np.ndarray, lo: np.ndarray, ss: StructureSet, t: Structure) -> list[Structure]:
     """Bottoms after T joined to it by a down wave, in time order, until a higher high than T."""
-    hi, lo = bars.values("High"), bars.values("Low")
     out: list[Structure] = []
     for l2 in sorted((s for s in ss.bottoms if s.x > t.x), key=lambda s: s.x):
         if np.nanmax(hi[t.x : l2.x + 1]) > hi[t.x]:
@@ -80,10 +84,10 @@ def _rights(bars: Bars, ss: StructureSet, t: Structure) -> list[Structure]:
     return out
 
 
-def _flags(bars: Bars, l1: Structure, t: Structure, l2: Structure, until: int) -> tuple[bool, bool]:
+def _flags(lo: np.ndarray, l1: Structure, t: Structure, l2: Structure, until: int) -> tuple[bool, bool]:
     separate = t.start > l1.z and l2.start > t.z
     floor = min(l1.level, l2.level)
-    undercut_free = bool(np.nanmin(bars.values("Low")[l1.z + 1 : until + 1]) >= floor) if until > l1.z else True
+    undercut_free = bool(np.nanmin(lo[l1.z + 1 : until + 1]) >= floor) if until > l1.z else True
     return separate, undercut_free
 
 
@@ -102,11 +106,12 @@ def _candidates(bars: Bars, ss: StructureSet) -> tuple[list[DetectorEvent], list
     unknown: list[tuple[str, int]] = []
     used: set[tuple[str, int]] = set()
     n = len(bars)
+    hi, lo = _masked(bars)
     for t in sorted(ss.tops, key=lambda s: -s.z):
         tb = t.invalid_seen_at  # first close above the neckline on a valid bar; a missing bar before it is caught below
-        lefts = _lefts(bars, ss, t)
+        lefts = _lefts(hi, lo, ss, t)
         separate = [l1 for l1 in lefts if t.start > l1.z]
-        rights = _rights(bars, ss, t)
+        rights = _rights(hi, lo, ss, t)
         if tb is not None:
             l2s = [s for s in rights if s.z < tb and tb - s.z <= WAIT_SESSIONS]
             # One event per column and day: each column takes its own first complete chain (most recent L2, then L1).
@@ -115,7 +120,7 @@ def _candidates(bars: Bars, ss: StructureSet) -> tuple[list[DetectorEvent], list
             for l2 in sorted(l2s, key=lambda s: -s.z):
                 for l1 in separate:
                     sid = subtype_of(l1, l2)
-                    if sid in chosen or (sid, tb) in used or not all(_flags(bars, l1, t, l2, tb)):
+                    if sid in chosen or (sid, tb) in used or not all(_flags(lo, l1, t, l2, tb)):
                         continue
                     if bars.complete(l1.x, tb):
                         chosen[sid] = (l1, l2)
@@ -129,7 +134,7 @@ def _candidates(bars: Bars, ss: StructureSet) -> tuple[list[DetectorEvent], list
                 # Near miss: most recent L2 and joined L1 with exactly one failed rule, decided at the breakout.
                 l2 = max(l2s, key=lambda s: s.z)
                 base = separate[0] if separate else lefts[0]
-                flags = _flags(bars, base, t, l2, tb)
+                flags = _flags(lo, base, t, l2, tb)
                 if sum(not f for f in flags) == 1 and bars.complete(base.x, tb):
                     rule = ("shares_bars", "undercut")[flags.index(False)]
                     misses.append(NearMiss(PATTERN_ID, subtype_of(base, l2), tb, rule, base.start, _event(base, t, l2, tb).details))
@@ -142,7 +147,7 @@ def _candidates(bars: Bars, ss: StructureSet) -> tuple[list[DetectorEvent], list
             deadline = l2.z + WAIT_SESSIONS
             if deadline >= n or (tb is not None and tb <= deadline):
                 continue
-            if not all(_flags(bars, l1, t, l2, deadline)):
+            if not all(_flags(lo, l1, t, l2, deadline)):
                 continue
             if not bars.complete(l1.x, deadline):
                 unknown.append((subtype_of(l1, l2), deadline))  # a missing bar may hide the breakout: not a proven negative

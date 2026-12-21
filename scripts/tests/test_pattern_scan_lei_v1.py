@@ -243,6 +243,34 @@ def test_each_w_column_keeps_its_own_chain_on_the_same_breakout_day() -> None:
     assert (events["LW"]["l1_x"], events["LW"]["l2_x"]) == (1, 10) and (events["LW_lower_second"]["l1_x"], events["LW_lower_second"]["l2_x"]) == (4, 10)
 
 
+def test_an_invalid_row_never_decides_a_wave_or_an_undercut() -> None:
+    # the same 13 bars with an invalid row (no Open, High 1000) after the first L1's confirmation:
+    # its High must not break the wave, so the chain through it is unknown and the chain after it still fires
+    pairs: list[tuple[float, float]] = [
+        (12, 11),
+        (10, 7),
+        (11, 8),
+        (12, 10),
+        (11, 9),
+        (12, 10),
+        (13, 11),
+        (15, 12),
+        (14, 11),
+        (13, 10),
+        (11, 8),
+        (12, 9),
+        (16, 13),
+    ]
+    rows = hl(pairs)
+    rows[-1] = (14.0, 16.0, 13.0, 16.0)
+    rows.insert(3, (np.nan, 1000.0, 9.0, 10.0))
+    result = w_bottom.scan(bars_from_ohlc(rows))
+    last = len(rows) - 1
+    assert list(result.states[last]) == [-1, 1]
+    assert [(e.subtype_id, detail(e)["l1_x"]) for e in result.events] == [("LW_lower_second", 5)]
+    assert result.unknown_reasons == (("LW", last, "missing_or_invalid_bar_in_pattern"),)
+
+
 def test_landmarks_that_share_a_bar_are_not_a_wave() -> None:
     # bottom (9, 10, 11) and top (11, 12, 13) share bar 11: no complete wave between the bottoms
     rows = [*zigzag([110.0, 100.0, 102.0]), *[(c, c + 0.2, c - 0.2, c) for c in (101.5, 101.2, 100.9, 101.6, 102.3, 103.0)]]
