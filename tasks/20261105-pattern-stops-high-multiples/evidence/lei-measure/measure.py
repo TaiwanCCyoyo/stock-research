@@ -1,0 +1,334 @@
+"""Check #177's Lei detectors against the written formulas, and trace where #197's false alarms come from.
+
+Run from the repository root (after ``git fetch origin`` of the two commits named in
+``../turn-compare/pinned.py``)::
+
+    uv run --frozen python -B tasks/20261105-pattern-stops-high-multiples/evidence/lei-measure/measure.py
+
+Three parts, all on synthetic bars (no market data, no study results):
+
+1. Hand cases (``hand_cases.py``): each has an expected answer written from formulas.md.
+2. Random bars: #177 ``44818a61`` against ``reference.py`` on tick-rounded random walks with
+   missing rows; every structure, LS/LP row, 2B bottom cell and W bottom day is compared.
+3. False-alarm sources: #177 structures on #197's ``fresh`` suite, matched with #197's own
+   rule (#196 ``align``, 5 days), split by what each structure looked like at its X bar.
+
+Writes ``results.json`` next to the README in ``exploration/lei-measure/``.
+"""
+
+from __future__ import annotations
+
+import importlib
+import json
+import sys
+import time
+from collections import Counter
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import pandas as pd
+
+HERE = Path(__file__).resolve().parent
+COMPARE = HERE.parent / "turn-compare"
+sys.path.insert(0, str(HERE))
+sys.path.insert(1, str(COMPARE))
+
+import hand_cases  # noqa: E402
+import pinned  # noqa: E402  (turn-compare's loader: unpacks #177 44818a61 and #196 98c542f7)
+import reference as ref  # noqa: E402
+
+OUT = HERE.parents[1] / "exploration" / "lei-measure"
+RANDOM_WALKS = 300
+RANDOM_LENGTH = 1500
+RANDOM_SEED = 20261221
+GAP_PROB = 0.002
+TICK = 0.05
+TOL = 5
+
+
+def _mods() -> dict[str, Any]:
+    names = {
+        "frame": "research_core.patterns.indicator_frame_v1",
+        "bars": "research_core.patterns.scan_contract_v1",
+        "structure": "research_core.patterns.lei_v1.structure",
+        "rows": "research_core.patterns.lei_v1.entry_rows",
+        "w": "research_core.patterns.lei_v1.w_bottom",
+        "two_b": "research_core.patterns.lei_v1.two_b",
+        "eval8": "wave8_eval",
+    }
+    return {k: importlib.import_module(v) for k, v in names.items()}
+
+
+def frame_of(o: np.ndarray, h: np.ndarray, lo: np.ndarray, c: np.ndarray, quality: np.ndarray, m: dict[str, Any]) -> pd.DataFrame:
+    index = pd.bdate_range("2000-01-03", periods=len(c))
+    prepared = pd.DataFrame({"Open": o, "High": h, "Low": lo, "Close": c, "Quality": quality, "VolumeLots": 1000.0}, index=index)
+    return m["frame"].detector_frame("SYN", prepared)
+
+
+def arrays(bars: Any) -> tuple[np.ndarray, ...]:
+    h, lo, c, atr, sma60 = (bars.values(k) for k in ("High", "Low", "Close", "ATR14", "SMA60"))
+    valid = np.array([bars.complete(i, i) for i in range(len(bars))], dtype=bool)
+    return h, lo, c, atr, sma60, valid
+
+
+# ---------------------------------------------------------------- what #177 says
+
+
+def lei_view(bars: Any, m: dict[str, Any]) -> dict[str, Any]:
+    ss = m["structure"].find_structures(bars)
+    rows = m["rows"].scan(bars, ss)
+    two = m["two_b"].scan(bars, "bottom", ss)
+    w = m["w"].scan(bars, ss)
+    plain: dict[str, set[int]] = {}
+    for e in two.events:
+        if not e.subtype_id.endswith("_dev"):
+            plain.setdefault(e.subtype_id, set()).add(int(e.t0))
+    return {
+        "bottoms": {(s.x, s.y, s.z, s.level) for s in ss.bottoms},
+        "tops": {(s.x, s.y, s.z, s.level) for s in ss.tops},
+        "invalid": {(s.side, s.z): s.invalid_at for s in (*ss.bottoms, *ss.tops)},
+        "ls": {int(e.t0) for e in rows.events if e.subtype_id == m["rows"].LS_ID},
+        "lp": {int(e.t0) for e in rows.events if e.subtype_id == m["rows"].LP_ID},
+        "two_b": plain,
+        "lw": {int(e.t0) for e in w.events},
+    }
+
+
+def ref_view(bars: Any) -> dict[str, Any]:
+    h, lo, c, atr, sma60, valid = arrays(bars)
+    bots = ref.bottoms(h, lo, atr, valid)
+    tps = ref.tops(h, lo, atr, valid)
+    rank = ref.kept_rank(ref.kept_mask(h, lo, valid))
+    kinds = {s.z: ref.ls_lp(s, lo, c, sma60, valid) for s in bots}
+    return {
+        "bottoms": {(s.x, s.y, s.z, s.level) for s in bots},
+        "tops": {(s.x, s.y, s.z, s.level) for s in tps},
+        "invalid": {
+            **{("bottom", s.z): ref.first_close_beyond(c, s.z + 1, s.level, True) for s in bots},
+            **{("top", s.z): ref.first_close_beyond(c, s.z + 1, s.level, False) for s in tps},
+        },
+        "ls": {z for z, k in kinds.items() if k == "LS"},
+        "lp": {z for z, k in kinds.items() if k == "LP"},
+        "two_b": ref.two_b_bottom_days(h, lo, c, atr, valid, bots, tps, rank),
+        "lw": ref.w_bottom_days(lo, c, valid, bots, tps, rank),
+    }
+
+
+def compare(a: dict[str, Any], b: dict[str, Any]) -> dict[str, Any]:
+    """Per item: the entries only one side has (b = #177, a = reference)."""
+    out: dict[str, Any] = {}
+    for key in ("bottoms", "tops", "ls", "lp", "lw"):
+        only_ref, only_lei = sorted(a[key] - b[key]), sorted(b[key] - a[key])
+        out[key] = {"ref": len(a[key]), "lei": len(b[key]), "only_ref": only_ref[:5], "only_lei": only_lei[:5], "n_only_ref": len(only_ref), "n_only_lei": len(only_lei)}
+    shared = set(a["invalid"]) & set(b["invalid"])
+    out["invalid_at"] = {"compared": len(shared), "differ": sum(a["invalid"][k] != b["invalid"][k] for k in shared)}
+    cells = sorted(set(a["two_b"]) | set(b["two_b"]))
+    diff = {c: (sorted(a["two_b"].get(c, set()) - b["two_b"].get(c, set()))[:5], sorted(b["two_b"].get(c, set()) - a["two_b"].get(c, set()))[:5]) for c in cells}
+    out["two_b"] = {
+        "ref": sum(len(v) for v in a["two_b"].values()),
+        "lei": sum(len(v) for v in b["two_b"].values()),
+        "cells_differ": {c: {"only_ref": d[0], "only_lei": d[1]} for c, d in diff.items() if d[0] or d[1]},
+    }
+    return out
+
+
+def clean(diff: dict[str, Any]) -> bool:
+    keys_ok = all(diff[k]["n_only_ref"] == 0 and diff[k]["n_only_lei"] == 0 for k in ("bottoms", "tops", "ls", "lp", "lw"))
+    return keys_ok and diff["invalid_at"]["differ"] == 0 and not diff["two_b"]["cells_differ"]
+
+
+# ---------------------------------------------------------------- part 1: hand cases
+
+
+def run_hand(m: dict[str, Any]) -> list[dict[str, Any]]:
+    rows = []
+    for case in hand_cases.cases():
+        o, h, lo, c = case["ohlc"]
+        frame = frame_of(o, h, lo, c, np.ones(len(c), dtype=bool), m)
+        bars = m["bars"].Bars.from_frame(frame)
+        atr = bars.values("ATR14")
+        assert all(abs(atr[i] - 1.0) < 1e-12 for i in case["atr_one"]), f"{case['id']}: ATR at the checked bars is not 1.0"
+        got = {"lei": lei_view(bars, m), "ref": ref_view(bars)}
+        verdict = {}
+        for who, view in got.items():
+            verdict[who] = {k: hand_cases.observe(view, k) for k in case["expect"]}
+        ok = {who: all(verdict[who][k] == v for k, v in case["expect"].items()) for who in got}
+        rows.append({"id": case["id"], "checks": case["checks"], "expect": case["expect"], "lei": verdict["lei"], "ref": verdict["ref"], "lei_ok": ok["lei"], "ref_ok": ok["ref"]})
+    return rows
+
+
+# ---------------------------------------------------------------- part 2: random bars
+
+
+def random_walk(rng: np.random.Generator, n: int) -> tuple[np.ndarray, ...]:
+    drift = np.zeros(n)
+    t = 0
+    while t < n:
+        span = int(rng.integers(40, 200))
+        drift[t : t + span] = rng.choice((-0.003, -0.001, 0.0, 0.001, 0.003))
+        t += span
+    vol = rng.uniform(0.012, 0.028)
+    c = 50.0 * np.exp(np.cumsum(drift + rng.normal(0, vol, n)))
+    o = np.empty(n)
+    o[0] = c[0]
+    o[1:] = c[:-1] * (1 + rng.normal(0, vol * 0.3, n - 1))
+    h = np.maximum(o, c) * (1 + np.abs(rng.normal(0, vol * 0.5, n)))
+    lo = np.minimum(o, c) * (1 - np.abs(rng.normal(0, vol * 0.5, n)))
+    o, c = np.round(o / TICK) * TICK, np.round(c / TICK) * TICK
+    h = np.maximum(np.ceil(h / TICK) * TICK, np.maximum(o, c))
+    lo = np.minimum(np.floor(lo / TICK) * TICK, np.minimum(o, c))
+    quality = rng.random(n) > GAP_PROB
+    return o, h, lo, c, quality
+
+
+def run_random(m: dict[str, Any]) -> dict[str, Any]:
+    rng = np.random.default_rng(RANDOM_SEED)
+    totals: Counter[str] = Counter()
+    bad: list[dict[str, Any]] = []
+    for walk in range(RANDOM_WALKS):
+        o, h, lo, c, quality = random_walk(rng, RANDOM_LENGTH)
+        bars = m["bars"].Bars.from_frame(frame_of(o, h, lo, c, quality, m))
+        a, b = ref_view(bars), lei_view(bars, m)
+        diff = compare(a, b)
+        for key in ("bottoms", "tops", "ls", "lp", "lw"):
+            totals[f"{key}_ref"] += diff[key]["ref"]
+            totals[f"{key}_lei"] += diff[key]["lei"]
+            totals[f"{key}_only_ref"] += diff[key]["n_only_ref"]
+            totals[f"{key}_only_lei"] += diff[key]["n_only_lei"]
+        totals["two_b_ref"] += diff["two_b"]["ref"]
+        totals["two_b_lei"] += diff["two_b"]["lei"]
+        totals["invalid_compared"] += diff["invalid_at"]["compared"]
+        totals["invalid_differ"] += diff["invalid_at"]["differ"]
+        if not clean(diff):
+            totals["walks_with_difference"] += 1
+            if len(bad) < 5:
+                bad.append({"walk": walk, "diff": diff})
+    return {"walks": RANDOM_WALKS, "length": RANDOM_LENGTH, "seed": RANDOM_SEED, "gap_prob": GAP_PROB, "tick": TICK, "totals": dict(totals), "examples": bad}
+
+
+# ---------------------------------------------------------------- part 3: where #197's false alarms come from
+
+
+def _features(s: Any, h: np.ndarray, lo: np.ndarray, atr: np.ndarray) -> dict[str, Any]:
+    bottom = s.side == "bottom"
+    x = s.x
+    own = (h[x] - lo[x]) / atr[x]
+    first = max(0, x - 59)
+    extreme_60 = lo[x] <= lo[first : x + 1].min() if bottom else h[x] >= h[first : x + 1].max()
+    before = slice(max(0, x - 20), x)
+    prior = ((h[before].max() - lo[x]) if bottom else (h[x] - lo[before].min())) / atr[x] if x > 0 else np.nan
+    return {"own_bar_atr": float(own), "extreme_60": bool(extreme_60), "prior_move_atr": float(prior), "size_atr": float(s.size_atr), "lag": int(s.z - s.x)}
+
+
+def _bucket(value: float, edges: tuple[float, ...]) -> str:
+    for lo_e, hi_e in zip(edges, edges[1:]):
+        if lo_e <= value < hi_e:
+            return f"{lo_e:g}-{hi_e:g}"
+    return f">={edges[-1]:g}"
+
+
+def run_false_alarms(m: dict[str, Any]) -> dict[str, Any]:
+    import turn_cases  # noqa: PLC0415
+
+    align = m["eval8"].align
+    rows: list[dict[str, Any]] = []
+    truths = 0
+    scored_days = 0
+    for case in turn_cases.fresh_cases():
+        b = case["b"]
+        frame = frame_of(b[0], b[1], b[2], b[3], np.ones(b.shape[1], dtype=bool), m)
+        bars = m["bars"].Bars.from_frame(frame)
+        h, lo, _, atr, _, _ = arrays(bars)
+        ss = m["structure"].find_structures(bars)
+        lo_w, hi_w = case["start"], case["end"] - turn_cases.TAIL
+        truth = [(d, s) for d, s in case["turns"] if lo_w <= d <= hi_w]
+        structs = sorted((s for s in (*ss.bottoms, *ss.tops) if lo_w <= s.x <= hi_w and s.z <= case["end"]), key=lambda s: (s.z, s.x))
+        Signal = type("Signal", (), {})  # #196 align reads .peak, .decision, .sign
+        sig = []
+        for s in structs:
+            obj = Signal()
+            obj.peak, obj.decision, obj.sign = s.x, s.z, (-1 if s.side == "bottom" else 1)  # type: ignore[attr-defined]
+            sig.append(obj)
+        pairs = align(truth, sig, TOL)
+        matched = {j for _, j in pairs}
+        truths += len(truth)
+        scored_days += hi_w - lo_w + 1
+        for j, s in enumerate(structs):
+            sign = -1 if s.side == "bottom" else 1
+            regime = int(case["regime"][s.x])
+            expect = 1 if s.side == "bottom" else -1  # the direction a correct call starts
+            near_minor = any(ms == sign and abs(md - s.x) <= TOL for md, ms in case["minor"])
+            rows.append(
+                {
+                    "hit": j in matched,
+                    "side": s.side,
+                    "near_minor": near_minor,
+                    "context": "with_turn" if regime == expect else ("against" if regime == -expect else "range"),
+                    **_features(s, h, lo, atr),
+                }
+            )
+    frame = pd.DataFrame(rows)
+    fa = frame[~frame["hit"]]
+    per_k = 1000 / scored_days
+
+    def table(col: str) -> list[dict[str, Any]]:
+        out = []
+        for key, grp in frame.groupby(col, sort=True):
+            out.append({col: key, "structures": int(len(grp)), "hits": int(grp["hit"].sum()), "false_alarms": int((~grp["hit"]).sum()), "fa_per_1000": round(float((~grp["hit"]).sum() * per_k), 1)})
+        return out
+
+    frame["prior_bucket"] = [_bucket(v, (0, 1.5, 3, 5, 8)) for v in frame["prior_move_atr"]]
+    frame["own_bar_bucket"] = [_bucket(v, (0, 1, 1.5, 2)) for v in frame["own_bar_atr"]]
+    frame["size_bucket"] = [_bucket(v, (1.5, 2, 3, 5, 8)) for v in frame["size_atr"]]
+    frame["kind"] = [
+        ("minor_pullback" if r.near_minor else ("against_trend" if r.context == "against" else ("in_range" if r.context == "range" else "with_turn_other"))) for r in frame.itertuples()
+    ]
+    return {
+        "suite": "fresh",
+        "cases": int(frame.shape[0] and len(list(turn_cases.fresh_cases()))),
+        "scored_days": scored_days,
+        "true_turns": truths,
+        "structures": int(len(frame)),
+        "hits": int(frame["hit"].sum()),
+        "false_alarms": int(len(fa)),
+        "fa_per_1000": round(len(fa) * per_k, 1),
+        "by_kind": table("kind"),
+        "by_extreme_60": table("extreme_60"),
+        "by_prior_move_atr": table("prior_bucket"),
+        "by_own_bar_atr": table("own_bar_bucket"),
+        "by_size_atr": table("size_bucket"),
+        "lag_median_hits": float(frame.loc[frame["hit"], "lag"].median()),
+        "lag_median_false": float(fa["lag"].median()),
+    }
+
+
+def main() -> None:
+    started = time.time()
+    run, entries = pinned.prepare()
+    try:
+        pinned.use(entries)
+        m = _mods()
+        pinned.check_loaded(m, entries)
+        report = {
+            "commits": pinned.commits(),
+            "hand_cases": run_hand(m),
+            "random": run_random(m),
+            "false_alarms": run_false_alarms(m),
+        }
+    finally:
+        pinned.cleanup(run)
+    report["seconds"] = round(time.time() - started, 1)
+    OUT.mkdir(parents=True, exist_ok=True)
+    tmp = OUT / "results.json.tmp"
+    tmp.write_text(json.dumps(report, ensure_ascii=False, indent=1, default=str) + "\n", encoding="utf-8")
+    tmp.replace(OUT / "results.json")
+    hand = report["hand_cases"]
+    print("hand cases:", sum(r["lei_ok"] for r in hand), "/", len(hand), "#177;", sum(r["ref_ok"] for r in hand), "/", len(hand), "reference")
+    print("random:", json.dumps(report["random"]["totals"]))
+    fa = report["false_alarms"]
+    print("false alarms:", fa["false_alarms"], "of", fa["structures"], "per1000", fa["fa_per_1000"])
+
+
+if __name__ == "__main__":
+    main()

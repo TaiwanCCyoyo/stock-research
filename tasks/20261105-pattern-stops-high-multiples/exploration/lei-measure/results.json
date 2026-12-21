@@ -1,0 +1,1378 @@
+{
+ "commits": {
+  "lei_177": "44818a61",
+  "gen8_196": "98c542f7"
+ },
+ "hand_cases": [
+  {
+   "id": "S1",
+   "checks": "basic bottom structure, size 1.6 ATR",
+   "expect": {
+    "bottoms": [
+     [
+      70,
+      72,
+      99.0
+     ]
+    ],
+    "tops": [],
+    "ls": [
+     72
+    ]
+   },
+   "lei": {
+    "bottoms": [
+     [
+      70,
+      72,
+      99.0
+     ]
+    ],
+    "tops": [],
+    "ls": [
+     72
+    ]
+   },
+   "ref": {
+    "bottoms": [
+     [
+      70,
+      72,
+      99.0
+     ]
+    ],
+    "tops": [],
+    "ls": [
+     72
+    ]
+   },
+   "lei_ok": true,
+   "ref_ok": true
+  },
+  {
+   "id": "S2",
+   "checks": "too small: 1.4 ATR is not a structure",
+   "expect": {
+    "bottoms": []
+   },
+   "lei": {
+    "bottoms": []
+   },
+   "ref": {
+    "bottoms": []
+   },
+   "lei_ok": true,
+   "ref_ok": true
+  },
+  {
+   "id": "S3",
+   "checks": "exactly 1.5 ATR counts",
+   "expect": {
+    "bottoms": [
+     [
+      70,
+      72,
+      99.0
+     ]
+    ]
+   },
+   "lei": {
+    "bottoms": [
+     [
+      70,
+      72,
+      99.0
+     ]
+    ]
+   },
+   "ref": {
+    "bottoms": [
+     [
+      70,
+      72,
+      99.0
+     ]
+    ]
+   },
+   "lei_ok": true,
+   "ref_ok": true
+  },
+  {
+   "id": "S4",
+   "checks": "an inside bar between X and Y is dropped",
+   "expect": {
+    "bottoms": [
+     [
+      70,
+      73,
+      99.0
+     ]
+    ]
+   },
+   "lei": {
+    "bottoms": [
+     [
+      70,
+      73,
+      99.0
+     ]
+    ]
+   },
+   "ref": {
+    "bottoms": [
+     [
+      70,
+      73,
+      99.0
+     ]
+    ]
+   },
+   "lei_ok": true,
+   "ref_ok": true
+  },
+  {
+   "id": "S5",
+   "checks": "two-bar extreme: the bar that jumps over X is Y, the third bar confirms",
+   "expect": {
+    "bottoms": [
+     [
+      70,
+      72,
+      99.0
+     ]
+    ]
+   },
+   "lei": {
+    "bottoms": [
+     [
+      70,
+      72,
+      99.0
+     ]
+    ]
+   },
+   "ref": {
+    "bottoms": [
+     [
+      70,
+      72,
+      99.0
+     ]
+    ]
+   },
+   "lei_ok": true,
+   "ref_ok": true
+  },
+  {
+   "id": "S6",
+   "checks": "equal High is not above Y; that bar becomes the new Y",
+   "expect": {
+    "bottoms": [
+     [
+      70,
+      73,
+      99.0
+     ]
+    ]
+   },
+   "lei": {
+    "bottoms": [
+     [
+      70,
+      73,
+      99.0
+     ]
+    ]
+   },
+   "ref": {
+    "bottoms": [
+     [
+      70,
+      73,
+      99.0
+     ]
+    ]
+   },
+   "lei_ok": true,
+   "ref_ok": true
+  },
+  {
+   "id": "S7",
+   "checks": "a lower low before Z ends X and starts a new X",
+   "expect": {
+    "bottoms": [
+     [
+      72,
+      74,
+      98.8
+     ]
+    ]
+   },
+   "lei": {
+    "bottoms": [
+     [
+      72,
+      74,
+      98.8
+     ]
+    ]
+   },
+   "ref": {
+    "bottoms": [
+     [
+      72,
+      74,
+      98.8
+     ]
+    ]
+   },
+   "lei_ok": true,
+   "ref_ok": true
+  },
+  {
+   "id": "S8",
+   "checks": "equal Low keeps X alive and is not Y",
+   "expect": {
+    "bottoms": [
+     [
+      70,
+      73,
+      99.0
+     ]
+    ]
+   },
+   "lei": {
+    "bottoms": [
+     [
+      70,
+      73,
+      99.0
+     ]
+    ]
+   },
+   "ref": {
+    "bottoms": [
+     [
+      70,
+      73,
+      99.0
+     ]
+    ]
+   },
+   "lei_ok": true,
+   "ref_ok": true
+  },
+  {
+   "id": "S9",
+   "checks": "invalidation is the first close below the level; a close equal to it does not count",
+   "expect": {
+    "bottoms": [
+     [
+      70,
+      72,
+      99.0
+     ]
+    ],
+    "invalid:72": 75
+   },
+   "lei": {
+    "bottoms": [
+     [
+      70,
+      72,
+      99.0
+     ]
+    ],
+    "invalid:72": 75
+   },
+   "ref": {
+    "bottoms": [
+     [
+      70,
+      72,
+      99.0
+     ]
+    ],
+    "invalid:72": 75
+   },
+   "lei_ok": true,
+   "ref_ok": true
+  },
+  {
+   "id": "T1",
+   "checks": "top structure, mirror of S1",
+   "expect": {
+    "tops": [
+     [
+      70,
+      72,
+      101.0
+     ]
+    ],
+    "bottoms": []
+   },
+   "lei": {
+    "tops": [
+     [
+      70,
+      72,
+      101.0
+     ]
+    ],
+    "bottoms": []
+   },
+   "ref": {
+    "tops": [
+     [
+      70,
+      72,
+      101.0
+     ]
+    ],
+    "bottoms": []
+   },
+   "lei_ok": true,
+   "ref_ok": true
+  },
+  {
+   "id": "B1",
+   "checks": "2B: rebound 2 ATR, C breaks A two bars after B, reclaim the next day; all 18 cells",
+   "expect": {
+    "two_b:2B_bottom_strict_bc3_ca2": [
+     76
+    ],
+    "two_b:2B_bottom_strict_bc3_ca3": [
+     76
+    ],
+    "two_b:2B_bottom_strict_bc3_ca5": [
+     76
+    ],
+    "two_b:2B_bottom_strict_bc5_ca2": [
+     76
+    ],
+    "two_b:2B_bottom_strict_bc5_ca3": [
+     76
+    ],
+    "two_b:2B_bottom_strict_bc5_ca5": [
+     76
+    ],
+    "two_b:2B_bottom_strict_bc10_ca2": [
+     76
+    ],
+    "two_b:2B_bottom_strict_bc10_ca3": [
+     76
+    ],
+    "two_b:2B_bottom_strict_bc10_ca5": [
+     76
+    ],
+    "two_b:2B_bottom_loose_bc3_ca2": [
+     76
+    ],
+    "two_b:2B_bottom_loose_bc3_ca3": [
+     76
+    ],
+    "two_b:2B_bottom_loose_bc3_ca5": [
+     76
+    ],
+    "two_b:2B_bottom_loose_bc5_ca2": [
+     76
+    ],
+    "two_b:2B_bottom_loose_bc5_ca3": [
+     76
+    ],
+    "two_b:2B_bottom_loose_bc5_ca5": [
+     76
+    ],
+    "two_b:2B_bottom_loose_bc10_ca2": [
+     76
+    ],
+    "two_b:2B_bottom_loose_bc10_ca3": [
+     76
+    ],
+    "two_b:2B_bottom_loose_bc10_ca5": [
+     76
+    ]
+   },
+   "lei": {
+    "two_b:2B_bottom_strict_bc3_ca2": [
+     76
+    ],
+    "two_b:2B_bottom_strict_bc3_ca3": [
+     76
+    ],
+    "two_b:2B_bottom_strict_bc3_ca5": [
+     76
+    ],
+    "two_b:2B_bottom_strict_bc5_ca2": [
+     76
+    ],
+    "two_b:2B_bottom_strict_bc5_ca3": [
+     76
+    ],
+    "two_b:2B_bottom_strict_bc5_ca5": [
+     76
+    ],
+    "two_b:2B_bottom_strict_bc10_ca2": [
+     76
+    ],
+    "two_b:2B_bottom_strict_bc10_ca3": [
+     76
+    ],
+    "two_b:2B_bottom_strict_bc10_ca5": [
+     76
+    ],
+    "two_b:2B_bottom_loose_bc3_ca2": [
+     76
+    ],
+    "two_b:2B_bottom_loose_bc3_ca3": [
+     76
+    ],
+    "two_b:2B_bottom_loose_bc3_ca5": [
+     76
+    ],
+    "two_b:2B_bottom_loose_bc5_ca2": [
+     76
+    ],
+    "two_b:2B_bottom_loose_bc5_ca3": [
+     76
+    ],
+    "two_b:2B_bottom_loose_bc5_ca5": [
+     76
+    ],
+    "two_b:2B_bottom_loose_bc10_ca2": [
+     76
+    ],
+    "two_b:2B_bottom_loose_bc10_ca3": [
+     76
+    ],
+    "two_b:2B_bottom_loose_bc10_ca5": [
+     76
+    ]
+   },
+   "ref": {
+    "two_b:2B_bottom_strict_bc3_ca2": [
+     76
+    ],
+    "two_b:2B_bottom_strict_bc3_ca3": [
+     76
+    ],
+    "two_b:2B_bottom_strict_bc3_ca5": [
+     76
+    ],
+    "two_b:2B_bottom_strict_bc5_ca2": [
+     76
+    ],
+    "two_b:2B_bottom_strict_bc5_ca3": [
+     76
+    ],
+    "two_b:2B_bottom_strict_bc5_ca5": [
+     76
+    ],
+    "two_b:2B_bottom_strict_bc10_ca2": [
+     76
+    ],
+    "two_b:2B_bottom_strict_bc10_ca3": [
+     76
+    ],
+    "two_b:2B_bottom_strict_bc10_ca5": [
+     76
+    ],
+    "two_b:2B_bottom_loose_bc3_ca2": [
+     76
+    ],
+    "two_b:2B_bottom_loose_bc3_ca3": [
+     76
+    ],
+    "two_b:2B_bottom_loose_bc3_ca5": [
+     76
+    ],
+    "two_b:2B_bottom_loose_bc5_ca2": [
+     76
+    ],
+    "two_b:2B_bottom_loose_bc5_ca3": [
+     76
+    ],
+    "two_b:2B_bottom_loose_bc5_ca5": [
+     76
+    ],
+    "two_b:2B_bottom_loose_bc10_ca2": [
+     76
+    ],
+    "two_b:2B_bottom_loose_bc10_ca3": [
+     76
+    ],
+    "two_b:2B_bottom_loose_bc10_ca5": [
+     76
+    ]
+   },
+   "lei_ok": true,
+   "ref_ok": true
+  },
+  {
+   "id": "B2",
+   "checks": "2B: reclaim on the third day after C, so the 2-day cells fail",
+   "expect": {
+    "two_b:2B_bottom_strict_bc3_ca2": [],
+    "two_b:2B_bottom_strict_bc3_ca3": [
+     78
+    ],
+    "two_b:2B_bottom_strict_bc3_ca5": [
+     78
+    ],
+    "two_b:2B_bottom_strict_bc5_ca2": [],
+    "two_b:2B_bottom_strict_bc5_ca3": [
+     78
+    ],
+    "two_b:2B_bottom_strict_bc5_ca5": [
+     78
+    ],
+    "two_b:2B_bottom_strict_bc10_ca2": [],
+    "two_b:2B_bottom_strict_bc10_ca3": [
+     78
+    ],
+    "two_b:2B_bottom_strict_bc10_ca5": [
+     78
+    ],
+    "two_b:2B_bottom_loose_bc3_ca2": [],
+    "two_b:2B_bottom_loose_bc3_ca3": [
+     78
+    ],
+    "two_b:2B_bottom_loose_bc3_ca5": [
+     78
+    ],
+    "two_b:2B_bottom_loose_bc5_ca2": [],
+    "two_b:2B_bottom_loose_bc5_ca3": [
+     78
+    ],
+    "two_b:2B_bottom_loose_bc5_ca5": [
+     78
+    ],
+    "two_b:2B_bottom_loose_bc10_ca2": [],
+    "two_b:2B_bottom_loose_bc10_ca3": [
+     78
+    ],
+    "two_b:2B_bottom_loose_bc10_ca5": [
+     78
+    ]
+   },
+   "lei": {
+    "two_b:2B_bottom_strict_bc3_ca2": [],
+    "two_b:2B_bottom_strict_bc3_ca3": [
+     78
+    ],
+    "two_b:2B_bottom_strict_bc3_ca5": [
+     78
+    ],
+    "two_b:2B_bottom_strict_bc5_ca2": [],
+    "two_b:2B_bottom_strict_bc5_ca3": [
+     78
+    ],
+    "two_b:2B_bottom_strict_bc5_ca5": [
+     78
+    ],
+    "two_b:2B_bottom_strict_bc10_ca2": [],
+    "two_b:2B_bottom_strict_bc10_ca3": [
+     78
+    ],
+    "two_b:2B_bottom_strict_bc10_ca5": [
+     78
+    ],
+    "two_b:2B_bottom_loose_bc3_ca2": [],
+    "two_b:2B_bottom_loose_bc3_ca3": [
+     78
+    ],
+    "two_b:2B_bottom_loose_bc3_ca5": [
+     78
+    ],
+    "two_b:2B_bottom_loose_bc5_ca2": [],
+    "two_b:2B_bottom_loose_bc5_ca3": [
+     78
+    ],
+    "two_b:2B_bottom_loose_bc5_ca5": [
+     78
+    ],
+    "two_b:2B_bottom_loose_bc10_ca2": [],
+    "two_b:2B_bottom_loose_bc10_ca3": [
+     78
+    ],
+    "two_b:2B_bottom_loose_bc10_ca5": [
+     78
+    ]
+   },
+   "ref": {
+    "two_b:2B_bottom_strict_bc3_ca2": [],
+    "two_b:2B_bottom_strict_bc3_ca3": [
+     78
+    ],
+    "two_b:2B_bottom_strict_bc3_ca5": [
+     78
+    ],
+    "two_b:2B_bottom_strict_bc5_ca2": [],
+    "two_b:2B_bottom_strict_bc5_ca3": [
+     78
+    ],
+    "two_b:2B_bottom_strict_bc5_ca5": [
+     78
+    ],
+    "two_b:2B_bottom_strict_bc10_ca2": [],
+    "two_b:2B_bottom_strict_bc10_ca3": [
+     78
+    ],
+    "two_b:2B_bottom_strict_bc10_ca5": [
+     78
+    ],
+    "two_b:2B_bottom_loose_bc3_ca2": [],
+    "two_b:2B_bottom_loose_bc3_ca3": [
+     78
+    ],
+    "two_b:2B_bottom_loose_bc3_ca5": [
+     78
+    ],
+    "two_b:2B_bottom_loose_bc5_ca2": [],
+    "two_b:2B_bottom_loose_bc5_ca3": [
+     78
+    ],
+    "two_b:2B_bottom_loose_bc5_ca5": [
+     78
+    ],
+    "two_b:2B_bottom_loose_bc10_ca2": [],
+    "two_b:2B_bottom_loose_bc10_ca3": [
+     78
+    ],
+    "two_b:2B_bottom_loose_bc10_ca5": [
+     78
+    ]
+   },
+   "lei_ok": true,
+   "ref_ok": true
+  },
+  {
+   "id": "B3",
+   "checks": "2B: rebound after A's confirmation only 1.4 ATR (Z's own 1.6 does not count)",
+   "expect": {
+    "two_b:2B_bottom_strict_bc3_ca2": [],
+    "two_b:2B_bottom_strict_bc3_ca3": [],
+    "two_b:2B_bottom_strict_bc3_ca5": [],
+    "two_b:2B_bottom_strict_bc5_ca2": [],
+    "two_b:2B_bottom_strict_bc5_ca3": [],
+    "two_b:2B_bottom_strict_bc5_ca5": [],
+    "two_b:2B_bottom_strict_bc10_ca2": [],
+    "two_b:2B_bottom_strict_bc10_ca3": [],
+    "two_b:2B_bottom_strict_bc10_ca5": [],
+    "two_b:2B_bottom_loose_bc3_ca2": [],
+    "two_b:2B_bottom_loose_bc3_ca3": [],
+    "two_b:2B_bottom_loose_bc3_ca5": [],
+    "two_b:2B_bottom_loose_bc5_ca2": [],
+    "two_b:2B_bottom_loose_bc5_ca3": [],
+    "two_b:2B_bottom_loose_bc5_ca5": [],
+    "two_b:2B_bottom_loose_bc10_ca2": [],
+    "two_b:2B_bottom_loose_bc10_ca3": [],
+    "two_b:2B_bottom_loose_bc10_ca5": []
+   },
+   "lei": {
+    "two_b:2B_bottom_strict_bc3_ca2": [],
+    "two_b:2B_bottom_strict_bc3_ca3": [],
+    "two_b:2B_bottom_strict_bc3_ca5": [],
+    "two_b:2B_bottom_strict_bc5_ca2": [],
+    "two_b:2B_bottom_strict_bc5_ca3": [],
+    "two_b:2B_bottom_strict_bc5_ca5": [],
+    "two_b:2B_bottom_strict_bc10_ca2": [],
+    "two_b:2B_bottom_strict_bc10_ca3": [],
+    "two_b:2B_bottom_strict_bc10_ca5": [],
+    "two_b:2B_bottom_loose_bc3_ca2": [],
+    "two_b:2B_bottom_loose_bc3_ca3": [],
+    "two_b:2B_bottom_loose_bc3_ca5": [],
+    "two_b:2B_bottom_loose_bc5_ca2": [],
+    "two_b:2B_bottom_loose_bc5_ca3": [],
+    "two_b:2B_bottom_loose_bc5_ca5": [],
+    "two_b:2B_bottom_loose_bc10_ca2": [],
+    "two_b:2B_bottom_loose_bc10_ca3": [],
+    "two_b:2B_bottom_loose_bc10_ca5": []
+   },
+   "ref": {
+    "two_b:2B_bottom_strict_bc3_ca2": [],
+    "two_b:2B_bottom_strict_bc3_ca3": [],
+    "two_b:2B_bottom_strict_bc3_ca5": [],
+    "two_b:2B_bottom_strict_bc5_ca2": [],
+    "two_b:2B_bottom_strict_bc5_ca3": [],
+    "two_b:2B_bottom_strict_bc5_ca5": [],
+    "two_b:2B_bottom_strict_bc10_ca2": [],
+    "two_b:2B_bottom_strict_bc10_ca3": [],
+    "two_b:2B_bottom_strict_bc10_ca5": [],
+    "two_b:2B_bottom_loose_bc3_ca2": [],
+    "two_b:2B_bottom_loose_bc3_ca3": [],
+    "two_b:2B_bottom_loose_bc3_ca5": [],
+    "two_b:2B_bottom_loose_bc5_ca2": [],
+    "two_b:2B_bottom_loose_bc5_ca3": [],
+    "two_b:2B_bottom_loose_bc5_ca5": [],
+    "two_b:2B_bottom_loose_bc10_ca2": [],
+    "two_b:2B_bottom_loose_bc10_ca3": [],
+    "two_b:2B_bottom_loose_bc10_ca5": []
+   },
+   "lei_ok": true,
+   "ref_ok": true
+  },
+  {
+   "id": "B4",
+   "checks": "2B: rebound exactly 1.5 ATR counts, even from a bar inside Z",
+   "expect": {
+    "two_b:2B_bottom_strict_bc3_ca2": [
+     76
+    ],
+    "two_b:2B_bottom_strict_bc3_ca3": [
+     76
+    ],
+    "two_b:2B_bottom_strict_bc3_ca5": [
+     76
+    ],
+    "two_b:2B_bottom_strict_bc5_ca2": [
+     76
+    ],
+    "two_b:2B_bottom_strict_bc5_ca3": [
+     76
+    ],
+    "two_b:2B_bottom_strict_bc5_ca5": [
+     76
+    ],
+    "two_b:2B_bottom_strict_bc10_ca2": [
+     76
+    ],
+    "two_b:2B_bottom_strict_bc10_ca3": [
+     76
+    ],
+    "two_b:2B_bottom_strict_bc10_ca5": [
+     76
+    ],
+    "two_b:2B_bottom_loose_bc3_ca2": [
+     76
+    ],
+    "two_b:2B_bottom_loose_bc3_ca3": [
+     76
+    ],
+    "two_b:2B_bottom_loose_bc3_ca5": [
+     76
+    ],
+    "two_b:2B_bottom_loose_bc5_ca2": [
+     76
+    ],
+    "two_b:2B_bottom_loose_bc5_ca3": [
+     76
+    ],
+    "two_b:2B_bottom_loose_bc5_ca5": [
+     76
+    ],
+    "two_b:2B_bottom_loose_bc10_ca2": [
+     76
+    ],
+    "two_b:2B_bottom_loose_bc10_ca3": [
+     76
+    ],
+    "two_b:2B_bottom_loose_bc10_ca5": [
+     76
+    ]
+   },
+   "lei": {
+    "two_b:2B_bottom_strict_bc3_ca2": [
+     76
+    ],
+    "two_b:2B_bottom_strict_bc3_ca3": [
+     76
+    ],
+    "two_b:2B_bottom_strict_bc3_ca5": [
+     76
+    ],
+    "two_b:2B_bottom_strict_bc5_ca2": [
+     76
+    ],
+    "two_b:2B_bottom_strict_bc5_ca3": [
+     76
+    ],
+    "two_b:2B_bottom_strict_bc5_ca5": [
+     76
+    ],
+    "two_b:2B_bottom_strict_bc10_ca2": [
+     76
+    ],
+    "two_b:2B_bottom_strict_bc10_ca3": [
+     76
+    ],
+    "two_b:2B_bottom_strict_bc10_ca5": [
+     76
+    ],
+    "two_b:2B_bottom_loose_bc3_ca2": [
+     76
+    ],
+    "two_b:2B_bottom_loose_bc3_ca3": [
+     76
+    ],
+    "two_b:2B_bottom_loose_bc3_ca5": [
+     76
+    ],
+    "two_b:2B_bottom_loose_bc5_ca2": [
+     76
+    ],
+    "two_b:2B_bottom_loose_bc5_ca3": [
+     76
+    ],
+    "two_b:2B_bottom_loose_bc5_ca5": [
+     76
+    ],
+    "two_b:2B_bottom_loose_bc10_ca2": [
+     76
+    ],
+    "two_b:2B_bottom_loose_bc10_ca3": [
+     76
+    ],
+    "two_b:2B_bottom_loose_bc10_ca5": [
+     76
+    ]
+   },
+   "ref": {
+    "two_b:2B_bottom_strict_bc3_ca2": [
+     76
+    ],
+    "two_b:2B_bottom_strict_bc3_ca3": [
+     76
+    ],
+    "two_b:2B_bottom_strict_bc3_ca5": [
+     76
+    ],
+    "two_b:2B_bottom_strict_bc5_ca2": [
+     76
+    ],
+    "two_b:2B_bottom_strict_bc5_ca3": [
+     76
+    ],
+    "two_b:2B_bottom_strict_bc5_ca5": [
+     76
+    ],
+    "two_b:2B_bottom_strict_bc10_ca2": [
+     76
+    ],
+    "two_b:2B_bottom_strict_bc10_ca3": [
+     76
+    ],
+    "two_b:2B_bottom_strict_bc10_ca5": [
+     76
+    ],
+    "two_b:2B_bottom_loose_bc3_ca2": [
+     76
+    ],
+    "two_b:2B_bottom_loose_bc3_ca3": [
+     76
+    ],
+    "two_b:2B_bottom_loose_bc3_ca5": [
+     76
+    ],
+    "two_b:2B_bottom_loose_bc5_ca2": [
+     76
+    ],
+    "two_b:2B_bottom_loose_bc5_ca3": [
+     76
+    ],
+    "two_b:2B_bottom_loose_bc5_ca5": [
+     76
+    ],
+    "two_b:2B_bottom_loose_bc10_ca2": [
+     76
+    ],
+    "two_b:2B_bottom_loose_bc10_ca3": [
+     76
+    ],
+    "two_b:2B_bottom_loose_bc10_ca5": [
+     76
+    ]
+   },
+   "lei_ok": true,
+   "ref_ok": true
+  },
+  {
+   "id": "B5",
+   "checks": "2B: a Low equal to A is not a break",
+   "expect": {
+    "two_b:2B_bottom_strict_bc3_ca2": [],
+    "two_b:2B_bottom_strict_bc3_ca3": [],
+    "two_b:2B_bottom_strict_bc3_ca5": [],
+    "two_b:2B_bottom_strict_bc5_ca2": [],
+    "two_b:2B_bottom_strict_bc5_ca3": [],
+    "two_b:2B_bottom_strict_bc5_ca5": [],
+    "two_b:2B_bottom_strict_bc10_ca2": [],
+    "two_b:2B_bottom_strict_bc10_ca3": [],
+    "two_b:2B_bottom_strict_bc10_ca5": [],
+    "two_b:2B_bottom_loose_bc3_ca2": [],
+    "two_b:2B_bottom_loose_bc3_ca3": [],
+    "two_b:2B_bottom_loose_bc3_ca5": [],
+    "two_b:2B_bottom_loose_bc5_ca2": [],
+    "two_b:2B_bottom_loose_bc5_ca3": [],
+    "two_b:2B_bottom_loose_bc5_ca5": [],
+    "two_b:2B_bottom_loose_bc10_ca2": [],
+    "two_b:2B_bottom_loose_bc10_ca3": [],
+    "two_b:2B_bottom_loose_bc10_ca5": []
+   },
+   "lei": {
+    "two_b:2B_bottom_strict_bc3_ca2": [],
+    "two_b:2B_bottom_strict_bc3_ca3": [],
+    "two_b:2B_bottom_strict_bc3_ca5": [],
+    "two_b:2B_bottom_strict_bc5_ca2": [],
+    "two_b:2B_bottom_strict_bc5_ca3": [],
+    "two_b:2B_bottom_strict_bc5_ca5": [],
+    "two_b:2B_bottom_strict_bc10_ca2": [],
+    "two_b:2B_bottom_strict_bc10_ca3": [],
+    "two_b:2B_bottom_strict_bc10_ca5": [],
+    "two_b:2B_bottom_loose_bc3_ca2": [],
+    "two_b:2B_bottom_loose_bc3_ca3": [],
+    "two_b:2B_bottom_loose_bc3_ca5": [],
+    "two_b:2B_bottom_loose_bc5_ca2": [],
+    "two_b:2B_bottom_loose_bc5_ca3": [],
+    "two_b:2B_bottom_loose_bc5_ca5": [],
+    "two_b:2B_bottom_loose_bc10_ca2": [],
+    "two_b:2B_bottom_loose_bc10_ca3": [],
+    "two_b:2B_bottom_loose_bc10_ca5": []
+   },
+   "ref": {
+    "two_b:2B_bottom_strict_bc3_ca2": [],
+    "two_b:2B_bottom_strict_bc3_ca3": [],
+    "two_b:2B_bottom_strict_bc3_ca5": [],
+    "two_b:2B_bottom_strict_bc5_ca2": [],
+    "two_b:2B_bottom_strict_bc5_ca3": [],
+    "two_b:2B_bottom_strict_bc5_ca5": [],
+    "two_b:2B_bottom_strict_bc10_ca2": [],
+    "two_b:2B_bottom_strict_bc10_ca3": [],
+    "two_b:2B_bottom_strict_bc10_ca5": [],
+    "two_b:2B_bottom_loose_bc3_ca2": [],
+    "two_b:2B_bottom_loose_bc3_ca3": [],
+    "two_b:2B_bottom_loose_bc3_ca5": [],
+    "two_b:2B_bottom_loose_bc5_ca2": [],
+    "two_b:2B_bottom_loose_bc5_ca3": [],
+    "two_b:2B_bottom_loose_bc5_ca5": [],
+    "two_b:2B_bottom_loose_bc10_ca2": [],
+    "two_b:2B_bottom_loose_bc10_ca3": [],
+    "two_b:2B_bottom_loose_bc10_ca5": []
+   },
+   "lei_ok": true,
+   "ref_ok": true
+  },
+  {
+   "id": "B6",
+   "checks": "2B: a close equal to A is not a reclaim",
+   "expect": {
+    "two_b:2B_bottom_strict_bc3_ca2": [],
+    "two_b:2B_bottom_strict_bc3_ca3": [],
+    "two_b:2B_bottom_strict_bc3_ca5": [],
+    "two_b:2B_bottom_strict_bc5_ca2": [],
+    "two_b:2B_bottom_strict_bc5_ca3": [],
+    "two_b:2B_bottom_strict_bc5_ca5": [],
+    "two_b:2B_bottom_strict_bc10_ca2": [],
+    "two_b:2B_bottom_strict_bc10_ca3": [],
+    "two_b:2B_bottom_strict_bc10_ca5": [],
+    "two_b:2B_bottom_loose_bc3_ca2": [],
+    "two_b:2B_bottom_loose_bc3_ca3": [],
+    "two_b:2B_bottom_loose_bc3_ca5": [],
+    "two_b:2B_bottom_loose_bc5_ca2": [],
+    "two_b:2B_bottom_loose_bc5_ca3": [],
+    "two_b:2B_bottom_loose_bc5_ca5": [],
+    "two_b:2B_bottom_loose_bc10_ca2": [],
+    "two_b:2B_bottom_loose_bc10_ca3": [],
+    "two_b:2B_bottom_loose_bc10_ca5": []
+   },
+   "lei": {
+    "two_b:2B_bottom_strict_bc3_ca2": [],
+    "two_b:2B_bottom_strict_bc3_ca3": [],
+    "two_b:2B_bottom_strict_bc3_ca5": [],
+    "two_b:2B_bottom_strict_bc5_ca2": [],
+    "two_b:2B_bottom_strict_bc5_ca3": [],
+    "two_b:2B_bottom_strict_bc5_ca5": [],
+    "two_b:2B_bottom_strict_bc10_ca2": [],
+    "two_b:2B_bottom_strict_bc10_ca3": [],
+    "two_b:2B_bottom_strict_bc10_ca5": [],
+    "two_b:2B_bottom_loose_bc3_ca2": [],
+    "two_b:2B_bottom_loose_bc3_ca3": [],
+    "two_b:2B_bottom_loose_bc3_ca5": [],
+    "two_b:2B_bottom_loose_bc5_ca2": [],
+    "two_b:2B_bottom_loose_bc5_ca3": [],
+    "two_b:2B_bottom_loose_bc5_ca5": [],
+    "two_b:2B_bottom_loose_bc10_ca2": [],
+    "two_b:2B_bottom_loose_bc10_ca3": [],
+    "two_b:2B_bottom_loose_bc10_ca5": []
+   },
+   "ref": {
+    "two_b:2B_bottom_strict_bc3_ca2": [],
+    "two_b:2B_bottom_strict_bc3_ca3": [],
+    "two_b:2B_bottom_strict_bc3_ca5": [],
+    "two_b:2B_bottom_strict_bc5_ca2": [],
+    "two_b:2B_bottom_strict_bc5_ca3": [],
+    "two_b:2B_bottom_strict_bc5_ca5": [],
+    "two_b:2B_bottom_strict_bc10_ca2": [],
+    "two_b:2B_bottom_strict_bc10_ca3": [],
+    "two_b:2B_bottom_strict_bc10_ca5": [],
+    "two_b:2B_bottom_loose_bc3_ca2": [],
+    "two_b:2B_bottom_loose_bc3_ca3": [],
+    "two_b:2B_bottom_loose_bc3_ca5": [],
+    "two_b:2B_bottom_loose_bc5_ca2": [],
+    "two_b:2B_bottom_loose_bc5_ca3": [],
+    "two_b:2B_bottom_loose_bc5_ca5": [],
+    "two_b:2B_bottom_loose_bc10_ca2": [],
+    "two_b:2B_bottom_loose_bc10_ca3": [],
+    "two_b:2B_bottom_loose_bc10_ca5": []
+   },
+   "lei_ok": true,
+   "ref_ok": true
+  },
+  {
+   "id": "B7",
+   "checks": "2B: C four bars after B (3-bar cells fail); a top structure between A and C fails strict",
+   "expect": {
+    "two_b:2B_bottom_strict_bc3_ca2": [],
+    "two_b:2B_bottom_strict_bc3_ca3": [],
+    "two_b:2B_bottom_strict_bc3_ca5": [],
+    "two_b:2B_bottom_strict_bc5_ca2": [],
+    "two_b:2B_bottom_strict_bc5_ca3": [],
+    "two_b:2B_bottom_strict_bc5_ca5": [],
+    "two_b:2B_bottom_strict_bc10_ca2": [],
+    "two_b:2B_bottom_strict_bc10_ca3": [],
+    "two_b:2B_bottom_strict_bc10_ca5": [],
+    "two_b:2B_bottom_loose_bc3_ca2": [],
+    "two_b:2B_bottom_loose_bc3_ca3": [],
+    "two_b:2B_bottom_loose_bc3_ca5": [],
+    "two_b:2B_bottom_loose_bc5_ca2": [
+     78
+    ],
+    "two_b:2B_bottom_loose_bc5_ca3": [
+     78
+    ],
+    "two_b:2B_bottom_loose_bc5_ca5": [
+     78
+    ],
+    "two_b:2B_bottom_loose_bc10_ca2": [
+     78
+    ],
+    "two_b:2B_bottom_loose_bc10_ca3": [
+     78
+    ],
+    "two_b:2B_bottom_loose_bc10_ca5": [
+     78
+    ]
+   },
+   "lei": {
+    "two_b:2B_bottom_strict_bc3_ca2": [],
+    "two_b:2B_bottom_strict_bc3_ca3": [],
+    "two_b:2B_bottom_strict_bc3_ca5": [],
+    "two_b:2B_bottom_strict_bc5_ca2": [],
+    "two_b:2B_bottom_strict_bc5_ca3": [],
+    "two_b:2B_bottom_strict_bc5_ca5": [],
+    "two_b:2B_bottom_strict_bc10_ca2": [],
+    "two_b:2B_bottom_strict_bc10_ca3": [],
+    "two_b:2B_bottom_strict_bc10_ca5": [],
+    "two_b:2B_bottom_loose_bc3_ca2": [],
+    "two_b:2B_bottom_loose_bc3_ca3": [],
+    "two_b:2B_bottom_loose_bc3_ca5": [],
+    "two_b:2B_bottom_loose_bc5_ca2": [
+     78
+    ],
+    "two_b:2B_bottom_loose_bc5_ca3": [
+     78
+    ],
+    "two_b:2B_bottom_loose_bc5_ca5": [
+     78
+    ],
+    "two_b:2B_bottom_loose_bc10_ca2": [
+     78
+    ],
+    "two_b:2B_bottom_loose_bc10_ca3": [
+     78
+    ],
+    "two_b:2B_bottom_loose_bc10_ca5": [
+     78
+    ]
+   },
+   "ref": {
+    "two_b:2B_bottom_strict_bc3_ca2": [],
+    "two_b:2B_bottom_strict_bc3_ca3": [],
+    "two_b:2B_bottom_strict_bc3_ca5": [],
+    "two_b:2B_bottom_strict_bc5_ca2": [],
+    "two_b:2B_bottom_strict_bc5_ca3": [],
+    "two_b:2B_bottom_strict_bc5_ca5": [],
+    "two_b:2B_bottom_strict_bc10_ca2": [],
+    "two_b:2B_bottom_strict_bc10_ca3": [],
+    "two_b:2B_bottom_strict_bc10_ca5": [],
+    "two_b:2B_bottom_loose_bc3_ca2": [],
+    "two_b:2B_bottom_loose_bc3_ca3": [],
+    "two_b:2B_bottom_loose_bc3_ca5": [],
+    "two_b:2B_bottom_loose_bc5_ca2": [
+     78
+    ],
+    "two_b:2B_bottom_loose_bc5_ca3": [
+     78
+    ],
+    "two_b:2B_bottom_loose_bc5_ca5": [
+     78
+    ],
+    "two_b:2B_bottom_loose_bc10_ca2": [
+     78
+    ],
+    "two_b:2B_bottom_loose_bc10_ca3": [
+     78
+    ],
+    "two_b:2B_bottom_loose_bc10_ca5": [
+     78
+    ]
+   },
+   "lei_ok": true,
+   "ref_ok": true
+  },
+  {
+   "id": "W1",
+   "checks": "W bottom: L1 95, neckline 100, L2 96, first close above 100",
+   "expect": {
+    "lw": [
+     99
+    ]
+   },
+   "lei": {
+    "lw": [
+     99
+    ]
+   },
+   "ref": {
+    "lw": [
+     99
+    ]
+   },
+   "lei_ok": true,
+   "ref_ok": true
+  },
+  {
+   "id": "W2",
+   "checks": "W bottom: second bottom below the first is not a W",
+   "expect": {
+    "lw": []
+   },
+   "lei": {
+    "lw": []
+   },
+   "ref": {
+    "lw": []
+   },
+   "lei_ok": true,
+   "ref_ok": true
+  },
+  {
+   "id": "W3",
+   "checks": "W bottom: a close equal to the neckline is not a breakout; the next close above is",
+   "expect": {
+    "lw": [
+     100
+    ]
+   },
+   "lei": {
+    "lw": [
+     100
+    ]
+   },
+   "ref": {
+    "lw": [
+     100
+    ]
+   },
+   "lei_ok": true,
+   "ref_ok": true
+  }
+ ],
+ "random": {
+  "walks": 300,
+  "length": 1500,
+  "seed": 20261221,
+  "gap_prob": 0.002,
+  "tick": 0.05,
+  "totals": {
+   "bottoms_ref": 42884,
+   "bottoms_lei": 42884,
+   "bottoms_only_ref": 0,
+   "bottoms_only_lei": 0,
+   "tops_ref": 43251,
+   "tops_lei": 43251,
+   "tops_only_ref": 0,
+   "tops_only_lei": 0,
+   "ls_ref": 6998,
+   "ls_lei": 6998,
+   "ls_only_ref": 0,
+   "ls_only_lei": 0,
+   "lp_ref": 17054,
+   "lp_lei": 17054,
+   "lp_only_ref": 0,
+   "lp_only_lei": 0,
+   "lw_ref": 9068,
+   "lw_lei": 9068,
+   "lw_only_ref": 0,
+   "lw_only_lei": 0,
+   "two_b_ref": 85673,
+   "two_b_lei": 85673,
+   "invalid_compared": 86135,
+   "invalid_differ": 0
+  },
+  "examples": []
+ },
+ "false_alarms": {
+  "suite": "fresh",
+  "cases": 240,
+  "scored_days": 146400,
+  "true_turns": 440,
+  "structures": 28859,
+  "hits": 385,
+  "false_alarms": 28474,
+  "fa_per_1000": 194.5,
+  "by_kind": [
+   {
+    "kind": "against_trend",
+    "structures": 8328,
+    "hits": 88,
+    "false_alarms": 8240,
+    "fa_per_1000": 56.3
+   },
+   {
+    "kind": "in_range",
+    "structures": 1964,
+    "hits": 0,
+    "false_alarms": 1964,
+    "fa_per_1000": 13.4
+   },
+   {
+    "kind": "minor_pullback",
+    "structures": 1497,
+    "hits": 0,
+    "false_alarms": 1497,
+    "fa_per_1000": 10.2
+   },
+   {
+    "kind": "with_turn_other",
+    "structures": 17070,
+    "hits": 297,
+    "false_alarms": 16773,
+    "fa_per_1000": 114.6
+   }
+  ],
+  "by_extreme_60": [
+   {
+    "extreme_60": false,
+    "structures": 23287,
+    "hits": 150,
+    "false_alarms": 23137,
+    "fa_per_1000": 158.0
+   },
+   {
+    "extreme_60": true,
+    "structures": 5572,
+    "hits": 235,
+    "false_alarms": 5337,
+    "fa_per_1000": 36.5
+   }
+  ],
+  "by_prior_move_atr": [
+   {
+    "prior_bucket": "0-1.5",
+    "structures": 5526,
+    "hits": 4,
+    "false_alarms": 5522,
+    "fa_per_1000": 37.7
+   },
+   {
+    "prior_bucket": "1.5-3",
+    "structures": 12410,
+    "hits": 84,
+    "false_alarms": 12326,
+    "fa_per_1000": 84.2
+   },
+   {
+    "prior_bucket": "3-5",
+    "structures": 7956,
+    "hits": 174,
+    "false_alarms": 7782,
+    "fa_per_1000": 53.2
+   },
+   {
+    "prior_bucket": "5-8",
+    "structures": 2485,
+    "hits": 96,
+    "false_alarms": 2389,
+    "fa_per_1000": 16.3
+   },
+   {
+    "prior_bucket": ">=8",
+    "structures": 482,
+    "hits": 27,
+    "false_alarms": 455,
+    "fa_per_1000": 3.1
+   }
+  ],
+  "by_own_bar_atr": [
+   {
+    "own_bar_bucket": "0-1",
+    "structures": 7980,
+    "hits": 104,
+    "false_alarms": 7876,
+    "fa_per_1000": 53.8
+   },
+   {
+    "own_bar_bucket": "1-1.5",
+    "structures": 11534,
+    "hits": 151,
+    "false_alarms": 11383,
+    "fa_per_1000": 77.8
+   },
+   {
+    "own_bar_bucket": "1.5-2",
+    "structures": 6294,
+    "hits": 76,
+    "false_alarms": 6218,
+    "fa_per_1000": 42.5
+   },
+   {
+    "own_bar_bucket": ">=2",
+    "structures": 3051,
+    "hits": 54,
+    "false_alarms": 2997,
+    "fa_per_1000": 20.5
+   }
+  ],
+  "by_size_atr": [
+   {
+    "size_bucket": "1.5-2",
+    "structures": 11988,
+    "hits": 149,
+    "false_alarms": 11839,
+    "fa_per_1000": 80.9
+   },
+   {
+    "size_bucket": "2-3",
+    "structures": 12766,
+    "hits": 161,
+    "false_alarms": 12605,
+    "fa_per_1000": 86.1
+   },
+   {
+    "size_bucket": "3-5",
+    "structures": 3872,
+    "hits": 71,
+    "false_alarms": 3801,
+    "fa_per_1000": 26.0
+   },
+   {
+    "size_bucket": "5-8",
+    "structures": 213,
+    "hits": 4,
+    "false_alarms": 209,
+    "fa_per_1000": 1.4
+   },
+   {
+    "size_bucket": ">=8",
+    "structures": 20,
+    "hits": 0,
+    "false_alarms": 20,
+    "fa_per_1000": 0.1
+   }
+  ],
+  "lag_median_hits": 3.0,
+  "lag_median_false": 3.0
+ },
+ "seconds": 773.5
+}
