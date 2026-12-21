@@ -89,14 +89,15 @@
 
 ## 5. 呼叫端在資料入口要準備的東西
 
-這些都在之後的資料入口預檢與第一階段做（唯讀 producer 與固定世代，先呼叫 `assert_producer_idle()`），不在 WP0：
+這些都在第一階段做（唯讀固定世代），不在 WP0。2026-12-20 的 [V1b 修正](../amendments/2026-12-20-v1b-corporate-actions-simplified.md)拿掉了公司行為的證據與重建比對：原本整理證據和重建比對的兩條，改成下面的第三條。
 
 - 每檔用 `read_adjusted_daily(..., as_of=2026-10-12)` 讀兩個 basis，`Rows.from_prepared(reference 列, permanent 列的 restatement_factor)`，ATR14 用 `atr14` 重算。
 - `eligible`：`pattern_scan_inputs_v1.daily_qualification(...)["base_eligible"]`；`relative_volume`：`VolumeLots ÷ daily_conditions_v1 的 volume20_prior`（次要版本才用）。
-- 每個公司行為整理成 `ActionEvidence`；`unproven = unproven_mask(dates, actions)`。
-- 每段除權日之間用 `as_of=那一段最後一個交易日` 重建 `Rows`，`daily_equivalence` 逐日核對；`known[d]`＝當天檢查沒有不一致，且 `unknown_actions(actions, dates[decision_span(rows, d)], dates[d])` 是空的。
+- `known` 全部為 True、`unproven` 全部為 False，由呼叫端自己建（`synthetic_masks` 只給合成資料用）。修正前是：每個公司行為整理成 `ActionEvidence`（#200 起用存下的交易所結果表列當版本，`public_on` 設為除權日）、`unproven = unproven_mask(dates, actions)`，並在每段除權日之間重建 `Rows` 用 `daily_equivalence` 逐日核對；這些函式留在模組裡，全母體掃描不呼叫。
+- 20 檔對照（和計算量量測同一批）：列出選帶到完成日、或凍結到結果日之間有除權日的主樣本事件，分現金股利與改股數兩類；在每段除權日之間用 `read_adjusted_daily(..., as_of=那段最後一個交易日)` 重建，對這些事件跑 `daily_equivalence`，分原因列出對不上的筆數。只用輸入與事件數，不呼叫 `label_outcomes`。
 - 第一階段只呼叫 `scan`，用 `event_counts`、`unknown_reasons` 回報；第二階段先加 exposure 事件，再呼叫 `label_outcomes`。
 
 ## 6. 確認紀錄
 
 - 規則來自 mission（PR #195，已合併）；這張卡的第 3 節是代理預設，專案維護者沒有逐項確認。
+- 2026-12-20 先有 [#200 的結果表修正](../amendments/2026-12-20-v1b-exchange-tables.md)，同日由 [V1b 從簡修正](../amendments/2026-12-20-v1b-corporate-actions-simplified.md)取代。兩次都只改第 5 節呼叫端準備 `known`、`unproven` 的方式；從簡修正另加第 5 節的 20 檔對照與跨除權日的合成測試，模組的程式與原有測試不變。

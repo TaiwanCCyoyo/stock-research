@@ -604,11 +604,15 @@
                 "scripts/tests/test_volume_by_price_v1.py",
                 "scripts/tests/test_volume_zone_v1.py"
             ],
-            "consumers": ["volume_terrain"]
+            "consumers": ["volume_terrain", "ma_bull_terrain"]
         },
         "volume_terrain": {
             "paths": ["research_core/volume_terrain_v1.py"],
             "tests": ["scripts/tests/test_volume_terrain_v1.py"]
+        },
+        "ma_bull_terrain": {
+            "paths": ["research_core/ma_bull_terrain_v1.py"],
+            "tests": ["scripts/tests/test_ma_bull_terrain_v1.py"]
         },
         "multi_timeframe_ma": {
             "paths": [
@@ -867,6 +871,7 @@
         "scripts/tests/test_institutional_flow_v1.py",
         "scripts/tests/test_json_integrity.py",
         "scripts/tests/test_live_producer_writers.py",
+        "scripts/tests/test_ma_bull_terrain_v1.py",
         "scripts/tests/test_maintain_adjusted_daily_cli.py",
         "scripts/tests/test_maintained_adjusted_daily.py",
         "scripts/tests/test_market_context.py",

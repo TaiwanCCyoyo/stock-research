@@ -322,6 +322,10 @@ verify-*.png
 !tasks/20261218-volume-terrain/cards/
 !tasks/20261218-volume-terrain/cards/*.md
 
+# MA bull alignment x support/resistance study: authored definition card (WP0).
+!tasks/20261221-ma-bull-terrain/cards/
+!tasks/20261221-ma-bull-terrain/cards/*.md
+
 # Tenbagger study: final aggregate tables and receipts only; intermediates live in shared scratch.
 !tasks/20261024-tenbagger-drivers/results/
 !tasks/20261024-tenbagger-drivers/results/retro/
