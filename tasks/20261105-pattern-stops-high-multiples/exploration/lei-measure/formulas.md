@@ -1,6 +1,6 @@
 # 老雷構造、W 底、2B：原意、代理公式、判定時點
 
-依 [#202 的標準](../../../../docs/en/research-owner-contract.md#precision-where-the-judgment-is-made--2026-12-20)：型態公式要寫到可以逐條檢查。本頁把 #173 定義卡（[LS](../../cards/lei-structure.md)、[LW](../../cards/lei-w-bottom.md)、[2B](../../cards/lei-2b.md)）與 #177 `44818a61` 實際採用的細節寫成同一套公式。每條規則有編號（共 33 條），[對照程式](../../evidence/lei-measure/reference.py)逐條照寫，[比對結果](README.md)拿它和 #177 對答案；哪些規則有比對、哪些沒有，見 README 的「已驗、未驗」表。
+依 [#202 的標準](../../../../docs/en/research-owner-contract.md#precision-where-the-judgment-is-made--2026-12-20)：型態公式要寫到可以逐條檢查。本頁把 #173 定義卡（[LS](../../cards/lei-structure.md)、[LW](../../cards/lei-w-bottom.md)、[2B](../../cards/lei-2b.md)）與 #177 `44818a61` 實際採用的細節寫成同一套公式。每條規則有編號（共 33 條），[對照程式](../../../../research_core/patterns/lei_formula_reference_v1.py)逐條照寫，[比對結果](README.md)拿它和 #177 對答案；哪些規則有比對、哪些沒有，見 README 的「已驗、未驗」表。
 
 - 原意欄是 #173 卡片對老雷〈頂底構造〉影片（<https://www.youtube.com/watch?v=IBuazwelwLg>，2021-06-26）的字幕轉述。這次沒能重開影片核對（網路讀取服務流量上限），沒有新增原話。
 - 「代理」標示的是影片沒講、由卡片或 #177 補上的數字或做法，都還沒經過看圖確認。
