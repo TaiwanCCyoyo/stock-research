@@ -24,7 +24,10 @@ Event states, each a separate field, all known at that day's close and used only
 candidate (`x`, the extreme bar that just made the new low), first confirmation (`z`), cancelled
 candidate (the next kept bar goes further, or a missing row; `Candidate`), intraday break
 (`pierced_at`: first later Low below the level) and close invalidation (`invalid_at`: first later
-close below the level; a research proxy). A confirmed landmark is never removed from history when
+close below the level; a research proxy). Only valid bars can break a landmark. A missing or invalid
+bar after z (`gap_at`) makes the first break date unknown: `pierced_at` / `invalid_at` stay None and
+`pierced_seen_at` / `invalid_seen_at` give the first break observed on a valid bar (first observable,
+not proven first). A confirmed landmark is never removed from history when
 it is later broken; new landmarks keep being found after a break (rebuild). Parallel candidates
 are not forbidden: an outside bar is a bottom and a top candidate at once.
 
@@ -60,8 +63,11 @@ class Structure:
     level: float  # bottom: Low[x]; top: High[x]
     extent: float  # bottom: highest High over x..z; top: lowest Low over x..z
     atr: float  # ATR14 at x (nan when not available)
-    invalid_at: int | None  # first later close beyond the level (close invalidation, proxy); retrospective
-    pierced_at: int | None  # first later bar whose Low (top: High) crosses the level (intraday break); retrospective
+    invalid_at: int | None  # first later close beyond the level (close invalidation, proxy); None when a missing bar comes first
+    pierced_at: int | None  # first later bar whose Low (top: High) crosses the level (intraday break); None when a missing bar comes first
+    gap_at: int | None = None  # first missing/invalid bar after z: from it on, the FIRST break date is unknown
+    invalid_seen_at: int | None = None  # first close beyond the level among valid bars, even after a missing bar (first observable)
+    pierced_seen_at: int | None = None  # first intraday cross among valid bars, even after a missing bar (first observable)
 
     @property
     def confirmed_at(self) -> int:
@@ -80,15 +86,22 @@ class Structure:
         return bool(self.size_atr >= SCALE_ATR)
 
     def state_at(self, t: int) -> str:
-        """What is known at the close of day t, never filled back from later data."""
+        """What is known at the close of day t, never filled back from later data.
+
+        After a missing bar (`gap_at`) the first break date is unknown: the state is `break_unknown`
+        until a break is observed on a valid bar, then the observed state (its date is only the
+        first observable one).
+        """
         if t < self.x:
             return "none"
         if t < self.z:
             return "candidate"
-        if self.invalid_at is not None and self.invalid_at <= t:
+        if self.invalid_seen_at is not None and self.invalid_seen_at <= t:
             return "invalidated_close"
-        if self.pierced_at is not None and self.pierced_at <= t:
+        if self.pierced_seen_at is not None and self.pierced_seen_at <= t:
             return "broken_intraday"
+        if self.gap_at is not None and self.gap_at <= t:
+            return "break_unknown"
         return "confirmed"
 
 
@@ -169,10 +182,40 @@ def _walk(
     return confirmed, cancelled, rank
 
 
-def _first_beyond(series: NDArray[np.float64], start: int, level: float, below: bool) -> int | None:
+def _breaks(series: NDArray[np.float64], valid: NDArray[np.bool_], start: int, level: float, below: bool) -> tuple[int | None, int | None, int | None]:
+    """(first break with no missing bar before it, first missing bar, first break on a valid bar) from `start` on.
+
+    Only valid bars are read: a missing or invalid row is never a break, and once one appears
+    the first break date is unknown, so the first value stays None.
+    """
     segment = series[start:]
-    hit = np.flatnonzero((segment < level) if below else (segment > level))
-    return int(start + hit[0]) if hit.size else None
+    ok = valid[start:]
+    hit = np.flatnonzero(ok & ((segment < level) if below else (segment > level)))
+    seen = int(start + hit[0]) if hit.size else None
+    missing = np.flatnonzero(~ok)
+    gap = int(start + missing[0]) if missing.size else None
+    first = seen if seen is not None and (gap is None or seen < gap) else None
+    return first, gap, seen
+
+
+def _landmark(
+    side: str,
+    start: int,
+    x: int,
+    z: int,
+    kind: str,
+    h: NDArray[np.float64],
+    low: NDArray[np.float64],
+    c: NDArray[np.float64],
+    atr: NDArray[np.float64],
+    valid: NDArray[np.bool_],
+) -> Structure:
+    bottom = side == "bottom"
+    level = float(low[x] if bottom else h[x])
+    extent = float(h[x : z + 1].max() if bottom else low[x : z + 1].min())
+    inv, gap, inv_seen = _breaks(c, valid, z + 1, level, bottom)
+    pier, _, pier_seen = _breaks(low if bottom else h, valid, z + 1, level, bottom)
+    return Structure(side, start, x, z, kind, level, extent, float(atr[x]), inv, pier, gap, inv_seen, pier_seen)
 
 
 def find_structures(bars: Bars) -> StructureSet:
@@ -182,16 +225,7 @@ def find_structures(bars: Bars) -> StructureSet:
     bottoms: list[Structure] = []
     tops: list[Structure] = []
     for side, start, x, z, kind in confirmed:
-        if side == "bottom":
-            level, extent = float(low[x]), float(h[x : z + 1].max())
-            bottoms.append(
-                Structure(side, start, x, z, kind, level, extent, float(atr[x]), _first_beyond(c, z + 1, level, True), _first_beyond(low, z + 1, level, True))
-            )
-        else:
-            level, extent = float(h[x]), float(low[x : z + 1].min())
-            tops.append(
-                Structure(side, start, x, z, kind, level, extent, float(atr[x]), _first_beyond(c, z + 1, level, False), _first_beyond(h, z + 1, level, False))
-            )
+        (bottoms if side == "bottom" else tops).append(_landmark(side, start, x, z, kind, h, low, c, atr, valid))
     misses: list[NearMiss] = []
     for s in (*bottoms, *tops):
         if not s.scale_ok and s.size_atr >= NEAR_SCALE_ATR:

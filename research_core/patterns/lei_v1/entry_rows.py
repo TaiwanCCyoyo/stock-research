@@ -6,7 +6,8 @@ bottom and 2B use the raw landmarks. For a bottom landmark confirmed at t0 = Z w
 both rows share ONE window: the 60 sessions ending at and including X. The two
 rows are mutually exclusive:
 
-- `LS_bottom_after_decline`: Low[X] is the lowest Low of that window.
+- `LS_bottom_after_decline` (id kept from the mission; read it as "bottom landmark at a 60-session
+  low", a proxy filter that does not prove a decline came before): Low[X] is the lowest Low of that window.
 - `LP_uptrend_pullback` (proxy): Low[X] is not that window's lowest, Close[t0] > SMA60[t0] and
   SMA60[t0] > SMA60[t0 - 20].
 

@@ -13,10 +13,11 @@ Rules (raw landmarks from `structure.py`):
   the video): Low[L1.x] is the lowest Low and High[T.x] the highest High of L1.x..T.x; High[T.x] is
   the highest High and Low[L2.x] the lowest Low of T.x..L2.x.
 - `undercut`: no Low from L1.z + 1 to the breakout is below the lower of the two bottom levels.
-- breakout d = first close above the neckline (T's level) after T.z; L2.z < d <= L2.z + 60.
+- breakout d = first close above the neckline (T's level) after T.z on a valid bar; L2.z < d <= L2.z + 60.
 
 Proxies (kept from v0.1, not claimed as the video's rules): close breakout, the 60-session limit,
-one event per day, and the choice when several chains complete (most recent T, then L2, then L1).
+one event per column and day, and the choice when several chains complete (for each column on its
+own: most recent T, then L2, then L1).
 Columns: `LW` (second bottom not lower) and `LW_lower_second` (second bottom lower).
 
 Every bar from L1's low X to the breakout (or to the deadline of a no-breakout near miss) must be
@@ -55,19 +56,16 @@ def _down_wave(hi: np.ndarray, lo: np.ndarray, high_at: int, low_at: int) -> boo
     return bool(hi[high_at] >= np.nanmax(hi[high_at : low_at + 1]) and lo[low_at] <= np.nanmin(lo[high_at : low_at + 1]))
 
 
-def _left(bars: Bars, ss: StructureSet, t: Structure) -> tuple[Structure | None, Structure | None]:
-    """(most recent L1 joined to T by a wave and sharing no bar, most recent joined one ignoring the shared-bar rule)."""
+def _lefts(bars: Bars, ss: StructureSet, t: Structure) -> list[Structure]:
+    """Bottoms before T joined to it by an up wave, most recent first, until a higher high than T."""
     hi, lo = bars.values("High"), bars.values("Low")
-    any_joined: Structure | None = None
+    out: list[Structure] = []
     for l1 in sorted((s for s in ss.bottoms if s.x < t.x), key=lambda s: -s.x):
         if np.nanmax(hi[l1.x : t.x + 1]) > hi[t.x]:
             break  # a higher high between: no earlier bottom can join T either
-        if not _up_wave(hi, lo, l1.x, t.x):
-            continue
-        any_joined = any_joined or l1
-        if t.start > l1.z:
-            return l1, any_joined
-    return None, any_joined
+        if _up_wave(hi, lo, l1.x, t.x):
+            out.append(l1)
+    return out
 
 
 def _rights(bars: Bars, ss: StructureSet, t: Structure) -> list[Structure]:
@@ -105,42 +103,41 @@ def _candidates(bars: Bars, ss: StructureSet) -> tuple[list[DetectorEvent], list
     used: set[tuple[str, int]] = set()
     n = len(bars)
     for t in sorted(ss.tops, key=lambda s: -s.z):
-        tb = t.invalid_at
-        l1, l1_any = _left(bars, ss, t)
+        tb = t.invalid_seen_at  # first close above the neckline on a valid bar; a missing bar before it is caught below
+        lefts = _lefts(bars, ss, t)
+        separate = [l1 for l1 in lefts if t.start > l1.z]
         rights = _rights(bars, ss, t)
         if tb is not None:
             l2s = [s for s in rights if s.z < tb and tb - s.z <= WAIT_SESSIONS]
-            chosen = None
-            gapped = False
+            # One event per column and day: each column takes its own first complete chain (most recent L2, then L1).
+            chosen: dict[str, tuple[Structure, Structure]] = {}
+            gapped: set[str] = set()
             for l2 in sorted(l2s, key=lambda s: -s.z):
-                if l1 is None or not all(_flags(bars, l1, t, l2, tb)):
-                    continue
-                if (subtype_of(l1, l2), tb) in used:
-                    continue
-                if bars.complete(l1.x, tb):
-                    chosen = l2
-                    break
-                gapped = True
-            if chosen is not None and l1 is not None:
-                used.add((subtype_of(l1, chosen), tb))
-                events.append(_event(l1, t, chosen, tb))
-                continue
-            if gapped and l1 is not None:
-                unknown.append((subtype_of(l1, max(l2s, key=lambda s: s.z)), tb))
-                continue
-            # Near miss: most recent L2 and the joined L1 with exactly one failed rule, decided at the breakout.
-            if l2s and (l1 or l1_any):
+                for l1 in separate:
+                    sid = subtype_of(l1, l2)
+                    if sid in chosen or (sid, tb) in used or not all(_flags(bars, l1, t, l2, tb)):
+                        continue
+                    if bars.complete(l1.x, tb):
+                        chosen[sid] = (l1, l2)
+                    else:
+                        gapped.add(sid)  # this qualifying chain is only broken by a missing bar
+            for sid, (l1, l2) in chosen.items():
+                used.add((sid, tb))
+                events.append(_event(l1, t, l2, tb))
+            unknown.extend((sid, tb) for sid in sorted(gapped - set(chosen)))
+            if not chosen and not gapped and l2s and lefts:
+                # Near miss: most recent L2 and joined L1 with exactly one failed rule, decided at the breakout.
                 l2 = max(l2s, key=lambda s: s.z)
-                base = l1 or l1_any
-                assert base is not None
+                base = separate[0] if separate else lefts[0]
                 flags = _flags(bars, base, t, l2, tb)
                 if sum(not f for f in flags) == 1 and bars.complete(base.x, tb):
                     rule = ("shares_bars", "undercut")[flags.index(False)]
                     misses.append(NearMiss(PATTERN_ID, subtype_of(base, l2), tb, rule, base.start, _event(base, t, l2, tb).details))
         # Near miss: valid chain, but no close above the neckline in the 60 sessions after L2
         # (one per T, using the first L2 after it that completes a chain; at most 10 tried).
-        if l1 is None:
+        if not separate:
             continue
+        l1 = separate[0]
         for l2 in rights[:MAX_L2_TRIED]:
             deadline = l2.z + WAIT_SESSIONS
             if deadline >= n or (tb is not None and tb <= deadline):

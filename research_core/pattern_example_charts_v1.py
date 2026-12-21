@@ -38,8 +38,8 @@ TYPES: tuple[tuple[str, str], ...] = (
     ("LS_bottom", "底路標（老雷頂底構造）"),
     ("LS_top", "頂路標（老雷頂底構造）"),
     ("LS_bottom_scaled", "底路標・研究規模篩選（範圍至少 1.5 倍 ATR，代理）"),
-    ("LS_after", "事後觀察：底路標之後被破壞，或守住"),
-    (entry_rows.LS_ID, "底路標（先跌過）LS"),
+    ("LS_after", "事後觀察：底路標確認後 20 日內失效，或沒被跌破"),
+    (entry_rows.LS_ID, "60 日低點篩選的底路標 LS（代理）"),
     (entry_rows.LP_ID, "上升中繼底 LP（代理）"),
     ("LW", "W 底（組合型態：底、頂、底三個路標串成）"),
     ("LW_lower_second", "W 底・第二底較低（組合型態）"),
@@ -64,7 +64,7 @@ LINE_COLORS = {
 RULE_TEXT = {
     "too_small": "路標範圍不到 1.5 倍平均每日波動（ATR14），沒過研究規模篩選",
     "superseded": "候選還沒確認，下一根 K 線就再創新低（或同時突破前高前低），候選被取代",
-    "held_20": "確認後 20 個交易日內都沒有被盤中跌破，路標守住",
+    "held_20": "確認後 20 個交易日內都沒有被盤中跌破",
     "shares_bars": "兩個路標共用 K 線，中間不是完整波段",
     "undercut": "突破頸線前，價格跌破了兩個底中較低的那個",
     "no_breakout_in_60": "第二個底確認後 60 個交易日內都沒有收盤突破頸線",
@@ -76,7 +76,7 @@ RULE_TEXT = {
     "tight": "均線沒有擠得夠緊",
     "long_red": "不是夠長的紅 K（要漲 4% 以上且收在最高價附近）",
     "volume": "成交量沒有到前 20 日均量的 1.5 倍",
-    "not_lowest_in_60": "構造低點不是前 60 個交易日的最低點（不是先跌過的底部）",
+    "not_lowest_in_60": "路標低點不是前 60 個交易日的最低點，沒過 60 日低點篩選",
     "close_below_sma60": "確認日收盤在 60 日均線（SMA60）之下，不算上升趨勢",
     "sma60_not_rising": "60 日均線沒有比 20 個交易日前高，不算上升趨勢",
     "rebound_short": "低點之後的反彈不到 1.5 倍 ATR，價格就又創新低",
@@ -180,7 +180,7 @@ def _structure_case(bars: Bars, code: str, s: Structure, type_id: str) -> Case:
     how = (
         f"{_d(d, s.x)} 是同時突破前一根高點和低點的極端 K 線，{_d(d, s.z)} {'往上' if bottom else '往下'}走，決定它是{name}"
         if s.kind == "outside_bar"
-        else f"價格在 {_d(d, s.x)} {first}（{_px(s.level)}），{_d(d, s.z)} 同時出現{'更高的高點和更高的低點' if bottom else '更低的高點和更低的低點'}"
+        else f"價格在 {_d(d, s.x)} {first}（{_px(s.level)}），{_d(d, s.z)} 的{'高點高於前一根、低點不低於前一根' if bottom else '低點低於前一根、高點不高於前一根'}"  # noqa: E501
     )
     size = f"範圍 {s.size_atr:.1f} 倍平均每日波動（ATR14）。" if np.isfinite(s.size_atr) else ""
     scaled = "有過 1.5 倍 ATR 的研究規模篩選（這是研究用的篩選，不是影片規定）。" if type_id.endswith("_scaled") else ""
@@ -202,7 +202,7 @@ def _candidate_case(bars: Bars, code: str, cand: Candidate) -> Case:
 
 
 def _after_case(bars: Bars, code: str, s: Structure) -> Case | None:
-    """After-the-fact: a bottom landmark invalidated by a close within 20 sessions (the decline went on), or one not even pierced in 20 sessions."""
+    """After-the-fact: a bottom landmark invalidated by a close within 20 sessions, or one not pierced in 20 sessions; no trend is inferred."""
     d = bars.dates
     n = len(bars)
     if s.invalid_at is not None and s.invalid_at <= s.z + HELD_SESSIONS:
@@ -216,7 +216,7 @@ def _after_case(bars: Bars, code: str, s: Structure) -> Case | None:
             marks.append(Mark(end, "low", "盤中破壞＋收盤失效"))
             when = f"{_d(d, end)} 盤中和收盤都跌破"
         caption = (
-            f"事後觀察圖：{code} 的底路標在 {_d(d, s.z)} 確認（低點 {_px(s.level)}），之後 {HELD_SESSIONS} 個交易日內{when}，原本的下跌延續。"
+            f"事後觀察圖：{code} 的底路標在 {_d(d, s.z)} 確認（低點 {_px(s.level)}），之後 {HELD_SESSIONS} 個交易日內{when}，路標失效。這裡只記錄路標失效，不判斷大趨勢方向。"  # noqa: E501
             f"確認當天不知道之後會被破壞；圖上判斷日之後的部分只供事後觀察。{LANDMARK_NOTE}"
         )
         return Case("LS_after", "pos", code, end, s.x - 12, tuple(marks), ((s.level, "路標低點"),), (), caption, None, s.z)
@@ -225,7 +225,7 @@ def _after_case(bars: Bars, code: str, s: Structure) -> Case | None:
         return None
     caption = (
         f"事後觀察圖：{code} 的底路標在 {_d(d, s.z)} 確認（低點 {_px(s.level)}），之後 {HELD_SESSIONS} 個交易日都沒有被盤中跌破。"
-        f"確認當天不知道會守住；圖上判斷日之後的部分只供事後觀察。{LANDMARK_NOTE}"
+        f"確認當天不知道之後會不會被跌破；圖上判斷日之後的部分只供事後觀察。{LANDMARK_NOTE}"
     )
     return Case("LS_after", "neg", code, end, s.x - 12, _landmark_marks(s), ((s.level, "路標低點"),), (), caption, "held_20", s.z)
 
@@ -235,7 +235,7 @@ def _entry_row_case(bars: Bars, code: str, s: Structure, event: dict[str, float 
     low60 = float(event["low60"])  # type: ignore[arg-type]
     base = f"{code} 在 {_d(d, s.z)} 收盤後確認一個底路標：價格在 {_d(d, s.x)} 創新低（{_px(s.level)}），{_d(d, s.z)} 出現更高的高點和低點，範圍 {s.size_atr:.1f} 倍平均每日波動。"  # noqa: E501
     if subtype == entry_rows.LS_ID:
-        tail = f"這個低點就是含它在內前 60 個交易日的最低點（{_px(low60)}），代表先跌過一段，所以算「底部構造（先跌過）」。"
+        tail = f"這個低點就是含它在內前 60 個交易日的最低點（{_px(low60)}），所以列入 60 日低點篩選的底路標（代理；60 日最低不等於已證明前段跌過）。"
     else:
         tail = f"但這個低點不是前 60 個交易日的最低點（那段最低 {_px(low60)}），而且確認日收盤在 60 日均線之上、60 日均線比 20 個交易日前高，是上升途中的回檔，所以算「上升中繼底」。"  # noqa: E501
     return Case(subtype, "pos", code, s.z, min(s.x - 12, s.x - 60), _landmark_marks(s), ((s.level, "路標低點"),), ("SMA60",), base + tail)
@@ -246,7 +246,7 @@ def _entry_row_miss_case(bars: Bars, code: str, subtype: str, details: dict[str,
     x, z = int(details["x"]), int(details["z"])  # type: ignore[arg-type]
     level, low60 = float(details["level"]), float(details["low60"])  # type: ignore[arg-type]
     if subtype == entry_rows.LS_ID:
-        caption = f"{code} 在 {_d(d, day)} 確認一個底路標（低點 {_d(d, x)}，{_px(level)}），但這不是前 60 個交易日的最低點（那段最低 {_px(low60)}），不算「先跌過」，所以系統不算底路標（先跌過）。"  # noqa: E501
+        caption = f"{code} 在 {_d(d, day)} 確認一個底路標（低點 {_d(d, x)}，{_px(level)}），但這不是前 60 個交易日的最低點（那段最低 {_px(low60)}），所以不在 60 日低點篩選的底路標這一欄。"  # noqa: E501
     else:
         caption = (
             f"{code} 在 {_d(d, day)} 確認一個底路標（低點 {_d(d, x)}，{_px(level)}，不是前 60 個交易日的最低點），但{RULE_TEXT[rule]}，所以系統不算上升中繼底。"  # noqa: E501
@@ -661,7 +661,7 @@ def render_html(
     parts.append(
         "<p class='note'>怎麼看：每種型態有「系統認為成立」和「差一點、系統認為不成立」各 5 張。請只告訴我哪幾張<b>看起來不對</b>。"
         "每張圖都只畫到判斷當天（藍色虛線），不畫之後的走勢，也沒有看任何之後的漲跌結果；唯一的例外是標明「事後觀察」的那一區，"
-        "它把判斷日之後的走勢畫出來（淡橘色底），只用來說明路標之後被破壞或守住，不是當天可知的資訊。紅 K 是上漲、綠 K 是下跌。</p>"
+        "它把判斷日之後的走勢畫出來（淡橘色底），只用來說明路標之後失效或沒被跌破，不是當天可知的資訊。紅 K 是上漲、綠 K 是下跌。</p>"
     )
     parts.append(
         f"<p class='note'>用語：{html.escape(LANDMARK_NOTE)}W 底、2B 是由路標組成的組合型態。圖上「極值/候選」是創新低（高）的那根，"
@@ -681,7 +681,7 @@ def render_html(
                 f"<p class='note'>出現頻率：掃描樣本中每檔每年中位數約 {rates[type_id]:.1f} 次（只算偵測器的成立事件、不含冷卻；不外推到全體股票）。</p>"
             )
         headings = (
-            (("pos", "之後被破壞（原趨勢延續）"), ("neg", "之後 20 日守住"))
+            (("pos", "20 日內收盤失效"), ("neg", "20 日內沒被跌破"))
             if type_id in POST_HOC_TYPES
             else (("pos", "系統認為成立"), ("neg", "候選未成立就被取代" if type_id in ("LS_bottom", "LS_top") else "系統認為不成立（差一點）"))
         )

@@ -113,6 +113,21 @@ def test_event_states_are_separate_and_never_filled_back() -> None:
     assert (cut[0].pierced_at, cut[0].invalid_at) == (None, None)
 
 
+@pytest.mark.parametrize("side", ["bottom", "top"])
+def test_a_missing_bar_after_confirmation_makes_the_first_break_unknown_and_never_counts_as_one(side: str) -> None:
+    rows = [*hl([(12, 10), (10, 7), (11, 9)]), (np.nan, 10.0, 6.0, 6.5), *hl([(9, 6.5), (8, 6), (9, 6.8), (10, 7.5)])]
+    rows[4] = (6.6, 9.0, 6.5, 6.6)  # first valid bar after the gap: Low and Close below 7
+    rows = rows if side == "bottom" else mirror(rows)
+    found = find_structures(bars_from_ohlc(rows))
+    first = (found.bottoms if side == "bottom" else found.tops)[0]
+    assert (first.x, first.z, first.gap_at) == (1, 2, 3)
+    assert first.pierced_at is None and first.invalid_at is None  # the invalid row is not a break, and the first break date is unknown
+    assert (first.pierced_seen_at, first.invalid_seen_at) == (4, 4)  # first observable break on a valid bar
+    assert [first.state_at(t) for t in range(2, 6)] == ["confirmed", "break_unknown", "invalidated_close", "invalidated_close"]
+    rebuilt = [s for s in (found.bottoms if side == "bottom" else found.tops) if s.x > 3]
+    assert [(s.start, s.x, s.z) for s in rebuilt] == [(4, 5, 6)]  # the series restarts after the gap and a new landmark forms
+
+
 def test_raw_landmarks_and_the_scale_filter_are_separate_columns() -> None:
     result = lei_v1.scan(bars_from_ohlc(BOTTOM))  # range 10.5 - 8.0 = 2.5 ATR
     assert [(e.subtype_id, e.t0, e.window_start) for e in result.events] == [("LS_bottom", 3, 0), ("LS_bottom_scaled", 3, 0)]
@@ -200,6 +215,32 @@ def test_six_bars_means_two_landmarks_sharing_no_bar_not_six_bars_between_the_ex
     d = detail(event)
     assert (d["l1_start"], d["l1_x"], d["l1_z"], d["t_start"], d["t_x"], d["t_z"]) == (9, 10, 11, 13, 14, 15)
     assert d["t_x"] - d["l1_x"] == 4
+
+
+def test_each_w_column_keeps_its_own_chain_on_the_same_breakout_day() -> None:
+    # two L1 candidates (Low 7 at bar 1, Low 9 at bar 4) both join T (High 15 at bar 7) and share no bar with it;
+    # with L2 (Low 8 at bar 10) one chain is a typical W, the other a lower second bottom, both breaking out on bar 12
+    pairs: list[tuple[float, float]] = [
+        (12, 11),
+        (10, 7),
+        (11, 8),
+        (12, 10),
+        (11, 9),
+        (12, 10),
+        (13, 11),
+        (15, 12),
+        (14, 11),
+        (13, 10),
+        (11, 8),
+        (12, 9),
+        (16, 13),
+    ]
+    rows = hl(pairs)
+    rows[-1] = (14.0, 16.0, 13.0, 16.0)
+    result = w_bottom.scan(bars_from_ohlc(rows))
+    events = {e.subtype_id: detail(e) for e in result.events}
+    assert {e.t0 for e in result.events} == {12} and list(result.states[12]) == [1, 1]
+    assert (events["LW"]["l1_x"], events["LW"]["l2_x"]) == (1, 10) and (events["LW_lower_second"]["l1_x"], events["LW_lower_second"]["l2_x"]) == (4, 10)
 
 
 def test_landmarks_that_share_a_bar_are_not_a_wave() -> None:
