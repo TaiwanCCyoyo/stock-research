@@ -70,6 +70,8 @@ BRIER_LAST_YEAR = 2026
 BRIER_MIN_TRAIN = 200
 SPARSE_CELL = 20
 SPARSE_SHARE = 0.20
+REL_TOL = 1e-9  # floating-point tolerance for the outcome comparisons, not an economic margin
+MIN_VALID_SHARE = 0.95  # a bootstrap needs at least 95% of its rounds estimable
 
 ELECTRONICS = frozenset(("半導體業", "電腦及週邊設備業", "光電業", "通信網路業", "電子零組件業", "電子通路業", "資訊服務業", "其他電子業"))
 UNKNOWN_INDUSTRIES = frozenset(("", "unknown", "unclassified", "(missing)", "未分類", "未分类", "None", "nan"))
@@ -97,27 +99,40 @@ class Bars:
         n = len(self.close)
         if any(len(a) != n for a in (self.open, self.high, self.low, self.status)):
             raise ValueError("every array must have the calendar's length")
+        marked = self.status == DAY_VALID
+        if marked.any() and not _ohlc_ok(self.open, self.high, self.low, self.close)[marked].all():
+            raise ValueError("a row marked valid needs finite positive OHLC with low <= open, close <= high")
 
     @classmethod
     def from_arrays(cls, open_: ArrayLike, high: ArrayLike, low: ArrayLike, close: ArrayLike, status: ArrayLike | None = None) -> Bars:
         """Build rows; without `status` a non-finite or non-positive close counts as missing."""
-        c = np.asarray(close, dtype=np.float64)
+        o, h, lo, c = (np.asarray(a, dtype=np.float64) for a in (open_, high, low, close))
         if status is None:
-            s = np.where(np.isfinite(c) & (c > 0), DAY_VALID, DAY_MISSING).astype(np.int8)
+            s = np.where(_ohlc_ok(o, h, lo, c), DAY_VALID, DAY_MISSING).astype(np.int8)
         else:
             s = np.asarray(status, dtype=np.int8)
-        return cls(np.asarray(open_, dtype=np.float64), np.asarray(high, dtype=np.float64), np.asarray(low, dtype=np.float64), c, s)
+        return cls(o, h, lo, c, s)
 
     @property
     def valid(self) -> _Bools:
-        with np.errstate(invalid="ignore"):
-            return (self.status == DAY_VALID) & np.isfinite(self.close) & (self.close > 0)
+        """Marked valid by the caller; the constructor already refused a valid row with bad OHLC."""
+        return np.asarray(self.status == DAY_VALID)
 
     @property
     def fillable(self) -> _Bools:
-        """Valid with a positive open and a range: a one-price day (High == Low) is treated as not fillable."""
+        """Valid with a range: a one-price day (High == Low) is treated as not fillable."""
         with np.errstate(invalid="ignore"):
-            return self.valid & np.isfinite(self.open) & (self.open > 0) & (self.high > self.low)
+            return self.valid & (self.high > self.low)
+
+
+def _ohlc_ok(o: _Floats, h: _Floats, lo: _Floats, c: _Floats) -> _Bools:
+    """Finite positive OHLC with low <= open, close <= high (a relative 1e-9 slack for rounding)."""
+    with np.errstate(invalid="ignore"):
+        finite = np.isfinite(o) & np.isfinite(h) & np.isfinite(lo) & np.isfinite(c)
+        positive = (o > 0) & (h > 0) & (lo > 0) & (c > 0)
+        slack = REL_TOL * np.where(np.isfinite(h), np.abs(h), 0.0)
+        ordered = (lo <= o + slack) & (o <= h + slack) & (lo <= c + slack) & (c <= h + slack) & (lo <= h)
+    return np.asarray(finite & positive & ordered)
 
 
 def select_events(ma1: ArrayLike, eligible: ArrayLike) -> tuple[int, ...]:
@@ -137,10 +152,20 @@ def outcome_average(close: ArrayLike, valid: ArrayLike, window: int = Q_WINDOW) 
     positions = np.flatnonzero(v)
     if len(positions) < window:
         return out
-    cumulative = np.concatenate([[0.0], np.cumsum(c[positions])])
-    k = np.arange(window - 1, len(positions))
-    out[positions[k]] = (cumulative[k + 1] - cumulative[k + 1 - window]) / window
+    # each window is summed on its own (no running total minus a lagged total), so a flat price stays flat
+    windows = np.lib.stride_tricks.sliding_window_view(c[positions], window)
+    out[positions[window - 1 :]] = windows.mean(axis=1)
     return out
+
+
+def below(close: float, line: float) -> bool:
+    """`close < line` beyond floating-point noise: a close equal to the line up to 1e-9 is not below it."""
+    return close < line - REL_TOL * abs(line)
+
+
+def at_least(close: float, target: float) -> bool:
+    """`close >= target`, accepting a close short of the target only by floating-point noise (1e-9)."""
+    return close >= target - REL_TOL * abs(target)
 
 
 @dataclass(frozen=True)
@@ -159,7 +184,8 @@ class Outcome:
 def label_outcome(bars: Bars, t0: int, atr0: float, last: int | None = None, q: _Floats | None = None) -> Outcome:
     """First of `Close >= C0 + 4 ATR0` (Y = 1) or `Close < Q` (Y = 0) on a valid day within 120 sessions.
 
-    Both conditions are checked on the same valid day and a tie counts as down. Exclusion uses only
+    Both conditions are checked on the same valid day and a tie counts as down. The comparisons
+    allow only floating-point noise (`below`, `at_least`, relative 1e-9), never an economic margin. Exclusion uses only
     facts known at t0: a non-positive ATR0, or t0 + 120 after `last`. An undecided event whose stock
     has no valid day from some day of the window through `last` is `stopped`; both are Y = 0 and
     their label is known at t0 + 120.
@@ -189,10 +215,9 @@ def label_outcome(bars: Bars, t0: int, atr0: float, last: int | None = None, q: 
                 missing += 1
             continue
         close = float(bars.close[d])
-        down = close < float(q[d])
-        if down:
+        if below(close, float(q[d])):
             return Outcome("down", 0, d, d, suspended, missing)
-        if close >= target:
+        if at_least(close, target):
             return Outcome("up", 1, d, d, suspended, missing)
     after = np.flatnonzero(valid[t0 + 1 : last + 1])
     last_valid = t0 + 1 + int(after[-1]) if len(after) else t0
@@ -226,10 +251,14 @@ def volume_bands(bars: vbp.StockBars) -> BandSource:
     """`volume-by-price.v1` bands: unknown when the profile or the anchor close is missing."""
 
     def at(day: int) -> BandView:
-        if day < 0 or bars.profile(day) is None or not np.isfinite(bars.close[day]):
+        if day < 0:
             return UNKNOWN
-        below, above = vbp.bands_at(bars, day)
-        return BandView(True, None if below is None else Zone(below.low, below.high), None if above is None else Zone(above.low, above.high))
+        profile = bars.profile(day)
+        if profile is None or not np.isfinite(bars.close[day]):
+            return UNKNOWN
+        anchor = float(bars.close[day])  # the same selection as `vbp.bands_at`, from one profile
+        lower, upper = profile.band_below(anchor), profile.band_above(anchor)
+        return BandView(True, None if lower is None else Zone(lower.low, lower.high), None if upper is None else Zone(upper.low, upper.high))
 
     return at
 
@@ -503,7 +532,7 @@ def trade(bars: Bars, outcome: Outcome, t0: int, last: int, bench_open: _Floats,
     drawdown = min(0.0, float(held.min()) / entry_open - 1) if len(held) else 0.0
     bo = np.asarray(bench_open, dtype=np.float64)
     bv = np.asarray(bench_valid, dtype=bool)
-    comparable = bool(bv[entry] and bv[exit_] and bo[entry] > 0 and bo[exit_] > 0)
+    comparable = bool(bv[entry] and bv[exit_] and np.isfinite(bo[[entry, exit_]]).all() and bo[entry] > 0 and bo[exit_] > 0)
     bench = float(bo[exit_] / bo[entry] - 1) if comparable else math.nan
     excess = net - bench if comparable else math.nan
     return Trade("settled", entry, exit_, net, bench, excess, comparable, exit_ - entry, drawdown)
@@ -650,48 +679,91 @@ def _avg(values: _Floats, weight: _Floats | None) -> float:
     return float(np.average(values, weights=weight)) if weight.sum() > 0 else math.nan
 
 
+def _mass(frame: pd.DataFrame, mask: _Bools, weight: _Floats | None) -> float:
+    return float(mask.sum() if weight is None else weight[mask].sum())
+
+
+def _both_outcomes(frame: pd.DataFrame, weight: _Floats | None) -> bool:
+    y = frame["y"].to_numpy(dtype=np.float64)
+    w = np.ones(len(y)) if weight is None else weight
+    return bool(w[y == 1].sum() > 0 and w[y == 0].sum() > 0)
+
+
+def safe_fit(x: _Floats, y: _Floats, continuous: Sequence[bool], weight: _Floats | None = None) -> Logistic | None:
+    """`fit_logistic`, or None when the sample has one outcome only or the fit does not converge."""
+    w = np.ones(len(y)) if weight is None else weight
+    if not (w[y == 1].sum() > 0 and w[y == 0].sum() > 0):
+        return None
+    try:
+        return fit_logistic(x, y, continuous, w)
+    except (RuntimeError, np.linalg.LinAlgError):
+        return None
+
+
 def contrast(model: Logistic, layout: Design, frame: pd.DataFrame, name: str, weight: _Floats | None = None) -> float:
     """Controlled difference of one P contrast, averaged over the events of the compared groups.
 
-    `frame` carries the `is_<group>` columns. P1 weighs the G1a and G1b differences by their
-    (weighted) event counts. `weight` is the bootstrap weight of every row of `frame`.
+    `frame` carries the `is_<group>` columns. Both sides need positive (weighted) mass, else NaN:
+    a side that is absent is never stood in for by the model. P1 weighs G1a and G1b by their mass,
+    and a G1 subgroup with no mass is left out rather than extrapolated.
     """
     groups_a, group_b, _ = CONTRASTS[name]
-    mask = frame["group"].isin([*groups_a, group_b]).to_numpy()
+    group = frame["group"].to_numpy()
+    side_a = np.isin(group, groups_a)
+    side_b = group == group_b
+    if _mass(frame, side_a, weight) <= 0 or _mass(frame, side_b, weight) <= 0:
+        return math.nan
+    mask = side_a | side_b
     members = frame.loc[mask]
     mw = None if weight is None else weight[mask]
     base = _zeros(layout)
     reference = {**base, **({} if group_b == "G0" else {f"is_{group_b}": 1.0})}
     pb = model.predict(layout.matrix(members, reference))
-    values, counts = [], []
+    values, masses = [], []
     for g in groups_a:
+        m = _mass(frame, group == g, weight)
+        if m <= 0:
+            continue
         pa = model.predict(layout.matrix(members, {**base, f"is_{g}": 1.0}))
         values.append(_avg(pa - pb, mw))
-        is_g = frame["group"].eq(g).to_numpy()
-        counts.append(float(is_g.sum() if weight is None else weight[is_g].sum()))
-    if sum(counts) <= 0 or not np.isfinite(values).all():
+        masses.append(m)
+    if not values or not np.isfinite(values).all():
         return math.nan
-    return float(np.average(values, weights=counts))
+    return float(np.average(values, weights=masses))
 
 
-def fit_groups(events: pd.DataFrame, weight: ArrayLike | None = None, with_years: bool = True) -> tuple[Logistic, Design, pd.DataFrame]:
-    """The grouped model: controls + year dummies + group dummies (G0 reference). Returns the frame with indicators."""
+def fit_groups(events: pd.DataFrame, weight: _Floats | None = None, with_years: bool = True) -> tuple[Logistic | None, Design, pd.DataFrame]:
+    """The grouped model: controls + year dummies + group dummies (G0 reference). The model is None when not estimable."""
     frame = group_indicators(events)
     layout = design(frame, [f"is_{g}" for g in GROUPS[1:]], with_years)
-    model = fit_logistic(layout.matrix(frame), frame["y"].to_numpy(dtype=np.float64), layout.continuous, weight)
+    model = safe_fit(layout.matrix(frame), frame["y"].to_numpy(dtype=np.float64), layout.continuous, weight)
     return model, layout, frame
 
 
 def contrasts(events: pd.DataFrame, names: Sequence[str] = tuple(CONTRASTS), weight: _Floats | None = None) -> dict[str, float]:
-    """All P contrasts from one grouped fit (optionally weighted)."""
+    """All P contrasts from one grouped fit (optionally weighted); NaN where not estimable."""
+    if not len(events):
+        return {name: math.nan for name in names}
     model, layout, frame = fit_groups(events, weight)
+    if model is None:
+        return {name: math.nan for name in names}
     return {name: contrast(model, layout, frame, name, weight) for name in names}
 
 
 def indicator_ame(events: pd.DataFrame, indicators: Sequence[str], target: str, weight: _Floats | None = None) -> float:
-    """X and W families: controls + year dummies + 0/1 `indicators`; AME of `target` 1 vs 0 over all events."""
+    """X and W families: controls + year dummies + 0/1 `indicators`; AME of `target` 1 vs 0 over all events.
+
+    NaN when either value of `target` has no (weighted) mass or the fit is not estimable.
+    """
+    if not len(events):
+        return math.nan
+    t = events[target].to_numpy(dtype=np.float64)
+    if _mass(events, t == 1, weight) <= 0 or _mass(events, t == 0, weight) <= 0:
+        return math.nan
     layout = design(events, indicators)
-    model = fit_logistic(layout.matrix(events), events["y"].to_numpy(dtype=np.float64), layout.continuous, weight)
+    model = safe_fit(layout.matrix(events), events["y"].to_numpy(dtype=np.float64), layout.continuous, weight)
+    if model is None:
+        return math.nan
     p1 = model.predict(layout.matrix(events, {target: 1.0}))
     p0 = model.predict(layout.matrix(events, {target: 0.0}))
     return _avg(p1 - p0, weight)
@@ -702,7 +774,10 @@ def interaction(events: pd.DataFrame, name: str, level: str, weight: _Floats | N
 
     `level` is a 0/1 column (electronics, or 0050 above its SMA200); events with it unknown are dropped
     by the caller. Within each level the AME averages over that level's events of the compared groups.
+    NaN when either side of the contrast has no mass within either level, or the fit is not estimable.
     """
+    if not len(events):
+        return math.nan
     frame = group_indicators(events)
     inter = []
     for g in GROUPS[1:]:
@@ -710,34 +785,45 @@ def interaction(events: pd.DataFrame, name: str, level: str, weight: _Floats | N
         inter.append(f"is_{g}_x")
     indicators = [*(f"is_{g}" for g in GROUPS[1:]), level, *inter]
     layout = design(frame, indicators)
-    model = fit_logistic(layout.matrix(frame), frame["y"].to_numpy(dtype=np.float64), layout.continuous, weight)
+    model = safe_fit(layout.matrix(frame), frame["y"].to_numpy(dtype=np.float64), layout.continuous, weight)
+    if model is None:
+        return math.nan
     groups_a, group_b, _ = CONTRASTS[name]
+    group = frame["group"].to_numpy()
+    lv = frame[level].to_numpy(dtype=np.float64)
     out = []
     for value in (1.0, 0.0):
-        mask = (frame[level].to_numpy() == value) & frame["group"].isin([*groups_a, group_b]).to_numpy()
+        in_level = lv == value
+        side_a, side_b = np.isin(group, groups_a) & in_level, (group == group_b) & in_level
+        if _mass(frame, side_a, weight) <= 0 or _mass(frame, side_b, weight) <= 0:
+            return math.nan
+        mask = side_a | side_b
         members = frame.loc[mask]
         mw = None if weight is None else weight[mask]
 
-        def setting(group: str | None, value: float = value) -> dict[str, float]:
-            values = {f"is_{g}": 0.0 for g in GROUPS[1:]} | {f"is_{g}_x": 0.0 for g in GROUPS[1:]} | {level: value}
-            if group is not None and group != "G0":
-                values[f"is_{group}"] = 1.0
-                values[f"is_{group}_x"] = value
+        def setting(g: str, value: float = value) -> dict[str, float]:
+            values = {f"is_{x}": 0.0 for x in GROUPS[1:]} | {f"is_{x}_x": 0.0 for x in GROUPS[1:]} | {level: value}
+            if g != "G0":
+                values[f"is_{g}"] = 1.0
+                values[f"is_{g}_x"] = value
             return values
 
         pb = model.predict(layout.matrix(members, setting(group_b)))
-        values, counts = [], []
+        values, masses = [], []
         for g in groups_a:
+            m = _mass(frame, (group == g) & in_level, weight)
+            if m <= 0:
+                continue
             values.append(_avg(model.predict(layout.matrix(members, setting(g))) - pb, mw))
-            is_g = (frame["group"].eq(g).to_numpy()) & (frame[level].to_numpy() == value)
-            counts.append(float(is_g.sum() if weight is None else weight[is_g].sum()))
-        out.append(float(np.average(values, weights=counts)) if sum(counts) > 0 and np.isfinite(values).all() else math.nan)
+            masses.append(m)
+        out.append(float(np.average(values, weights=masses)) if values and np.isfinite(values).all() else math.nan)
     return out[0] - out[1]
 
 
 def bootstrap(events: pd.DataFrame, statistic: Callable[[pd.DataFrame, _Floats], float], rounds: int = ROUNDS, seed: int = SEED) -> _Floats:
     """Two-way stock x year bootstrap: each round weights an event by how often its stock and its year
-    were drawn, and `statistic(events, weight)` refits with those weights. Rounds drawing nothing are NaN."""
+    were drawn, and `statistic(events, weight)` refits with those weights. A round whose statistic is
+    not estimable (a compared side with no weight, one outcome only, no convergence) is NaN."""
     stock_codes, stock = np.unique(events["code"].astype(str).to_numpy(), return_inverse=True)
     year_values, year = np.unique(events["year"].to_numpy(), return_inverse=True)
     rng = np.random.default_rng(seed)
@@ -747,20 +833,38 @@ def bootstrap(events: pd.DataFrame, statistic: Callable[[pd.DataFrame, _Floats],
         yc = np.bincount(rng.integers(0, len(year_values), len(year_values)), minlength=len(year_values))
         w = (sc[stock] * yc[year]).astype(np.float64)
         if w.sum() > 0:
-            out[r] = statistic(events, w)
+            value = statistic(events, w)
+            out[r] = value if math.isfinite(value) else math.nan
     return out
 
 
-def interval_and_p(draws: ArrayLike, level: float = LEVEL) -> tuple[float, float, float]:
-    """Percentile interval and two-sided p = (1 + 2 min(#<=0, #>=0)) / (1 + rounds), capped at 1."""
+@dataclass(frozen=True)
+class Draws:
+    """Bootstrap summary: percentile interval over estimable rounds, a conservative p and the counts."""
+
+    low: float
+    high: float
+    p: float
+    valid: int
+    rounds: int
+
+    @property
+    def enough(self) -> bool:
+        return self.valid >= math.ceil(MIN_VALID_SHARE * self.rounds)
+
+
+def interval_and_p(draws: ArrayLike, level: float = LEVEL) -> Draws:
+    """Percentile interval of the estimable rounds; two-sided p over all rounds, counting every
+    non-estimable round on both sides: p = (1 + 2 (min(#<=0, #>=0) + #NaN)) / (1 + rounds), capped at 1."""
     d = np.asarray(draws, dtype=np.float64)
-    d = d[np.isfinite(d)]
-    if not len(d):
-        return math.nan, math.nan, 1.0
+    finite = d[np.isfinite(d)]
+    missing = len(d) - len(finite)
+    if not len(finite):
+        return Draws(math.nan, math.nan, 1.0, 0, len(d))
     tail = (1 - level) / 2 * 100
-    low, high = np.percentile(d, [tail, 100 - tail])
-    p = min(1.0, (1 + 2 * min(int((d <= 0).sum()), int((d >= 0).sum()))) / (1 + len(d)))
-    return float(low), float(high), p
+    low, high = np.percentile(finite, [tail, 100 - tail])
+    p = min(1.0, (1 + 2 * (min(int((finite <= 0).sum()), int((finite >= 0).sum())) + missing)) / (1 + len(d)))
+    return Draws(float(low), float(high), p, len(finite), len(d))
 
 
 def holm(pvalues: Sequence[float], alpha: float = ALPHA) -> list[bool]:
@@ -776,9 +880,8 @@ def holm(pvalues: Sequence[float], alpha: float = ALPHA) -> list[bool]:
     return reject
 
 
-def gate(events: pd.DataFrame, group_names: Iterable[str]) -> bool:
+def gate_side(side: pd.DataFrame) -> bool:
     """One side of a comparison meets the minimum: events, stocks, years with >= 10 events, each outcome."""
-    side = events.loc[events["group"].isin(list(group_names))]
     if len(side) < MIN_EVENTS or side["code"].nunique() < MIN_STOCKS:
         return False
     per_year = side.groupby("year").size()
@@ -786,17 +889,31 @@ def gate(events: pd.DataFrame, group_names: Iterable[str]) -> bool:
     return int((per_year >= MIN_YEAR_EVENTS).sum()) >= MIN_YEARS and min(positives, len(side) - positives) >= MIN_EACH_OUTCOME
 
 
+def gate(events: pd.DataFrame, group_names: Iterable[str]) -> bool:
+    return gate_side(events.loc[events["group"].isin(list(group_names))])
+
+
 def comparison_gate(events: pd.DataFrame, name: str) -> bool:
     groups_a, group_b, _ = CONTRASTS[name]
     return gate(events, groups_a) and gate(events, [group_b])
 
 
+def indicator_gate(events: pd.DataFrame, target: str) -> bool:
+    """X and W families: both values of the 0/1 `target` meet the same minimum."""
+    t = events[target].to_numpy(dtype=np.float64)
+    return gate_side(events.loc[t == 1]) and gate_side(events.loc[t == 0])
+
+
 VERDICTS = ("undeterminable", "helpful", "reverse", "no_difference")
 
 
-def verdict(gated: bool, rejected: bool, estimate: float, early: float, late: float, direction: int) -> str:
-    """V4 table: helpful needs Holm rejection, >= 3 pp in the helpful direction and both halves >= 1.5 pp."""
-    if not gated:
+def verdict(gated: bool, rejected: bool, estimate: float, early: float, late: float, direction: int, draws: Draws | None = None) -> str:
+    """V4 table: helpful needs Holm rejection, >= 3 pp in the helpful direction and both halves >= 1.5 pp.
+
+    Not estimable is undeterminable, never no_difference: a failed gate, a non-finite estimate or
+    half, or a bootstrap with fewer than 95% estimable rounds.
+    """
+    if not gated or not all(math.isfinite(v) for v in (estimate, early, late)) or (draws is not None and not draws.enough):
         return "undeterminable"
     signed = direction * estimate
     if rejected and signed >= MIN_AME and direction * early >= MIN_HALF_AME and direction * late >= MIN_HALF_AME:
@@ -816,16 +933,20 @@ def overall(p1: str, p3: str) -> str:
     return "undetermined" if "undeterminable" in (p1, p3) else "not_supported"
 
 
+def _halves(events: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
+    return events.loc[events["year"] < SPLIT_YEAR], events.loc[events["year"] >= SPLIT_YEAR]
+
+
 def half_split(events: pd.DataFrame, name: str) -> tuple[float, float]:
-    """The contrast refitted on t0 years before 2018 and from 2018 on."""
-    out = []
-    for part in (events.loc[events["year"] < SPLIT_YEAR], events.loc[events["year"] >= SPLIT_YEAR]):
-        if part["group"].nunique() < 2:
-            out.append(math.nan)
-            continue
-        model, layout, frame = fit_groups(part)
-        out.append(contrast(model, layout, frame, name))
-    return out[0], out[1]
+    """The P contrast refitted on t0 years before 2018 and from 2018 on; NaN for a half where it is not estimable."""
+    early, late = _halves(events)
+    return contrasts(early, (name,))[name], contrasts(late, (name,))[name]
+
+
+def indicator_half_split(events: pd.DataFrame, indicators: Sequence[str], target: str) -> tuple[float, float]:
+    """`indicator_ame` on each half; NaN for a half where it is not estimable."""
+    early, late = _halves(events)
+    return indicator_ame(early, indicators, target), indicator_ame(late, indicators, target)
 
 
 def rolling_brier(events: pd.DataFrame, calendar: pd.DatetimeIndex, years: Sequence[int] = range(BRIER_FIRST_YEAR, BRIER_LAST_YEAR + 1)) -> pd.DataFrame:
@@ -851,23 +972,52 @@ def rolling_brier(events: pd.DataFrame, calendar: pd.DatetimeIndex, years: Seque
             y = test["y"].to_numpy(dtype=np.float64)
             for label, indicators in (("base", []), ("grouped", [f"is_{g}" for g in GROUPS[1:]])):
                 layout = design(train, indicators, with_years=False)
-                model = fit_logistic(layout.matrix(train), train["y"].to_numpy(dtype=np.float64), layout.continuous)
-                row[f"brier_{label}"] = float(np.mean((model.predict(layout.matrix(test)) - y) ** 2))
-            row["scored"] = True
+                model = safe_fit(layout.matrix(train), train["y"].to_numpy(dtype=np.float64), layout.continuous)
+                row[f"brier_{label}"] = math.nan if model is None else float(np.mean((model.predict(layout.matrix(test)) - y) ** 2))
+            row["scored"] = bool(np.isfinite([row["brier_base"], row["brier_grouped"]]).all())
         rows.append(row)
     return pd.DataFrame(rows)
 
 
-def overlap(events: pd.DataFrame, side_a: Iterable[str], side_b: Iterable[str]) -> tuple[pd.DataFrame, float, bool]:
-    """5 x 5 cells of dist60 and ret20 quintiles (cut on all `events`): counts per side, the share of the
-    two sides' events in cells where either side has fewer than 20, and whether that share exceeds 20%."""
-    cells = events.assign(
-        q_dist=pd.qcut(events["dist60"], 5, labels=False, duplicates="drop"),
-        q_ret=pd.qcut(events["ret20"], 5, labels=False, duplicates="drop"),
-    )
+def quintile_cells(values: ArrayLike) -> NDArray[np.int64]:
+    """Quintile cell 0..4 of every value, cut on `values` itself; ties share a cell and a constant column is one cell.
+
+    Edges are the distinct quintiles; every finite value lands in exactly one cell. Non-finite values raise.
+    """
+    x = np.asarray(values, dtype=np.float64)
+    if not np.isfinite(x).all():
+        raise ValueError("overlap needs finite inputs")
+    edges = np.unique(np.quantile(x, [0.2, 0.4, 0.6, 0.8])) if len(x) else np.array([])
+    return np.searchsorted(edges, x, side="right").astype(np.int64)
+
+
+@dataclass(frozen=True)
+class Overlap:
+    """Counts per dist60 x ret20 cell and side; `share` of the two sides' events in sparse cells; `flag`
+    is None when there are no events to judge."""
+
+    table: pd.DataFrame
+    cells: int
+    share: float
+    flag: bool | None
+
+
+def overlap(events: pd.DataFrame, side_a: Iterable[str], side_b: Iterable[str]) -> Overlap:
+    """Cells are cut on all `events` (quintiles of dist60 and ret20, up to 25 cells; ties and constants
+    give fewer). The share counts the two sides' events in cells where either side has fewer than 20;
+    every event of the two sides is counted exactly once."""
     a, b = list(side_a), list(side_b)
-    members = cells.loc[cells["group"].isin(a + b)].assign(side=lambda f: np.where(f["group"].isin(a), "a", "b"))
+    if not len(events):
+        return Overlap(pd.DataFrame(columns=pd.Index(["a", "b"])), 0, math.nan, None)
+    cells = events.assign(q_dist=quintile_cells(events["dist60"].to_numpy()), q_ret=quintile_cells(events["ret20"].to_numpy()))
+    members = cells.loc[cells["group"].isin(a + b)]
+    if not len(members):
+        return Overlap(pd.DataFrame(columns=pd.Index(["a", "b"])), 0, math.nan, None)
+    members = members.assign(side=np.where(members["group"].isin(a), "a", "b"))
     table = members.groupby(["q_dist", "q_ret", "side"]).size().unstack("side", fill_value=0).reindex(columns=["a", "b"], fill_value=0)
+    total = int(table.to_numpy().sum())
+    if total != len(members):
+        raise AssertionError("every event must fall in exactly one cell")
     sparse = table.loc[(table["a"] < SPARSE_CELL) | (table["b"] < SPARSE_CELL)]
-    share = float(sparse.to_numpy().sum() / table.to_numpy().sum()) if table.to_numpy().sum() else math.nan
-    return table, share, bool(share > SPARSE_SHARE)
+    share = float(sparse.to_numpy().sum() / total)
+    return Overlap(table, len(table), share, share > SPARSE_SHARE)

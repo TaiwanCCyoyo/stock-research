@@ -210,6 +210,7 @@ def test_support_broken_once_or_never_tested_is_not_s() -> None:
     lows = [100.9] * 21
     lows[10] = 99.9
     closes[5] = 97.9
+    lows[5] = 97.8
     bars, t0 = _support_bars(closes, lows)
     assert mbt.flag_s(bars, _support(t0), t0, 1.0) == "none"
     bars, t0 = _support_bars([101.0] * 21)
@@ -323,7 +324,11 @@ def test_buy_on_t0_plus_1_up_at_its_close_sell_next_open() -> None:
     opens = list(closes)
     opens[T0 + 1] = 101.0
     opens[T0 + 2] = 105.0
-    bars = _bars(closes, opens=opens)
+    plain = _bars(closes)
+    high, low = plain.high.copy(), plain.low.copy()
+    low[T0 + 1] = 100.9  # the day opens at 101 and closes at 104
+    high[T0 + 2] = 105.1
+    bars = mbt.Bars.from_arrays(opens, high, low, closes)
     outcome = mbt.label_outcome(bars, T0, 1.0)
     bench = np.full(len(closes), 50.0)
     bench[T0 + 2] = 51.0
@@ -344,9 +349,10 @@ def test_one_price_days_block_entry_for_five_sessions() -> None:
 def test_a_decision_strictly_before_entry_drops_the_trade() -> None:
     closes = _path([100.5, 99.0, 100.5])
     bars = _bars(closes)
-    high = bars.high.copy()
-    high[T0 + 1 : T0 + 3] = bars.low[T0 + 1 : T0 + 3]  # one-price on t0+1 and t0+2
-    blocked = mbt.Bars(bars.open, high, bars.low, bars.close, bars.status)
+    high, low = bars.high.copy(), bars.low.copy()
+    high[T0 + 1 : T0 + 3] = bars.close[T0 + 1 : T0 + 3]  # one-price on t0+1 and t0+2
+    low[T0 + 1 : T0 + 3] = bars.close[T0 + 1 : T0 + 3]
+    blocked = mbt.Bars(bars.open, high, low, bars.close, bars.status)
     outcome = mbt.label_outcome(blocked, T0, 1.0)
     assert outcome.decision == T0 + 2
     t = mbt.trade(blocked, outcome, T0, len(closes) - 1, np.ones(len(closes)), np.ones(len(closes), dtype=bool))
@@ -442,9 +448,11 @@ def test_bootstrap_is_seeded_and_returns_one_draw_per_round() -> None:
     assert len(a) == 5 and np.isfinite(a).all()
 
 
-def test_interval_and_p() -> None:
-    low, high, p = mbt.interval_and_p(np.r_[np.full(99, 0.05), -0.01])
-    assert low < 0.05 <= high and p == pytest.approx(3 / 101)
+def test_interval_and_p_counts_missing_rounds_against_the_test() -> None:
+    d = mbt.interval_and_p(np.r_[np.full(99, 0.05), -0.01])
+    assert d.low < 0.05 <= d.high and d.p == pytest.approx(3 / 101) and d.enough
+    d = mbt.interval_and_p(np.r_[np.full(90, 0.05), np.full(10, np.nan)])
+    assert d.valid == 90 and not d.enough and d.p == pytest.approx(21 / 101)
 
 
 def test_holm() -> None:
@@ -525,7 +533,141 @@ def test_rolling_brier_trains_on_labels_known_before_the_year(monkeypatch: pytes
     assert bool(table.loc[2015, "scored"])
 
 
-def test_overlap_flags_sparse_cells() -> None:
+def test_overlap_flags_sparse_cells_and_conserves_events() -> None:
     events = _events(n_per=50)
-    _, share, flag = mbt.overlap(events, ["G1a", "G1b"], ["G0"])
-    assert 0 <= share <= 1 and flag is (share > 0.2)
+    o = mbt.overlap(events, ["G1a", "G1b"], ["G0"])
+    assert 0 <= o.share <= 1 and o.flag is (o.share > 0.2)
+    assert int(o.table.to_numpy().sum()) == 150
+
+
+def test_overlap_with_constant_tied_or_one_sided_inputs() -> None:
+    events = _events(n_per=50).assign(dist60=1.0)
+    o = mbt.overlap(events, ["G1a"], ["G0"])
+    assert o.table.index.get_level_values("q_dist").nunique() == 1 and int(o.table.to_numpy().sum()) == 100
+    tied = _events(n_per=50)
+    tied["ret20"] = np.round(tied["ret20"], 1)
+    assert int(mbt.overlap(tied, ["G1a"], ["G0"]).table.to_numpy().sum()) == 100
+    one_side = mbt.overlap(events.loc[events["group"].eq("G1a")], ["G1a"], ["G0"])
+    assert one_side.share == 1.0 and one_side.flag is True
+    empty = mbt.overlap(events.iloc[:0], ["G1a"], ["G0"])
+    assert empty.flag is None and math.isnan(empty.share)
+
+
+# --- review fixes: floating point, estimability, input contract ---------------------------------
+
+
+def test_a_flat_non_integer_price_never_breaks_its_own_average() -> None:
+    o = mbt.label_outcome(_bars([100.1] * 400), T0, 1.0)
+    assert o.kind == "undecided"
+    o = mbt.label_outcome(_bars([100.1] * 400), 250, 1.0)
+    assert o.kind == "undecided"
+
+
+def test_long_series_at_different_price_levels_stays_flat() -> None:
+    closes = [5000.7] * 150 + [3.3] * 300
+    o = mbt.label_outcome(_bars(closes), 300, 0.05)
+    assert o.kind == "undecided"
+
+
+def test_a_real_small_drop_still_breaks_the_average() -> None:
+    closes = [100.1] * (T0 + 1) + [100.1 * (1 - 1e-6)] + [100.1] * 130
+    o = mbt.label_outcome(_bars(closes), T0, 1.0)
+    assert (o.kind, o.decision) == ("down", T0 + 1)
+
+
+def test_a_close_exactly_at_a_non_integer_target_counts_as_up() -> None:
+    assert 100.7 + 4 * 0.1 > 101.1  # the computed target lands one ulp above the decimal close
+    closes = [100.7] * (T0 + 1) + [101.1] + [100.8] * 130
+    o = mbt.label_outcome(_bars(closes), T0, 0.1)
+    assert (o.kind, o.decision) == ("up", T0 + 1)
+
+
+def test_a_valid_row_needs_finite_ohlc() -> None:
+    c = np.full(5, 10.0)
+    high = c + 0.1
+    high[2] = np.nan
+    with pytest.raises(ValueError, match="OHLC"):
+        mbt.Bars(c.copy(), high, c - 0.1, c, np.zeros(5, dtype=np.int8))
+    bars = mbt.Bars.from_arrays(c, high, c - 0.1, c)
+    assert not bars.valid[2] and bars.status[2] == mbt.DAY_MISSING
+    with pytest.raises(ValueError, match="OHLC"):
+        mbt.Bars.from_arrays(c + 1.0, c + 0.1, c - 0.1, c, np.zeros(5))  # open above the high
+
+
+def test_a_benchmark_without_a_finite_open_is_not_comparable() -> None:
+    closes = _path([104.0])
+    bars = _bars(closes)
+    outcome = mbt.label_outcome(bars, T0, 1.0)
+    bench = np.ones(len(closes))
+    bench[T0 + 2] = np.nan
+    t = mbt.trade(bars, outcome, T0, len(closes) - 1, bench, np.ones(len(closes), dtype=bool))
+    assert not t.comparable and math.isnan(t.excess)
+
+
+def test_volume_bands_match_bands_at() -> None:
+    rng = np.random.default_rng(11)
+    n = 160
+    close = 50 + np.cumsum(rng.normal(0, 0.5, n))
+    bars = vbp.StockBars(close + 0.5, close - 0.5, close, rng.uniform(1, 10, n))
+    source = mbt.volume_bands(bars)
+    for day in (120, 140, 159):
+        below, above = vbp.bands_at(bars, day)
+        view = source(day)
+        assert view.below == (None if below is None else mbt.Zone(below.low, below.high))
+        assert view.above == (None if above is None else mbt.Zone(above.low, above.high))
+
+
+def test_a_missing_comparison_group_is_nan_not_extrapolated() -> None:
+    events = _events()
+    no_g0 = events.loc[events["group"].ne("G0")]
+    est = mbt.contrasts(no_g0)
+    assert math.isnan(est["P1"]) and math.isnan(est["P3"]) and math.isnan(est["P4"]) and math.isfinite(est["P2"])
+    assert mbt.verdict(True, True, est["P1"], 0.05, 0.05, +1) == "undeterminable"
+
+
+def test_a_half_without_g0_is_undeterminable() -> None:
+    events = _events()
+    events = events.loc[~(events["group"].eq("G0") & (events["year"] >= mbt.SPLIT_YEAR))]
+    early, late = mbt.half_split(events, "P1")
+    assert math.isfinite(early) and math.isnan(late)
+    assert mbt.verdict(True, True, 0.1, early, late, +1) == "undeterminable"
+
+
+def test_zero_weight_on_one_side_and_one_outcome_only_are_nan() -> None:
+    events = _events(n_per=120)
+    w = np.where(events["group"].eq("G0"), 0.0, 1.0)
+    assert math.isnan(mbt.contrasts(events, ("P1",), w)["P1"])
+    same = events.assign(y=1)
+    assert all(math.isnan(v) for v in mbt.contrasts(same).values())
+    assert math.isnan(mbt.indicator_ame(same.assign(w2=(same.index % 2).astype(float)), ["w2"], "w2"))
+
+
+def test_too_few_estimable_rounds_is_undeterminable() -> None:
+    draws = mbt.interval_and_p(np.r_[np.full(1800, 0.05), np.full(200, np.nan)])
+    assert not draws.enough
+    assert mbt.verdict(True, True, 0.05, 0.05, 0.05, +1, draws) == "undeterminable"
+    assert mbt.verdict(True, True, 0.05, 0.05, 0.05, +1, mbt.interval_and_p(np.full(2000, 0.05))) == "helpful"
+
+
+def test_bootstrap_rounds_that_cannot_be_estimated_are_nan() -> None:
+    events = _events(n_per=40)
+    events = events.loc[events["group"].isin(["G0", "G1a"])]
+    events = events.assign(code=np.where(events["group"].eq("G0"), "only_g0", events["code"]))
+    stat = lambda e, w: mbt.contrasts(e, ("P1",), w)["P1"]  # noqa: E731
+    draws = mbt.bootstrap(events, stat, rounds=30, seed=3)
+    assert np.isnan(draws).any() and np.isfinite(draws).any()  # rounds that miss the single G0 stock
+
+
+def test_interaction_is_nan_when_a_level_lacks_a_side() -> None:
+    events = _events()
+    events["elec"] = np.where(events["group"].eq("G0"), 0.0, (events.index % 2).astype(float))
+    assert math.isnan(mbt.interaction(events, "P1", "elec"))
+
+
+def test_indicator_gate_and_halves() -> None:
+    events = _events(n_per=400)
+    events["w2"] = events["group"].isin(["G1a", "G1b"]).astype(float)
+    assert mbt.indicator_gate(events, "w2")
+    assert not mbt.indicator_gate(events.assign(w2=0.0), "w2")
+    early, late = mbt.indicator_half_split(events, ["w2"], "w2")
+    assert early > 0 and late > 0
