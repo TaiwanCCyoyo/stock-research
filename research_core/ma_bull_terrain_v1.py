@@ -266,9 +266,9 @@ def volume_bands(bars: vbp.StockBars) -> BandSource:
 def price_lines(bars: Bars, window: int = PRICE_LINE_WINDOW) -> BandSource:
     """Price-only control: zero-width zones at `max High` and `min Low` of the previous `window` rows.
 
-    The high is a zone above only when it lies above day d's close, the low below only when it lies
-    below it (the same 'wholly above/below the anchor' as `bands_at`). A non-valid row in the
-    window or on d is unknown.
+    The high is a zone above when it lies at or above day d's close, the low below when it lies at or
+    below it, with the same edge tolerance as `Profile.band_above` / `band_below`; a line exactly at
+    the close is kept. A non-valid row in the window or on d is unknown.
     """
     valid = bars.valid
 
@@ -278,7 +278,10 @@ def price_lines(bars: Bars, window: int = PRICE_LINE_WINDOW) -> BandSource:
         high = float(np.max(bars.high[day - window : day]))
         low = float(np.min(bars.low[day - window : day]))
         close = float(bars.close[day])
-        return BandView(True, Zone(low, low) if low < close else None, Zone(high, high) if high > close else None)
+        # the same edge rule as `Profile.band_below` / `band_above`: a line exactly at the close is kept
+        below = Zone(low, low) if low <= close * (1 + vbp.EPS) else None
+        above = Zone(high, high) if high >= close * (1 - vbp.EPS) else None
+        return BandView(True, below, above)
 
     return at
 

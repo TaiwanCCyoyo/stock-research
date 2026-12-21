@@ -671,3 +671,15 @@ def test_indicator_gate_and_halves() -> None:
     assert not mbt.indicator_gate(events.assign(w2=0.0), "w2")
     early, late = mbt.indicator_half_split(events, ["w2"], "w2")
     assert early > 0 and late > 0
+
+
+def test_a_close_exactly_at_the_prior_high_keeps_the_line_and_the_next_day_breaks_it() -> None:
+    closes = [100.0] * 70 + [101.0, 102.0]
+    opens = list(closes)
+    high = [101.0] * 70 + [101.0, 102.1]  # day 70 closes exactly at the 60-day high of 101
+    low = [99.0] * 70 + [100.9, 101.9]
+    bars = mbt.Bars.from_arrays(opens, high, low, closes)
+    view = mbt.price_lines(bars)(70)
+    assert view.above == mbt.Zone(101.0, 101.0) and view.below == mbt.Zone(99.0, 99.0)
+    a = mbt.flag_a(bars, mbt.price_lines(bars), 71, k=1)
+    assert (a.state, a.breakout) == ("A2", 71)
