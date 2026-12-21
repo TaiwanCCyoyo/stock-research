@@ -823,10 +823,20 @@ def interaction(events: pd.DataFrame, name: str, level: str, weight: _Floats | N
     return out[0] - out[1]
 
 
-def bootstrap(events: pd.DataFrame, statistic: Callable[[pd.DataFrame, _Floats], float], rounds: int = ROUNDS, seed: int = SEED) -> _Floats:
+def bootstrap(
+    events: pd.DataFrame, statistic: Callable[[pd.DataFrame, _Floats], float], rounds: int = ROUNDS, seed: int = SEED, binary: bool = True
+) -> _Floats:
     """Two-way stock x year bootstrap: each round weights an event by how often its stock and its year
-    were drawn, and `statistic(events, weight)` refits with those weights. A round whose statistic is
-    not estimable (a compared side with no weight, one outcome only, no convergence) is NaN."""
+    were drawn, and `statistic(events, weight)` refits with those weights.
+
+    A round is NaN, never an abort, when it draws nothing, when `binary` (the default, for every estimate
+    of the 0/1 outcome) and the drawn events carry only one value of `y`, when the statistic raises a
+    fit error, or when it returns a non-finite value. Pass `binary=False` for a statistic that does not
+    use `y` (for example V6 returns), so its rounds are not dropped for having one outcome only.
+    """
+    if rounds < 1:
+        raise ValueError("a bootstrap needs at least one round")
+    y = events["y"].to_numpy(dtype=np.float64) if binary else None
     stock_codes, stock = np.unique(events["code"].astype(str).to_numpy(), return_inverse=True)
     year_values, year = np.unique(events["year"].to_numpy(), return_inverse=True)
     rng = np.random.default_rng(seed)
@@ -835,9 +845,15 @@ def bootstrap(events: pd.DataFrame, statistic: Callable[[pd.DataFrame, _Floats],
         sc = np.bincount(rng.integers(0, len(stock_codes), len(stock_codes)), minlength=len(stock_codes))
         yc = np.bincount(rng.integers(0, len(year_values), len(year_values)), minlength=len(year_values))
         w = (sc[stock] * yc[year]).astype(np.float64)
-        if w.sum() > 0:
+        if w.sum() <= 0:
+            continue
+        if y is not None and not (w[y == 1].sum() > 0 and w[y == 0].sum() > 0):
+            continue
+        try:
             value = statistic(events, w)
-            out[r] = value if math.isfinite(value) else math.nan
+        except (RuntimeError, np.linalg.LinAlgError):
+            continue
+        out[r] = value if math.isfinite(value) else math.nan
     return out
 
 
@@ -853,7 +869,8 @@ class Draws:
 
     @property
     def enough(self) -> bool:
-        return self.valid >= math.ceil(MIN_VALID_SHARE * self.rounds)
+        """At least 95% of the rounds estimable; no rounds at all is never enough."""
+        return self.rounds > 0 and self.valid > 0 and self.valid >= math.ceil(MIN_VALID_SHARE * self.rounds)
 
 
 def interval_and_p(draws: ArrayLike, level: float = LEVEL) -> Draws:

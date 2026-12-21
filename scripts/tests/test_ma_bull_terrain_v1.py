@@ -683,3 +683,39 @@ def test_a_close_exactly_at_the_prior_high_keeps_the_line_and_the_next_day_break
     assert view.above == mbt.Zone(101.0, 101.0) and view.below == mbt.Zone(99.0, 99.0)
     a = mbt.flag_a(bars, mbt.price_lines(bars), 71, k=1)
     assert (a.state, a.breakout) == ("A2", 71)
+
+
+def test_a_close_exactly_at_the_prior_low_keeps_the_support_line() -> None:
+    closes = [100.0] * 70 + [99.0]
+    high = [101.0] * 70 + [99.1]
+    low = [99.0] * 70 + [99.0]
+    bars = mbt.Bars.from_arrays(closes, high, low, closes)
+    assert mbt.price_lines(bars)(70).below == mbt.Zone(99.0, 99.0)
+
+
+def test_bootstrap_skips_one_outcome_rounds_before_calling_the_statistic() -> None:
+    events = pd.DataFrame({"code": ["a", "b"], "year": [2010, 2011], "y": [1, 0], "r": [0.1, 0.2]})
+    calls: list[float] = []
+
+    def stat(e: pd.DataFrame, w: np.ndarray) -> float:
+        calls.append(float(w.sum()))
+        if not (w[e["y"].to_numpy() == 1].sum() > 0 and w[e["y"].to_numpy() == 0].sum() > 0):
+            raise AssertionError("called on a one-outcome round")
+        return 0.0
+
+    draws = mbt.bootstrap(events, stat, rounds=40, seed=1)
+    assert np.isnan(draws).any() and len(calls) == int(np.isfinite(draws).sum())
+    returns = mbt.bootstrap(events, lambda e, w: float(np.average(e["r"], weights=w)), rounds=40, seed=1, binary=False)
+    assert np.isfinite(returns).sum() > np.isfinite(draws).sum()  # returns keep the one-outcome rounds
+
+
+def test_a_fit_error_in_a_round_is_nan_and_zero_rounds_are_refused() -> None:
+    events = pd.DataFrame({"code": ["a", "b"], "year": [2010, 2011], "y": [1, 0]})
+
+    def boom(e: pd.DataFrame, w: np.ndarray) -> float:
+        raise RuntimeError("logistic fit did not converge")
+
+    assert np.isnan(mbt.bootstrap(events, boom, rounds=5)).all()
+    with pytest.raises(ValueError):
+        mbt.bootstrap(events, boom, rounds=0)
+    assert not mbt.interval_and_p(np.array([])).enough
