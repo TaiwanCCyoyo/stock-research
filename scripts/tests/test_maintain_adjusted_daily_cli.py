@@ -104,11 +104,42 @@ def test_time_limit_zero_disables_the_budget(monkeypatch: pytest.MonkeyPatch) ->
     assert waits[0].strftime("%H:%M") == "22:00"
 
 
-def test_a_reserve_larger_than_the_budget_checks_once_then_builds(monkeypatch: pytest.MonkeyPatch) -> None:
+def _freeze_clock(monkeypatch: pytest.MonkeyPatch, at: datetime) -> None:
+    """Pin the CLI's clock to `at`, so the 22:00 default deadline does not depend on when the test runs."""
+    real_default = cli.default_wait_deadline
+    monkeypatch.setattr(cli, "producer_time", lambda now=None: (at if now is None else now).astimezone(TAIPEI))
+    monkeypatch.setattr(cli, "default_wait_deadline", lambda now=None, **kw: real_default(at if now is None else now, **kw))
+
+
+CLOCKS = [
+    pytest.param(datetime(2026, 12, 21, 20, 30, tzinfo=TAIPEI), id="before-22:00"),
+    pytest.param(datetime(2026, 12, 21, 22, 12, tzinfo=TAIPEI), id="after-22:00"),
+]
+
+
+@pytest.mark.parametrize("at", CLOCKS)
+def test_a_reserve_larger_than_the_budget_checks_once_then_builds(monkeypatch: pytest.MonkeyPatch, at: datetime) -> None:
+    _freeze_clock(monkeypatch, at)
     waits: list[Any] = []
     updates: list[Any] = []
-    before = cli.producer_time()
     assert _run(monkeypatch, ["update"], waits, updates, reserve=1.5 * 85 * 60) == 0
-    assert waits[0] <= cli.producer_time(), "no time is spent waiting: the producer is checked once"
-    assert waits[0] >= before
+    # No wait budget left: the deadline is never later than now, so the producer is checked once.
+    assert waits[0] == min(at, at.replace(hour=22, minute=0)), "no time is spent waiting: the producer is checked once"
     assert len(updates) == 1 and updates[0]["finish_by"] is not None
+
+
+@pytest.mark.parametrize("at", CLOCKS)
+def test_a_busy_producer_with_no_wait_budget_is_checked_once(monkeypatch: pytest.MonkeyPatch, at: datetime) -> None:
+    _freeze_clock(monkeypatch, at)
+    checks: list[int] = []
+    sleeps: list[float] = []
+
+    def busy() -> None:
+        checks.append(1)
+        raise ProducerBusyError("busy")
+
+    deadline = cli._wait_deadline(None, False, budget_seconds=-60)
+    assert deadline is not None and deadline <= at
+    with pytest.raises(ProducerBusyError):
+        cli.wait_for_producer_idle(deadline, check=busy, clock=lambda: at, sleep=sleeps.append)
+    assert checks == [1] and sleeps == []

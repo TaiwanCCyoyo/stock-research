@@ -182,7 +182,7 @@ def _walk(
     return confirmed, cancelled, rank
 
 
-def _breaks(series: NDArray[np.float64], valid: NDArray[np.bool_], start: int, level: float, below: bool) -> tuple[int | None, int | None, int | None]:
+def first_break(series: NDArray[np.float64], valid: NDArray[np.bool_], start: int, level: float, below: bool) -> tuple[int | None, int | None, int | None]:
     """(first break with no missing bar before it, first missing bar, first break on a valid bar) from `start` on.
 
     Only valid bars are read: a missing or invalid row is never a break, and once one appears
@@ -213,8 +213,8 @@ def _landmark(
     bottom = side == "bottom"
     level = float(low[x] if bottom else h[x])
     extent = float(h[x : z + 1].max() if bottom else low[x : z + 1].min())
-    inv, gap, inv_seen = _breaks(c, valid, z + 1, level, bottom)
-    pier, _, pier_seen = _breaks(low if bottom else h, valid, z + 1, level, bottom)
+    inv, gap, inv_seen = first_break(c, valid, z + 1, level, bottom)
+    pier, _, pier_seen = first_break(low if bottom else h, valid, z + 1, level, bottom)
     return Structure(side, start, x, z, kind, level, extent, float(atr[x]), inv, pier, gap, inv_seen, pier_seen)
 
 

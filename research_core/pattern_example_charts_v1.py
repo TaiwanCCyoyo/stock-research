@@ -55,6 +55,12 @@ TYPES: tuple[tuple[str, str], ...] = (
 TYPE_IDS = tuple(t for t, _ in TYPES)
 PROPOSAL_TYPES = frozenset({entry_rows.LS_ID, entry_rows.LP_ID})  # rows added to the mission by #180; detector rules still await chart confirmation
 POST_HOC_TYPES = frozenset({"LS_after"})  # drawn past the decision day, marked as after-the-fact observation
+# (type, polarity) pools that no code path fills: `two_b.near_misses` lists near misses of the
+# crossing case only, so the near-A variant has positives but never a "差一點" record. The scan's
+# stop rule skips these pools (otherwise it can never stop early), and the page says the class is
+# not produced instead of "none found in the scanned stocks".
+NOT_PRODUCED: frozenset[tuple[str, str]] = frozenset({("2B_bottom_near", "neg")})
+NOT_PRODUCED_NOTE = "這一類程式本來就不產生「差一點」的例子（2B 的差一點案例只對典型的跌破 A 版本列出），所以這裡沒有圖；不是市場上找不到。"
 HELD_SESSIONS = 20
 LANDMARK_NOTE = "頂/底路標（老雷頂底構造）是兩三根 K 線的局部轉折路標，之後可能被破壞、再重建，不代表大趨勢反轉。"
 LINE_COLORS = {
@@ -455,6 +461,11 @@ def thin(cases: Iterable[Case], rng: np.random.Generator, per_key: int) -> list[
     return kept
 
 
+def stop_keys() -> tuple[tuple[str, str], ...]:
+    """The (type, polarity) pools the scan waits on: every pool except those in `NOT_PRODUCED`."""
+    return tuple((t, p) for t in TYPE_IDS for p in ("pos", "neg") if (t, p) not in NOT_PRODUCED)
+
+
 def scan_pools(
     codes: Sequence[str],
     load: Callable[[Sequence[str]], dict[str, pd.DataFrame]],
@@ -464,28 +475,39 @@ def scan_pools(
     chunk: int = 20,
     per_stock: int = 4,
     progress: Callable[[int, int], None] | None = None,
+    types: Sequence[str] = TYPE_IDS,
+    wait_on: Sequence[tuple[str, str]] | None = None,
+    collect: Callable[[str, pd.DataFrame], list[Case]] | None = None,
 ) -> tuple[dict[tuple[str, str], list[Case]], dict[tuple[str, str], int], int, dict[str, float]]:
-    """Go through `codes` in a seeded random order until every (type, polarity) pool is full.
+    """Go through `codes` in a seeded random order until every pool in `stop_keys()` is full.
+
+    The check runs after each chunk, so for a given seed, codes and chunk size the scanned stocks,
+    and therefore the pools, are the same on every run.
 
     `load` returns the prepared rows (DatetimeIndex, OHLC, Quality, VolumeLots) of each code of
     a chunk on the common calendar. Returns (pools, hits seen per key in the scanned stocks, stocks scanned,
     median raw events per stock per year for each type, from the detector events only).
+
+    `types`, `wait_on` and `collect` let another chart group reuse the same sampling; left out, they
+    are this module's own types, `stop_keys()` and `collect_cases`.
     """
     order = [codes[int(i)] for i in np.random.default_rng(seed).permutation(len(codes))]
     thin_rng = np.random.default_rng([seed, 1])
-    keys = [(t, p) for t in TYPE_IDS for p in ("pos", "neg")]
+    keys = [(t, p) for t in types for p in ("pos", "neg")]
+    collect = collect_cases if collect is None else collect
     pools: dict[tuple[str, str], list[Case]] = {key: [] for key in keys}
+    wait_on = stop_keys() if wait_on is None else wait_on
     seen = dict.fromkeys(keys, 0)
     scanned = 0
-    per_year: dict[str, list[float]] = {t: [] for t in TYPE_IDS}
+    per_year: dict[str, list[float]] = {t: [] for t in types}
     for begin in range(0, len(order), chunk):
         batch = order[begin : begin + chunk]
         prepared = load(batch)
         for code in batch:
             frame = detector_frame(code, prepared[code])
-            cases = collect_cases(code, frame)
+            cases = collect(code, frame)
             years = (frame.index[-1] - frame.index[0]).days / 365.25
-            counts = dict.fromkeys(TYPE_IDS, 0)
+            counts = dict.fromkeys(types, 0)
             for case in cases:
                 if case.polarity == "pos":
                     counts[case.type_id] += 1
@@ -498,16 +520,16 @@ def scan_pools(
             scanned += 1
         if progress is not None:
             progress(scanned, len(order))
-        if all(len(pools[key]) >= pool_target for key in keys):
+        if all(len(pools[key]) >= pool_target for key in wait_on):
             break
     return pools, seen, scanned, {t: float(np.median(v)) for t, v in per_year.items()}
 
 
-def choose(pools: dict[tuple[str, str], list[Case]], per_type: int, seed: int = SEED) -> dict[tuple[str, str], list[Case]]:
+def choose(pools: dict[tuple[str, str], list[Case]], per_type: int, seed: int = SEED, types: Sequence[str] = TYPE_IDS) -> dict[tuple[str, str], list[Case]]:
     """`per_type` cases per (type, polarity), different stocks first; deterministic for a seed."""
     rng = np.random.default_rng(seed)
     chosen: dict[tuple[str, str], list[Case]] = {}
-    for type_id in TYPE_IDS:
+    for type_id in types:
         for polarity in ("pos", "neg"):
             pool = pools.get((type_id, polarity), [])
             order = [pool[int(i)] for i in rng.permutation(len(pool))]
@@ -667,8 +689,12 @@ def render_html(
         f"<p class='note'>用語：{html.escape(LANDMARK_NOTE)}W 底、2B 是由路標組成的組合型態。圖上「極值/候選」是創新低（高）的那根，"
         "「確認」是第一次確認的那根；盤中跌破和收盤跌破分開標。1.5 倍 ATR、60 日、3/5/10 根、2/3/5 根等數字是研究代理，不是影片的規定。</p>"
     )
+
+    def count(key: tuple[str, str], value: int) -> str:
+        return "不產生" if key in NOT_PRODUCED else str(value)
+
     rows = "".join(
-        f"<tr><td><a href='#{t}'>{html.escape(title)}</a></td><td>{len(chosen.get((t, 'pos'), []))}</td><td>{len(chosen.get((t, 'neg'), []))}</td><td>{seen.get((t, 'pos'), 0)}</td><td>{seen.get((t, 'neg'), 0)}</td></tr>"  # noqa: E501
+        f"<tr><td><a href='#{t}'>{html.escape(title)}</a></td><td>{count((t, 'pos'), len(chosen.get((t, 'pos'), [])))}</td><td>{count((t, 'neg'), len(chosen.get((t, 'neg'), [])))}</td><td>{count((t, 'pos'), seen.get((t, 'pos'), 0))}</td><td>{count((t, 'neg'), seen.get((t, 'neg'), 0))}</td></tr>"  # noqa: E501
         for t, title in TYPES
     )
     parts.append(f"<table><tr><th>型態</th><th>成立圖</th><th>不成立圖</th><th>掃過的股票中成立筆數</th><th>掃過的股票中差一點筆數</th></tr>{rows}</table>")
@@ -687,6 +713,9 @@ def render_html(
         )
         for polarity, heading in headings:
             cases = chosen.get((type_id, polarity), [])
+            if (type_id, polarity) in NOT_PRODUCED:
+                parts.append(f"<h3>{heading}（不產生）</h3><p class='note'>{html.escape(NOT_PRODUCED_NOTE)}</p>")
+                continue
             parts.append(f"<h3>{heading}（{len(cases)} 張）</h3>")
             if not cases:
                 parts.append("<p class='note'>這個類型在掃過的股票裡沒有找到案例。</p>")

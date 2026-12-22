@@ -51,6 +51,8 @@
 | K1 帶量站回月線                                   | [buyback-k1-volume-reclaim.md](buyback-k1-volume-reclaim.md)     | M6 K1                                | 不用             | 3        |
 | K2／K3 站回前高、頂部構造作廢                     | [buyback-k2-k3.md](buyback-k2-k3.md)                             | M6 K2、K3                            | K3 要            | 5        |
 
+老雷部分目前的公式頁：[v0.2](lei-landmarks-v0.2.md)（路標、W 底、舊 2B）與 [v0.3](lei-source-v0.3.md)（共用波段、M 頂、最接近原片的 2B）。M 頂與 v0.3 的 2B 是量測，沒有加進 mission 的進場列，不占名額。
+
 不另寫卡的 mission 項目：PR17 既有的 12 個型態已有定義（`docs/en/pattern-definitions.md`）；S01–S05、S10–S12 是固定百分比與單純均線，mission 已寫死，沒有模糊點；CORE、LEAD_B1 與基準沿用前作。
 
 ## 名額限制（代理決定是否並列變體時的上限）

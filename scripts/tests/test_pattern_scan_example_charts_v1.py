@@ -113,3 +113,66 @@ def test_sampling_is_seeded_prefers_distinct_stocks_and_pages_are_self_contained
         and "不代表大趨勢反轉" in page
     )
     assert set(rates) == set(charts.TYPE_IDS) and all(r >= 0 for r in rates.values())
+
+
+def test_near_a_2b_never_has_negatives_on_synthetic_walks() -> None:
+    # `NOT_PRODUCED` must name a pool no code path fills; if a near-A near miss is ever added, drop it there.
+    cases = [case for seed in (1, 2, 3, 5) for case in cases_of(seed)[1]]
+    produced = {(c.type_id, c.polarity) for c in cases}
+    assert not charts.NOT_PRODUCED & produced
+    assert ("2B_bottom_near", "neg") in charts.NOT_PRODUCED
+    assert set(charts.stop_keys()) == {(t, p) for t in charts.TYPE_IDS for p in ("pos", "neg")} - charts.NOT_PRODUCED
+
+
+def fake_scan(monkeypatch: pytest.MonkeyPatch, missing: set[tuple[str, str]]) -> tuple[list[str], Callable[..., tuple]]:
+    """`collect_cases` replaced by one case per pool (except `missing`); records which codes were loaded."""
+    loaded: list[str] = []
+
+    def collect(code: str, frame: pd.DataFrame) -> list[charts.Case]:
+        return [
+            charts.Case(t, p, code, 10, 0, (), (), (), f"{code} {t}", None if p == "pos" else "rebound") for t, p in charts.stop_keys() if (t, p) not in missing
+        ]
+
+    def load(batch: Sequence[str]) -> dict[str, pd.DataFrame]:
+        loaded.extend(batch)
+        return {code: pd.DataFrame(index=pd.date_range("2010-01-04", periods=400, freq="B")) for code in batch}
+
+    monkeypatch.setattr(charts, "detector_frame", lambda code, frame: frame)
+    monkeypatch.setattr(charts, "collect_cases", collect)
+
+    def run(**kwargs: object) -> tuple:
+        return charts.scan_pools([f"{i:04d}" for i in range(100)], load, pool_target=3, chunk=2, per_stock=1, **kwargs)  # type: ignore[arg-type]
+
+    return loaded, run
+
+
+def test_scan_stops_once_produced_pools_are_full_without_waiting_on_the_near_a_negatives(monkeypatch: pytest.MonkeyPatch) -> None:
+    loaded, run = fake_scan(monkeypatch, set())
+    pools, seen, scanned, _ = run()
+    assert scanned == 4 and len(loaded) == 4  # two chunks of two: 3 cases per pool needs the fourth stock's chunk
+    assert pools[("2B_bottom_near", "neg")] == [] and seen[("2B_bottom_near", "neg")] == 0
+    assert all(len(pools[key]) >= 3 for key in charts.stop_keys())
+    first = list(loaded)
+    loaded.clear()
+    again, _, _, _ = run()
+    assert again == pools and loaded == first  # same seed, same stocks, same pools
+
+
+def test_scan_still_goes_on_while_a_produced_pool_is_short(monkeypatch: pytest.MonkeyPatch) -> None:
+    _, run = fake_scan(monkeypatch, {("SQ-W", "neg")})
+    _, _, scanned, _ = run()
+    assert scanned == 100
+
+
+def test_page_says_the_near_a_negatives_are_not_produced() -> None:
+    frame_of = lambda code: detector_frame(code, walk(int(code)))  # noqa: E731
+    pools, seen, _, rates = charts.scan_pools(["11", "12"], lambda b: {c: walk(int(c)) for c in b}, pool_target=10_000, chunk=2, per_stock=1)
+    chosen = {key: value[:1] for key, value in charts.choose(pools, 1).items()}
+    chosen[("SQ-W", "neg")] = []  # an ordinary empty pool keeps the "none found" wording
+    page = charts.render_html(chosen, frame_of, {}, seen, rates)
+    near = page[page.index("id='2B_bottom_near'") : page.index("id='2B_top'")]
+    assert charts.NOT_PRODUCED_NOTE in near and "（不產生）" in near and "沒有找到案例" not in near
+    squeeze = page[page.index("id='SQ-W'") : page.index("id='SQ-L'")]
+    assert "沒有找到案例" in squeeze and charts.NOT_PRODUCED_NOTE not in squeeze
+    row = page[page.index("href='#2B_bottom_near'") :].split("</tr>")[0]
+    assert row.count("不產生") == 2  # the not-produced chart count and seen count
