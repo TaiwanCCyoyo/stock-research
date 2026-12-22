@@ -770,6 +770,16 @@
             ],
             "tests": ["scripts/tests/test_direction_drafts.py"]
         },
+        "closeout_web_report": {
+            "paths": [
+                "research_core/closeout_web_report.py",
+                "tasks/*/build_web_report.py"
+            ],
+            "tests": [
+                "scripts/tests/test_closeout_web_report.py",
+                "scripts/tests/test_direction_drafts.py"
+            ]
+        },
         "scratch_card_consumer": {
             "paths": ["research_core/scratch_runs.py"],
             "tests": ["scripts/tests/test_study_cards.py"]
@@ -817,6 +827,7 @@
         "scripts/tests/test_close_review_runtime.py",
         "scripts/tests/test_close_review_sessions.py",
         "scripts/tests/test_close_review_source_modules.py",
+        "scripts/tests/test_closeout_web_report.py",
         "scripts/tests/test_commit_hook_entrypoint.py",
         "scripts/tests/test_correct_hhhl_v4_noise_first.py",
         "scripts/tests/test_daily_conditions_v1.py",
