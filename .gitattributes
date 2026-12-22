@@ -26,6 +26,7 @@ tasks/20261005-industry-role-comparison/preregistration/** -text
 tasks/20261005-industry-role-comparison/publication-v1/** -text
 tasks/20261005-industry-role-comparison/publication-v2/** -text
 tasks/20261221-ma-bull-terrain/wp1/** -text
+tasks/20261221-ma-bull-terrain/wp2/** -text
 # Fixed presentation selections have a byte hash in derived evidence packages.
 tasks/20261004-opportunity-explorer/preview-selections.json text eol=lf
 # Classification receipts bind original source bytes across Windows checkouts.
