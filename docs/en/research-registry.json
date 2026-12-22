@@ -345,6 +345,19 @@
             "recorded_on": "2026-12-21",
             "source": "tasks/20261218-volume-terrain/mission.md",
             "note": "Recorded before the first outcome classification of the preregistered volume-terrain.v1 study (phase two: WP1 question 1 touch rejection with P1-P2, WP2 question 2 crossing continuation with P3-P5). Fixed before any outcome was read: adjusted-daily-v1 generation 2026-12-18-20261218T123059Z (the phase-one generation, held), as_of 2026-10-12, PR17 universe of 1,942 codes and calendar, the phase-one events (phase1/full/events.parquet SHA-256 6c8ff811d2c692ee74342c36f6b70aba652feb1901a81b36618ae5f6a0ad2c32, reused, not rescanned), the mission's V2-V6 rules and the V1b simplification of 2026-12-20. Gate per comparison: >= 300 scored events, >= 50 of each outcome, >= 50 stocks, >= 5 scored years (2014-2026), 99% stock-by-year bootstrap interval of the Brier difference (2,000 rounds, seed 20261219); a comparison below the gate is reported as undeterminable. P1, P4, P5 and the secondary inputs are descriptions only and never promoted to the main conclusion. All prices in the window were viewed by earlier studies, so results are descriptive with no validation period; dates after 2026-10-12 are not read."
+        },
+        {
+            "id": "ma-bull-terrain-wp2-exposure",
+            "kind": "exposure",
+            "scope": "taiwan-price-strategy",
+            "state": "viewed",
+            "window": {
+                "start": "2010-01-04",
+                "end": "2026-10-12"
+            },
+            "recorded_on": "2026-12-22",
+            "source": "tasks/20261221-ma-bull-terrain/mission.md",
+            "note": "Recorded before the first outcome of the preregistered ma-bull-terrain.v1 study (WP2: V2 outcome, V3-V5 P/X/W/S families, V6 trades). Fixed before any outcome was read: adjusted-daily-v1 generation 2026-12-21-20261221T123054Z (held as ma-bull-terrain), as_of 2026-10-12, PR17 universe of 1,942 codes and calendar, the WP1 events (events.parquet SHA-256 3e7962fa20eba2285a8c152326383ea61ef0e0b0e25e18b7bf88c92a07afdfbb, rebuilt and checked equal, main sample 78,878) and the WP1 industry mapping (industries.json SHA-256 69c82e3633a12c79371ac6120005d7097f91c9bbcaae68bf661364a354072d26). V4 gate per side: >= 300 events, >= 100 stocks, >= 8 years with >= 10 events, >= 50 of each outcome; Holm per family at 0.05; helpful needs >= 3 pp and both halves (2010-2017, 2018-2026-10-12) >= 1.5 pp; stock-by-year bootstrap 2,000 rounds, seed 20261221, 99% interval; costs 0.1425% each side plus 0.3% tax, versus 0050. All prices in the window were viewed by earlier studies, so results are descriptive with no validation period; confirmation needs a separate registration on later data (V7). Dates after 2026-10-12 are not read."
         }
     ]
 }
