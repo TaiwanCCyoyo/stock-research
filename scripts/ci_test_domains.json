@@ -107,6 +107,14 @@
             ],
             "tests": ["scripts/tests/test_scheduled_catch_up.py"]
         },
+        "lei_measure": {
+            "paths": [
+                "research_core/patterns/lei_formula_reference_v1.py",
+                "scripts/tests/fixtures/lei_formula_hand_cases.py",
+                "tasks/20261105-pattern-stops-high-multiples/evidence/lei-measure/*"
+            ],
+            "tests": ["scripts/tests/test_lei_measure_reference.py"]
+        },
         "turn_compare": {
             "paths": [
                 "tasks/20261105-pattern-stops-high-multiples/evidence/turn-compare/*"
@@ -496,7 +504,9 @@
                 "scripts/probe_pattern_scan_parallel.py",
                 "scripts/run_l1_recovery_pilot.py",
                 "scripts/tests/fixtures/l1-volume-comparison.synthetic.v1.json",
-                "scripts/export_pattern_scan_report.py"
+                "scripts/export_pattern_scan_report.py",
+                "research_core/pattern_example_charts_v1.py",
+                "scripts/pattern_example_charts.py"
             ],
             "tests": [
                 "scripts/tests/test_pattern_state_v1.py",
@@ -600,11 +610,15 @@
                 "scripts/check_volume_by_price.py"
             ],
             "tests": ["scripts/tests/test_volume_by_price_v1.py"],
-            "consumers": ["volume_terrain"]
+            "consumers": ["volume_terrain", "ma_bull_terrain"]
         },
         "volume_terrain": {
             "paths": ["research_core/volume_terrain_v1.py"],
             "tests": ["scripts/tests/test_volume_terrain_v1.py"]
+        },
+        "ma_bull_terrain": {
+            "paths": ["research_core/ma_bull_terrain_v1.py"],
+            "tests": ["scripts/tests/test_ma_bull_terrain_v1.py"]
         },
         "multi_timeframe_ma": {
             "paths": [
@@ -862,7 +876,9 @@
         "scripts/tests/test_industry_role_runner.py",
         "scripts/tests/test_institutional_flow_v1.py",
         "scripts/tests/test_json_integrity.py",
+        "scripts/tests/test_lei_measure_reference.py",
         "scripts/tests/test_live_producer_writers.py",
+        "scripts/tests/test_ma_bull_terrain_v1.py",
         "scripts/tests/test_maintain_adjusted_daily_cli.py",
         "scripts/tests/test_maintained_adjusted_daily.py",
         "scripts/tests/test_market_context.py",
@@ -935,6 +951,7 @@
         "scripts/tests/test_pattern_scan_event_outcomes_v1.py",
         "scripts/tests/test_pattern_scan_event_tables_v1.py",
         "scripts/tests/test_pattern_scan_events_v1.py",
+        "scripts/tests/test_pattern_scan_example_charts_v1.py",
         "scripts/tests/test_pattern_scan_execution_v1.py",
         "scripts/tests/test_pattern_scan_failure_summary_v1.py",
         "scripts/tests/test_pattern_scan_feature_preview_v1.py",
@@ -948,6 +965,7 @@
         "scripts/tests/test_pattern_scan_holding_v1.py",
         "scripts/tests/test_pattern_scan_indicators_v1.py",
         "scripts/tests/test_pattern_scan_inputs_v1.py",
+        "scripts/tests/test_pattern_scan_lei_v1.py",
         "scripts/tests/test_pattern_scan_live_inputs_v2.py",
         "scripts/tests/test_pattern_scan_local_candidate_audit_v5.py",
         "scripts/tests/test_pattern_scan_local_conditions_v5.py",
@@ -985,6 +1003,7 @@
         "scripts/tests/test_pattern_scan_shared_v1.py",
         "scripts/tests/test_pattern_scan_snapshot_dispatch_v1.py",
         "scripts/tests/test_pattern_scan_source_snapshot_v1.py",
+        "scripts/tests/test_pattern_scan_squeeze_v1.py",
         "scripts/tests/test_pattern_scan_stock_v1.py",
         "scripts/tests/test_pattern_scan_storage_profile_v2.py",
         "scripts/tests/test_pattern_scan_summary_store_v1.py",
