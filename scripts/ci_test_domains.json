@@ -621,12 +621,15 @@
                 "research_core/ma_bull_terrain_v1.py",
                 "research_core/ma_bull_terrain_counts_v1.py",
                 "research_core/ma_bull_terrain_run_v1.py",
-                "tasks/20261221-ma-bull-terrain/wp1_counts.py"
+                "research_core/ma_bull_terrain_wp2_v1.py",
+                "tasks/20261221-ma-bull-terrain/wp1_counts.py",
+                "tasks/20261221-ma-bull-terrain/wp2_run.py"
             ],
             "tests": [
                 "scripts/tests/test_ma_bull_terrain_v1.py",
                 "scripts/tests/test_ma_bull_terrain_counts_v1.py",
-                "scripts/tests/test_ma_bull_terrain_run_v1.py"
+                "scripts/tests/test_ma_bull_terrain_run_v1.py",
+                "scripts/tests/test_ma_bull_terrain_wp2_v1.py"
             ]
         },
         "multi_timeframe_ma": {
@@ -890,6 +893,7 @@
         "scripts/tests/test_ma_bull_terrain_counts_v1.py",
         "scripts/tests/test_ma_bull_terrain_run_v1.py",
         "scripts/tests/test_ma_bull_terrain_v1.py",
+        "scripts/tests/test_ma_bull_terrain_wp2_v1.py",
         "scripts/tests/test_maintain_adjusted_daily_cli.py",
         "scripts/tests/test_maintained_adjusted_daily.py",
         "scripts/tests/test_market_context.py",

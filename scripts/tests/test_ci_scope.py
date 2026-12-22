@@ -1802,6 +1802,7 @@ MA_BULL_TERRAIN_TESTS = {
     "scripts/tests/test_ma_bull_terrain_v1.py",
     "scripts/tests/test_ma_bull_terrain_counts_v1.py",
     "scripts/tests/test_ma_bull_terrain_run_v1.py",
+    "scripts/tests/test_ma_bull_terrain_wp2_v1.py",
 }
 
 
@@ -1810,7 +1811,9 @@ MA_BULL_TERRAIN_TESTS = {
     "source",
     [
         "tasks/20261221-ma-bull-terrain/wp1_counts.py",  # the one-off runner alone: its CLI test is not found by static imports
+        "tasks/20261221-ma-bull-terrain/wp2_run.py",
         "research_core/ma_bull_terrain_run_v1.py",
+        "research_core/ma_bull_terrain_wp2_v1.py",
         "research_core/ma_bull_terrain_counts_v1.py",
         "research_core/ma_bull_terrain_v1.py",
     ],
