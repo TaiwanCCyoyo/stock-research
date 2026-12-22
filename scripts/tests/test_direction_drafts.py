@@ -550,11 +550,12 @@ def test_template_has_every_field_and_section() -> None:
 
 
 def report_link_errors(report: Path) -> list[str]:
-    """Links in a closeout web report that the Dashboard cannot open.
+    """Local relative-link resolution for a closeout web report.
 
     The Dashboard serves a report folder alone at ``/reports/<task-id>/`` (``research_web/scripts/research-reports.mjs``
     refuses parent paths and ``copyReports`` copies only ``web-report/``), so a relative ``href``/``src`` must stay inside
-    the folder and exist. Absolute ``https://`` links and in-page fragments are fine.
+    the folder and exist. ``https://`` links and in-page fragments are skipped: this does not show that an external page
+    opens inside the Dashboard's sandboxed iframe, which is why the full evidence is rendered into the page itself.
     """
     folder = report.parent.resolve()
     errors: list[str] = []
@@ -579,7 +580,7 @@ def closeout_reports() -> list[Path]:
 
 
 @pytest.mark.parametrize("report", closeout_reports(), ids=lambda p: p.parents[1].name)
-def test_closeout_web_report_links_open_from_the_dashboard(report: Path) -> None:
+def test_closeout_web_report_relative_links_stay_in_the_report_folder(report: Path) -> None:
     assert report_link_errors(report) == []
 
 
