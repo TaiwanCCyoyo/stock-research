@@ -18,8 +18,9 @@ The minimum-sample rule of V4 has an outcome part (Y = 1 and Y = 0 each >= 50) t
 Agent defaults (not owner decisions; may change by review before WP2 reads any outcome):
 
 - A row whose `Quality` is True but whose OHLC is not finite, positive and ordered is treated as
-  missing (`DAY_MISSING`) and counted per stock as `quality_true_bad_ohlc`, instead of stopping the
-  run; WP2 must not start while that count is unreviewed.
+  missing by every consumer at once (`prepared_valid`: bands, technical averages, eligibility and
+  `Bars`) and counted per stock as `quality_true_bad_ohlc`, instead of stopping the run; WP2 must
+  not start while that count is unreviewed.
 - WP1 marks every non-valid day `DAY_MISSING`; the split into suspended and missing days only
   affects the outcome's counts and is left to WP2.
 - `liq` uses the eligibility rule's prior-20-day mean raw turnover (`daily_qualification`), given
@@ -69,16 +70,37 @@ def _floats(frame: pd.DataFrame, name: str) -> _Floats:
     return frame[name].to_numpy(dtype=np.float64, na_value=np.nan)
 
 
-def stock_bars(reference: pd.DataFrame) -> tuple[mbt.Bars, int]:
-    """`Bars` on the calendar and the number of rows marked `Quality` but without usable OHLC."""
+def prepared_valid(reference: pd.DataFrame) -> tuple[pd.DataFrame, int]:
+    """One validity mask for every WP1 consumer, and the number of rows it took away.
+
+    A row is valid when `Quality` is True and its OHLC passes `Bars`' contract (finite, positive,
+    low <= open, close <= high). The returned copy has `Quality` False and NaN OHLC on every other
+    row, so volume-by-price, `technical-daily.v1`, the eligibility rule and `Bars` all see the same
+    missing days; the raw columns (`RawClose`, `VolumeLots`) are left as read, as for any other
+    non-valid row.
+    """
     o, h, lo, c = (_floats(reference, name) for name in ("Open", "High", "Low", "Close"))
     quality = reference["Quality"].eq(True).fillna(False).to_numpy(dtype=bool)
     usable = mbt._ohlc_ok(o, h, lo, c)  # noqa: SLF001 - the same contract as Bars' own check
     valid = quality & usable
+    masked = reference.copy()
+    masked["Quality"] = valid
+    for name in ("Open", "High", "Low", "Close"):
+        masked[name] = np.where(valid, _floats(reference, name), np.nan)
+    return masked, int((quality & ~usable).sum())
+
+
+def _bars(masked: pd.DataFrame) -> mbt.Bars:
+    valid = masked["Quality"].to_numpy(dtype=bool)
     status = np.where(valid, mbt.DAY_VALID, mbt.DAY_MISSING).astype(np.int8)
-    nan = np.nan
-    bars = mbt.Bars(np.where(valid, o, nan), np.where(valid, h, nan), np.where(valid, lo, nan), np.where(valid, c, nan), status)
-    return bars, int((quality & ~usable).sum())
+    o, h, lo, c = (_floats(masked, name) for name in ("Open", "High", "Low", "Close"))
+    return mbt.Bars(o, h, lo, c, status)
+
+
+def stock_bars(reference: pd.DataFrame) -> tuple[mbt.Bars, int]:
+    """`Bars` on the calendar from `prepared_valid`, and the number of rows it took away."""
+    masked, removed = prepared_valid(reference)
+    return _bars(masked), removed
 
 
 def _technical(code: str, reference: pd.DataFrame) -> pd.DataFrame:
@@ -115,9 +137,10 @@ def event_rows(
         raise ValueError(f"{code}: every input must have the calendar's length")
     if not 0 <= last < n:
         raise ValueError("last must be a calendar position")
-    bars, bad_ohlc = stock_bars(reference)
-    volume = vbp.StockBars.from_prepared(reference, share_factor)
-    technical = _technical(code, reference)
+    masked, bad_ohlc = prepared_valid(reference)
+    bars = _bars(masked)
+    volume = vbp.StockBars.from_prepared(masked, share_factor)
+    technical = _technical(code, masked)
     states_input = pd.DataFrame(
         {
             "Close": bars.close,
@@ -129,7 +152,7 @@ def event_rows(
         index=reference.index,
     )
     ma1 = price_states(states_input)["ma1"].to_numpy()
-    qualification = daily_qualification(reference, ordinary_reference=True)
+    qualification = daily_qualification(masked, ordinary_reference=True)
     eligible = qualification["base_eligible"].to_numpy(dtype=bool)
     turnover = qualification["prior20_raw_turnover_thousand_twd"].to_numpy(dtype=np.float64, na_value=np.nan) * 1000.0
     atr = _floats(technical, "ATR14")

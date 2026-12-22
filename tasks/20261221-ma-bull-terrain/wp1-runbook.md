@@ -27,7 +27,7 @@ PYTHONPATH=. uv run pytest -q scripts/tests/test_ma_bull_terrain_v1.py scripts/t
 PYTHONPATH=. uv run python -c "from research_core.maintained_adjusted_daily import current_generation; print(current_generation())"
 ```
 
-記下 `current_generation()` 回傳的世代（`generation`）與它的 `asof`；後面兩步都用同一個世代。程式開始時會 hold（holder `ma-bull-terrain`），結束或出錯時在 `finally` 裡 release。
+記下 `current_generation()` 回傳的世代（`generation`）與它的 `asof`。**整個研究（probe、full、WP2）只用這一個世代**：第一次執行時程式 hold 它（holder `ma-bull-terrain`），之後執行結束或出錯都**不** release；`ma-bull-terrain` 已經 hold 別的世代時程式直接停止。工作目錄有未 commit 的追蹤檔變更時程式也停止，從乾淨的 commit 跑。
 
 ## 3. 20 檔探測（量運算、檢查並行結果相同）
 
@@ -45,8 +45,8 @@ PYTHONPATH=. uv run python tasks/20261221-ma-bull-terrain/wp1_counts.py probe --
 PYTHONPATH=. uv run python tasks/20261221-ma-bull-terrain/wp1_counts.py full --generation <generation> --out <新的空資料夾> --workers <probe 建議的數>
 ```
 
-- 中斷後用同一個 scratch run 接著跑：加 `--resume-run <scratch run 名稱>`（名稱在 log 與 `summary.json` 的 `scratch_run`），已寫好的檔不重算。
-- 產出：`summary.json`（計數）、`events.parquet`（每個事件 t0 已知的欄位，沒有結果欄）、`run_receipt.json`。`events.parquet` 留在輸出資料夾，不 commit；WP2 從同一個世代重算。
+- 中斷後用同一個 scratch run 接著跑：加 `--resume-run <scratch run 名稱>`（名稱在 log 與 `summary.json` 的 `scratch_run`）。scratch run 裡存著這次的身份（世代、截止日、commit、三個程式檔的 SHA-256、母體與產業對照的 SHA-256）；接著跑時身份有任何一項不同就停止，請開新的 run，不要改身份檔。只有 parquet 存在、而且 tally 行帶著同一身份的檔才跳過，其餘重算。
+- 產出：`summary.json`（計數，含身份）、`events.parquet`（每個事件 t0 已知的欄位，沒有結果欄）、`industries.json`（這次用的產業對照）、`run_receipt.json`。`events.parquet` 留在輸出資料夾，不 commit；WP2 從同一個世代重算。
 
 ## 5. 要寫進 WP1 PR 的表（`tasks/20261221-ma-bull-terrain/wp1.md`）
 
@@ -63,13 +63,13 @@ PYTHONPATH=. uv run python tasks/20261221-ma-bull-terrain/wp1_counts.py full --g
 
 ## 6. 看完計數之後
 
-- **`quality_true_bad_ohlc` 大於 0**：列出是哪些檔、哪些日子，寫進 PR，請 Jean 決定處理方式；決定前不開 WP2。程式把這些列當成缺價（卡片 4.2）。
+- **`quality_true_bad_ohlc` 大於 0**：列出是哪些檔、哪些日子，寫進 PR，請 Jean 決定處理方式；決定前不開 WP2。程式把這些列對所有用到的地方（分價量帶、均線、資格、`Bars`）一律當成缺價（卡片 4.2）。
 - **某個比較的一側 `event_part_of_minimum` 是 false**：照實寫，不自己改門檻。V8 允許在 WP2 之前用 amendment 放寬 K 或距離門檻，要不要放寬由 Jean 決定，修正 PR 寫明只看過事件數。
 - 計數看起來不合理（例如某組為 0、某年突然少很多）：先查程式與資料讀取，寫出查到的原因；不因為「數量不好看」改定義。
 - WP1 PR 由 Jean 審、Jean 合併。合併後才進 WP2；WP2 的步驟另寫。
 
 ## 7. 收尾
 
-- 確認 hold 已 release（`held_generations()` 不再列 `ma-bull-terrain`）。
+- **WP1 結束時不 release**：確認 `held_generations()` 列著 `ma-bull-terrain` 和第 2 步記下的世代，WP2 讀同一個世代。只有在 WP2 讀完、或研究明確放棄時，才執行 `wp1_counts.py release --generation <generation> --study-done`。
 - scratch run 依 `research_core/scratch_runs.py` 的規則保留到 WP2 用完同一世代，或照平常規則清理。
 - 回報：PR 連結、主樣本事件數、四個比較是否都達到事件、檔數、年份的門檻、`quality_true_bad_ohlc`、有沒有遇到要 Jean 決定的事。

@@ -887,6 +887,7 @@
         "scripts/tests/test_live_producer_writers.py",
         "scripts/tests/test_ma_bull_terrain_counts_v1.py",
         "scripts/tests/test_ma_bull_terrain_v1.py",
+        "scripts/tests/test_ma_bull_terrain_wp1_runner.py",
         "scripts/tests/test_maintain_adjusted_daily_cli.py",
         "scripts/tests/test_maintained_adjusted_daily.py",
         "scripts/tests/test_market_context.py",

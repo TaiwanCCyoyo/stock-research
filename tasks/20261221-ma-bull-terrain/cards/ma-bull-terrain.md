@@ -75,8 +75,9 @@
 代理預設（WP2 讀結果前可以經審查修改）：
 
 - **4.1 均線與資格。** `ma1` 用 `technical_daily_v1.compute_technical` 的 SMA5／10／20／60 與 `entry_states_v1.price_states`；給 `price_states` 的有效列和 `Bars` 一致（`Quality` 為真而且開高低收可用）。資格用 `daily_qualification(..., ordinary_reference=True)` 的 `base_eligible`，冷卻用 `select_events`。
-- **4.2 `Quality` 為真但開高低收不可用的列。** 開高低收有缺、不是正數或順序不對（3.11）時，WP1 當成缺價，不中止整個計算，每檔計數 `quality_true_bad_ohlc`；有任何一列時，WP2 開始前要經審查決定處理方式。
+- **4.2 `Quality` 為真但開高低收不可用的列。** 開高低收有缺、不是正數或順序不對（3.11）時，`prepared_valid` 把這列的 `Quality` 改成假、開高低收改成 NaN，再交給分價量帶、`technical-daily.v1`、資格規則與 `Bars`，所以每個訊號看到的是同一個缺價日；原始欄（`RawClose`、`VolumeLots`）照讀到的留著，和其他非有效列一樣。不中止整個計算，每檔計數 `quality_true_bad_ohlc`；有任何一列時，WP2 開始前要經審查決定處理方式。
 - **4.3 停牌與缺價。** WP1 把所有非有效日記成缺價；停牌與缺價的區分只影響結果的計數，留給 WP2。
 - **4.4 `liq`。** 用資格條件的前 20 日平均原始成交額（`daily_qualification` 以千元為單位）乘 1000，再取 `log(1 + x)`。
 - **4.5 獨立旗標。** 旗標 A 在 A1、A2、A3 時算 1；旗標 S 只有 `S` 算 1（`S_in_band` 算 0）；旗標 R 是 `R` 算 1。
+- **4.7 一個世代與執行身份。** 研究從 probe 到 WP2 只讀一個世代：第一次執行 hold（`ma-bull-terrain`），之後的執行都不 release，已 hold 別的世代就停止；只有 `release --study-done` 釋放。`full` 接著跑時，scratch run 的身份（世代、截止日、commit、程式檔 SHA-256、母體、產業對照 SHA-256）必須完全相同，每檔的 tally 行也帶著身份；只有 parquet 與同身份 tally 都在的檔才跳過。工作目錄有未 commit 的追蹤檔變更時不執行。
 - **4.6 子群的讀取。** 產業用 producer `symbol_meta.sqlite` 的 `industry_category`（現在的分類，唯讀，讀取中檔案變動就報錯）；大盤用同一世代 0050 的 `reference_factor_adjusted` 收盤，`Quality` 為真且收盤為正才算有效；0050 沒有任何有效列就停止。

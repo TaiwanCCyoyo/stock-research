@@ -111,6 +111,35 @@ def test_quality_row_with_bad_ohlc_is_missing_and_counted() -> None:
     assert tally["quality_true_bad_ohlc"] == 1
 
 
+@pytest.mark.parametrize("column, delta", [("Open", +5.0), ("Close", +5.0)])
+def test_a_quality_row_with_bad_ohlc_is_missing_for_every_consumer(column: str, delta: float) -> None:
+    """Open above High, or High below Close, with every other value valid: one missing day for all."""
+    reference = _stock(seed=5)
+    day = 500
+    reference.iloc[day, reference.columns.get_loc(column)] = reference["High"].iloc[day] + delta
+    masked, removed = wp1.prepared_valid(reference)
+    assert removed == 1 and not bool(masked["Quality"].iloc[day])
+    bars, _ = wp1.stock_bars(reference)
+    assert not bars.valid[day] and bars.valid[day - 1]
+    # volume-by-price: every 120-day profile that contains the day is unknown
+    volume = vbp.StockBars.from_prepared(masked, pd.Series(1.0, index=reference.index))
+    assert volume.profile(day + 1) is None and volume.profile(day + vbp.WINDOW) is None
+    assert volume.profile(day + vbp.WINDOW + 1) is not None
+    unmasked = vbp.StockBars.from_prepared(reference, pd.Series(1.0, index=reference.index))
+    if column == "Open":  # the volume-by-price reader alone does not check the open
+        assert unmasked.profile(day + 1) is not None
+    # eligibility: the day breaks the 60 consecutive valid rows
+    eligible = wp1.daily_qualification(masked, ordinary_reference=True)["base_eligible"].to_numpy(dtype=bool)
+    assert not eligible[day : day + 60].any() and eligible[day + 60]
+    # technical averages and W2 see the same missing day
+    daily, _ = tech.compute_technical("9999", masked)
+    assert math.isnan(float(daily["SMA5"].iloc[day]))
+    shares = volume.shares
+    assert mbt.w2(shares, np.isfinite(shares), day + 10) is None
+    _, tally = _rows(reference)
+    assert tally["quality_true_bad_ohlc"] == 1 and tally["valid_rows"] == len(reference) - 1
+
+
 def test_unclassified_industry_is_unknown() -> None:
     events, _ = _rows(_stock(), industry="未分類")
     assert bool(events["electronics"].eq(-1).all())
