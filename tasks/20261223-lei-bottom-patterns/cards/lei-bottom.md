@@ -16,7 +16,7 @@
 | WP1 要報的計數               | `lei_bottom_counts_v1.summarize`                                                                                                             | 否             |
 | 生效條件（WP1 開跑前三件事） | `lei_bottom_run_v1.registration_evidence`                                                                                                    | 否             |
 | V0 第二道門                  | `lei_bottom_run_v1.open_outcomes` 核對曝光事件後給 `OutcomePermit`；`lei_bottom_outcomes_v1.label_stock` 沒有它就拒絕執行                    | **是**         |
-| V0 第一步只出未知率          | `lei_bottom_outcomes_v1.first_step`、`lei_bottom_scoring_v1.unknown_gate`                                                                    | **是**         |
+| V0 第一步只出未知率          | `lei_bottom_outcomes_v1.first_step`、`may_compare`、`lei_bottom_scoring_v1.unknown_gate` | **是**         |
 | V3 主結果                    | `lei_bottom_v1.race`                                                                                                                         | **是**         |
 | V3、V4、V5 估計與判定        | `lei_bottom_scoring_v1`：`Sample`、`weights`、`raw_shares`、`evaluate`、`judge`、`headline`、`main_pair_sensitivities`、`adjusted_difference` | **是**         |
 | V6 分組差                    | `interaction`、`judge_interactions`                                                                                                          | **是**         |
@@ -34,18 +34,18 @@ WP1 只能用「否」的函式。WP2 的執行程式和手冊另開 PR，等 WP
 | 事件     | `test_cooldown_needs_more_than_120_…`、`test_w_is_true_when_either_…`；`test_lei_bottom_counts_v1.py::test_both_w_columns_…`                   |
 | 對照     | `test_controls_are_the_same_day_…`、`test_equal_distances_…`、`test_the_caliper_edge_…`、`test_a_changed_future_…`、`test_same_stock_controls_…` |
 | 估計     | `test_every_number_of_the_hand_example`、`test_no_effect_is_rarely_called_…`、`test_a_bootstrap_round_…`                                        |
-| 未知率   | `test_the_unknown_gate_keeps_the_original_weights_…`、`test_dropping_or_reweighting_…`                                                          |
+| 未知率   | `test_the_unknown_gate_keeps_the_original_weights_…`、`test_dropping_or_reweighting_…`、`test_repeated_true_days_…` |
 | 頭條     | `test_more_of_the_decided_can_mean_fewer_of_all`（30／10／60 對 40／40／20）、`test_overall_shapes`、`test_wording_follows_…`                   |
 | 可比     | `test_a_flat_input_…`、`test_comparability_edges`                                                                                              |
 | 分組     | `test_the_interaction_tests_…`、`test_eight_differences_share_one_holm_family`                                                                 |
 | 判定     | `test_each_verdict`、`test_an_undeterminable_item_keeps_its_place_in_holm`                                                                     |
-| 執行順序 | `test_wp1_starts_only_with_…`、`test_outcomes_open_only_after_the_exposure_is_committed`、`test_labels_stay_closed_without_a_permit`            |
+| 執行順序 | `test_wp1_starts_only_with_…`、`test_outcomes_open_only_after_the_exposure_is_committed`、`test_labels_stay_closed_without_a_permit`、`test_a_closed_comparison_computes_nothing_…`、`test_one_main_comparison_over_the_limit_…` |
 
 ## 3. 程式才碰到的細節（代理預設）
 
 - **3.1 有效日只有一張表。** 還原價的收盤可能因為四捨五入比最高價多一點點（相對 1e-9 以內），研究的有效日容許，偵測器自己的檢查不容許。程式把那天的最高或最低價放寬到開盤或收盤，兩邊的有效日就相同；放寬幾列會計數（`widened_high_low`）。兩邊仍不同就停止。
 - **3.2 S8 的「沒有訊號」也要能證明。** t0−20..t0 這 21 天，B 和 W 每天都要是已證明的 0；有一天未知就不能當 S8 的對照。
-- **3.3 對照側的未知率。** 形狀：當天 B、W（A 族再加該欄）任一個未知的合格股票日 ÷ 全部合格股票日。配對變數、產業、ATR：已證明沒有訊號的合格股票日裡，缺任何一項的比例。兩者都算整個樣本期，不只算有事件的日子。
+- **3.3 對照側的未知率。** 形狀：當天 B、W（A 族再加該欄）任一個未知的合格股票日 ÷ 全部合格股票日。配對變數、產業、ATR：已證明沒有訊號的合格股票日裡，缺任何一項的比例。兩者都算整個樣本期，不只算有事件的日子。事件側的配對變數用冷卻後的事件（mission V5）。
 - **3.4 配不到的比例。** 分母是有進到配對那一步的事件（ATR、配對變數、產業都已知），不含先前就排除的。
 - **3.5 標準差。** 可比檢查用事件的母體標準差（除以 n）。
 - **3.6 S3 遇到再也沒有價格。** 跳過缺價之後一直沒碰到線，記未決，包括中途下市的。
@@ -55,10 +55,18 @@ WP1 只能用「否」的函式。WP2 的執行程式和手冊另開 PR，等 WP
 - **3.10 到達天數**的分位數用原始權重；**超額的區間**重抽事件的股票與年份。
 - **3.11 0050 沒有有效開盤的單筆**記 `not_comparable`，仍列入淨報酬，不列入超額。
 
-## 4. 請審查者定的一點
+- **3.12 關掉的比較什麼都不算。** 未知超過 10% 或不可比的項目，在讀任何結果之前就回一筆占位：`p = 1`、`closed` 寫原因，沒有估計、區間，也沒有先漲與先跌的筆數。主比較關掉時，S1–S6、S9、S11 一起關；I 族任一格關掉，那一項就關掉。
+- **3.13 0 筆也出報表。** 某一種比較一筆事件都沒有時，照樣列出 0、`not_comparable`、筆數不足；沒有分母的比例記空值，不算通過，也不算「超過 10%」。
+- **3.14 續跑**：一檔要兩個檔（`<code>.parquet`、`<code>.events.parquet`）都在，而且完成紀錄帶著同一個身份，才算做完。檔案先寫暫存檔再改名，所以存在就是完整的；不另記中間檔的 SHA-256（專案規則是只雜湊最終結果）。
 
-**一種型態的未知率超過 10%，另一種沒有，另一種要不要照算？** V5 寫「任何一格超過 10% 就停：不算漲跌差距」，V4 又寫「其中一項判定不了時，另一項照樣用 2 項的 Holm」，照字面兩句可以有不同做法。
+## 4. 一種型態未知超過 10% 時（已定案）
 
-反例：底部 2B 事件側未知 12%，W 底兩側都 3%。讀法甲：全部停住，兩項都不算。讀法乙：先停下來查原因、回報；確認原因不影響 W 底後，2B 記「判定不了」（p 當 1），W 底照算，族仍是 2 項。
+審查時定案採「先停、查明、只解鎖無關的另一種」（[Jean 審查](https://github.com/TaiwanCCyoyo/stock-research/pull/220#issuecomment-7962964172)，規則寫在 mission V5）。反例：底部 2B 事件側未知 12%，W 底兩側都 3%。
 
-程式目前只做兩種讀法都需要的部分：`first_step` 的 `stop` 列出超過的主比較，差距一律不算；判定函式遇到沒過門檻的項目回「判定不了」，並保留它在 Holm 的位置。WP2 的執行程式要照哪一種，請審查時定。建議乙。
+| 時點                   | 底部 2B（P1）                     | W 底（P2）               |
+| ---------------------- | --------------------------------- | ------------------------ |
+| 第一步剛算完           | 不算差距                          | 也不算，等查明           |
+| 查證紀錄經審查同意無關 | 判定不了，p = 1；敏感度也不算     | 照算，Holm 仍是 2 項     |
+| 原因是兩者共同的       | 判定不了                          | 不解鎖，回報             |
+
+程式是 `lei_bottom_outcomes_v1.may_compare(step, name, independence_record)`：`independence_record` 要是本專案 PR 或 issue 的留言連結，沒有就一律不開。A 族與 O20 只看自己的門檻；OMA 用主比較的配對，跟著主比較。WP2 的執行程式必須先問它，再呼叫 `evaluate`。

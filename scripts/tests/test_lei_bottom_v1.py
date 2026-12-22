@@ -330,6 +330,49 @@ def test_the_adjusted_estimate_equals_the_plain_one_without_imbalance_and_remove
     assert sc.adjusted_difference(s, *weights) == pytest.approx(0.0, abs=0.02)
 
 
+def _untouched(*_: Any) -> float:
+    raise AssertionError("a closed comparison must not read an outcome")
+
+
+CLOSED = [
+    ("comparable", False, ["unknown_over_limit"]),
+    ("not_comparable", True, ["not_comparable"]),
+    ("not_comparable", False, ["unknown_over_limit", "not_comparable"]),
+]
+
+
+@pytest.mark.parametrize(("comparability", "passes", "reasons"), CLOSED)
+def test_a_closed_comparison_computes_nothing_and_keeps_its_holm_place(
+    comparability: str, passes: bool, reasons: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    tables = _tables(HAND)
+    s = sc.Sample.build(*tables)
+    for name in ("weights", "bootstrap", "minimum", "sides"):
+        monkeypatch.setattr(sc, name, _untouched)
+    item = sc.evaluate(s, _untouched, comparability=comparability, unknown_passes=passes, score=sc.DECIDED)
+    assert item == {"determinable": False, "enough_rounds": False, "p": 1.0, "closed": reasons}
+    monkeypatch.setattr(sc.Sample, "build", _untouched)
+    every = sc.main_pair_sensitivities(*tables, comparability=comparability, unknown_passes=passes)
+    assert set(every) == {"S1", "S2", "S3", "S4", "S5", "S6", "S9", "S11"} and all(v == item for v in every.values())
+    judged = sc.judge({"P1": item, "P2": _item(p=0.024)})
+    assert judged["P1"]["verdict"] == "undeterminable" and judged["P2"]["verdict"] == "helpful"
+    assert sc.judge({"P1": item, "P2": _item(p=0.03)})["P2"]["verdict"] == "no_difference"  # still a family of two
+
+
+@pytest.mark.parametrize(
+    ("comparability", "passes"), [(("comparable",) * 2, (True, False)), (("comparable",) * 2, (False, True)), (("limited", "not_comparable"), (True, True))]
+)
+def test_one_closed_cell_closes_an_interaction_before_any_outcome(comparability: Any, passes: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    s = sc.Sample.build(*_tables(HAND))
+    for name in ("weights", "bootstrap", "minimum", "difference"):
+        monkeypatch.setattr(sc, name, _untouched)
+    item = sc.interaction(s, np.array([True, False, True]), comparability=comparability, unknown_passes=passes)
+    assert item["p"] == 1.0 and not item["determinable"] and set(item) == {"determinable", "enough_rounds", "p", "closed"}
+    assert sc.judge_interactions({"I1": item})["I1"]["verdict"] == "undeterminable"
+    with pytest.raises(ValueError, match="one answer per cell"):
+        sc.interaction(s, np.array([True, False, True]), comparability=("comparable",), unknown_passes=(True,))
+
+
 def test_unknown_controls_only_reweigh_their_own_group() -> None:
     s = sc.Sample.build(*_tables([(UP, [UP, UNKNOWN, UNKNOWN]), (DOWN, [DOWN, DOWN, DOWN])]))
     _, pair = sc.weights(s)
@@ -364,13 +407,12 @@ def test_sensitivities_change_only_what_they_name() -> None:
         frame["full"] = frame["kind"] != UNKNOWN
         frame["half"] = 0
     pairs.loc[0, "full"] = False
-    out = sc.main_pair_sensitivities(events, pairs, comparability="comparable", unknown_passes=False, rounds=20)
+    out = sc.main_pair_sensitivities(events, pairs, comparability="comparable", unknown_passes=True, rounds=20)
     assert set(out) == {"S1", "S2", "S3", "S4", "S5", "S6", "S9", "S11"}
     assert out["S5"]["event_share"] == pytest.approx(1 / 3) and out["S6"]["event_share"] == pytest.approx(2 / 3)
     assert out["S5"]["control_share"] > out["S6"]["control_share"]
     assert out["S3"]["event_share"] == pytest.approx(2 / 3)
     assert out["S4"]["control_share"] == pytest.approx((1 / 3) / (1 + 2 / 3))  # group one keeps its DOWN control only
-    assert not out["S2"]["determinable"]  # the 10% gate still holds for a sensitivity that drops the unknown rows
 
 
 # --- minimum sample, verdicts and headline (V4) ----------------------------------------------------------------------------------
@@ -477,16 +519,14 @@ def test_the_interaction_tests_the_difference_in_differences() -> None:
     events["t0"] = np.arange(len(events))
     pairs = pd.concat([on[1], off[1].assign(event_id=off[1]["event_id"] + 1500, code="X" + off[1]["code"])], ignore_index=True)
     s = sc.Sample.build(events, pairs)
-    item = sc.interaction(s, np.arange(3000) < 1500, comparability=("comparable", "comparable"), unknown_passes=True, rounds=200)
+    item = sc.interaction(s, np.arange(3000) < 1500, comparability=("comparable", "limited"), unknown_passes=(True, True), rounds=200)
     assert item["estimate"] == pytest.approx(item["cells"]["on"]["estimate"] - item["cells"]["off"]["estimate"])
     assert item["estimate"] == pytest.approx(0.15, abs=0.05) and item["determinable"]
     judged = sc.judge_interactions({"I1": item, **{f"I{k}": UNSURE for k in range(2, 9)}})
     assert judged["I1"]["verdict"] == "better" and judged["I1"]["confirmation_candidate"]
-    mirrored = sc.interaction(s, np.arange(3000) >= 1500, comparability=("comparable", "comparable"), unknown_passes=True, rounds=200)
+    mirrored = sc.interaction(s, np.arange(3000) >= 1500, comparability=("comparable", "limited"), unknown_passes=(True, True), rounds=200)
     assert mirrored["estimate"] == pytest.approx(-item["estimate"])
     assert sc.judge_interactions({"I1": mirrored})["I1"]["verdict"] == "worse"
-    blocked = sc.interaction(s, np.arange(3000) < 1500, comparability=("comparable", "not_comparable"), unknown_passes=True, rounds=5)
-    assert not blocked["determinable"]
 
 
 def test_eight_differences_share_one_holm_family() -> None:

@@ -251,7 +251,8 @@ def unknown_gate(events: pd.DataFrame, pairs: pd.DataFrame) -> dict[str, Any]:
     """Denominators and unknown rates on WP1's fixed pairs and original weights, before anything is dropped.
 
     The answer never says how many outcomes were up, down or undecided, nor any difference. `stop` is true
-    when either side passes 10%: report the reasons first, no difference may be computed.
+    when either side is over 10%: report the reasons first, no difference may be computed. A side without
+    any row has no rate: it neither passes nor stops, and the minimum sample already rules it out.
     """
     report: dict[str, Any] = {}
     year_of = events.set_index("event_id")["year"]
@@ -274,19 +275,35 @@ def unknown_gate(events: pd.DataFrame, pairs: pd.DataFrame) -> dict[str, Any]:
             "unknown_weight_by_reason": {name: float(weight[unknown & (frame["reason"] == name).to_numpy()].sum()) for name in lei.UNKNOWN_REASONS},
             "unknown_rate_by_year": {int(y): float(weight[unknown & (year == y)].sum() / weight[year == y].sum()) for y in np.unique(year)},
         }
-    report["stop"] = not (report["event"]["passes"] and report["control"]["passes"])
+    report["passes"] = bool(report["event"]["passes"] and report["control"]["passes"])
+    report["stop"] = any(report[side]["unknown_rate"] > lei.MAX_UNKNOWN + EPS for side in ("event", "control"))
     return report
 
 
 # --- one comparison and the verdicts (V4) ----------------------------------------------------------------------------
 
 
+COMPARABILITY = ("comparable", "limited", "not_comparable")
+
+
+def _closed(comparability: Sequence[str], unknown_passes: Sequence[bool]) -> dict[str, Any] | None:
+    """The answer of a comparison V2 or V5 closes: no estimate, interval or outcome count, only why; p = 1 keeps its Holm place."""
+    if set(comparability) - set(COMPARABILITY):
+        raise ValueError(comparability)
+    reasons = [name for name, bad in (("unknown_over_limit", not all(unknown_passes)), ("not_comparable", "not_comparable" in comparability)) if bad]
+    return {"determinable": False, "enough_rounds": False, "p": 1.0, "closed": reasons} if reasons else None
+
+
 def evaluate(
     s: Sample, estimator: Estimator, *, comparability: str, unknown_passes: bool, rounds: int = ROUNDS, seed: int = SEED, score: Score | None = None
 ) -> dict[str, Any]:
-    """Estimate, halves, 97.5% interval, p and minimum sample of one comparison; `judge` adds the verdict."""
-    if comparability not in ("comparable", "limited", "not_comparable"):
-        raise ValueError(comparability)
+    """Estimate, halves, 97.5% interval, p and minimum sample of one comparison; `judge` adds the verdict.
+
+    A comparison over the unknown limit or not comparable is closed before anything reads an outcome.
+    """
+    closed = _closed((comparability,), (unknown_passes,))
+    if closed is not None:
+        return closed
 
     def value(stock: _Ints | None = None, block: _Ints | None = None, keep: _Bools | None = None) -> float:
         return estimator(s, *weights(s, stock, block, keep))
@@ -303,9 +320,8 @@ def evaluate(
         "valid_rounds": draws.valid,
         "enough_rounds": draws.enough,
         "comparability": comparability,
-        "unknown_passes": unknown_passes,
         "minimum": counts,
-        "determinable": bool(_enough(counts) and comparability != "not_comparable" and unknown_passes),
+        "determinable": _enough(counts),
     }
     if score is not None:
         record["event_share"], record["control_share"] = sides(s, score, *weights(s))
@@ -353,7 +369,7 @@ def helpful_sentence(name: str, s2: Mapping[str, Any]) -> str:
     """The only two wordings V4 allows for a helpful main comparison; its S2 decides which."""
     if s2["verdict"] == "helpful":
         return f"{PATTERN_NAMES[name]}：比較常先漲"
-    whole = "未確認整體優勢" if s2["estimate"] > 0 else "整體先達上線未見優勢"
+    whole = "未確認整體優勢" if s2.get("estimate", math.nan) > 0 else "整體先達上線未見優勢"
     return f"{PATTERN_NAMES[name]}：已分出勝負的方向偏多；{whole}"
 
 
@@ -383,46 +399,61 @@ def headline(
 # --- sensitivities on the main pairs (V5) -------------------------------------------------------------------------------
 
 
+MAIN_PAIR_ITEMS = ("S1", "S2", "S3", "S4", "S5", "S6", "S9", "S11")
+
+
 def main_pair_sensitivities(
     events: pd.DataFrame, pairs: pd.DataFrame, *, comparability: str, unknown_passes: bool, rounds: int = ROUNDS, seed: int = SEED
 ) -> dict[str, dict[str, Any]]:
     """S1-S6, S9 and S11 of one main comparison, on its fixed pairs. `judge` each item over both comparisons.
 
     Needs `kind_skip` (S3) and `full` (S4: all 120 days valid) in both tables and `half` (S11) in events.
-    S7, S8 and S10 have their own pairs: call `evaluate` on those with `DECIDED`.
+    S7, S8 and S10 have their own pairs: call `evaluate` on those with `DECIDED`. A main comparison that is
+    closed closes all of these too: S3, S5 and S6 count no unknown, but may not bring it back.
     """
+    closed = _closed((comparability,), (unknown_passes,))
+    if closed is not None:
+        return {name: dict(closed) for name in MAIN_PAIR_ITEMS}
     base = Sample.build(events, pairs)
     skip = Sample.build(events.assign(kind=events["kind_skip"]), pairs.assign(kind=pairs["kind_skip"]))
     complete = [f.assign(kind=np.where(f["full"], f["kind"], UNKNOWN)) for f in (events, pairs)]
     full = Sample.build(complete[0], complete[1])
     half = Sample.build(events, pairs, half_year_blocks=True)
-    cases: dict[str, tuple[Sample, Estimator, Score | None, bool]] = {
-        "S1": (base, difference(HALF_UNDECIDED), HALF_UNDECIDED, unknown_passes),
-        "S2": (base, difference(ALL_KNOWN), ALL_KNOWN, unknown_passes),
-        "S3": (skip, difference(DECIDED), DECIDED, True),
-        "S4": (full, difference(DECIDED), DECIDED, unknown_passes),
-        "S5": (base.recode({UNKNOWN: DOWN}, {UNKNOWN: UP}), difference(DECIDED), DECIDED, True),
-        "S6": (base.recode({UNKNOWN: UP}, {UNKNOWN: DOWN}), difference(DECIDED), DECIDED, True),
-        "S9": (base, adjusted_difference, None, unknown_passes),
-        "S11": (half, difference(DECIDED), DECIDED, unknown_passes),
+    cases: dict[str, tuple[Sample, Estimator, Score | None]] = {
+        "S1": (base, difference(HALF_UNDECIDED), HALF_UNDECIDED),
+        "S2": (base, difference(ALL_KNOWN), ALL_KNOWN),
+        "S3": (skip, difference(DECIDED), DECIDED),
+        "S4": (full, difference(DECIDED), DECIDED),
+        "S5": (base.recode({UNKNOWN: DOWN}, {UNKNOWN: UP}), difference(DECIDED), DECIDED),
+        "S6": (base.recode({UNKNOWN: UP}, {UNKNOWN: DOWN}), difference(DECIDED), DECIDED),
+        "S9": (base, adjusted_difference, None),
+        "S11": (half, difference(DECIDED), DECIDED),
     }
     return {
-        name: evaluate(s, estimator, comparability=comparability, unknown_passes=ok, rounds=rounds, seed=seed, score=score)
-        for name, (s, estimator, score, ok) in cases.items()
+        name: evaluate(s, estimator, comparability=comparability, unknown_passes=True, rounds=rounds, seed=seed, score=score)
+        for name, (s, estimator, score) in cases.items()
     }
 
 
 # --- subgroup differences (V6 I family) -----------------------------------------------------------------------------------
 
 
-def interaction(s: Sample, condition: _Bools, *, comparability: Sequence[str], unknown_passes: bool, rounds: int = ROUNDS, seed: int = SEED) -> dict[str, Any]:
+def interaction(
+    s: Sample, condition: _Bools, *, comparability: Sequence[str], unknown_passes: Sequence[bool], rounds: int = ROUNDS, seed: int = SEED
+) -> dict[str, Any]:
     """Difference in differences: the main estimate where the event's condition is 1, minus where it is 0.
 
-    `comparability` holds the answer of each of the two cells. The Holm family and the verdict use the p of
+    `comparability` and `unknown_passes` hold the answers of the two cells (condition 1, then 0), each checked
+    on its own; one closed cell closes the item before anything reads an outcome. The Holm family and the verdict use the p of
     this difference; the cells' own intervals only describe the cells.
     """
     if len(condition) != len(s.e_kind):
         raise ValueError("one condition per event")
+    if len(comparability) != 2 or len(unknown_passes) != 2:
+        raise ValueError("comparability and unknown_passes need one answer per cell")
+    closed = _closed(comparability, unknown_passes)
+    if closed is not None:
+        return closed
     estimator = difference(DECIDED)
 
     def cell(on: bool, stock: _Ints | None, block: _Ints | None, half: _Bools | None = None) -> float:
@@ -449,7 +480,7 @@ def interaction(s: Sample, condition: _Bools, *, comparability: Sequence[str], u
             n: {"estimate": cell(on, None, None), "low": summary[n].low, "high": summary[n].high, "minimum": counts[n]}
             for n, on in (("on", True), ("off", False))
         },
-        "determinable": bool(all(_enough(c) for c in counts.values()) and "not_comparable" not in comparability and unknown_passes),
+        "determinable": all(_enough(c) for c in counts.values()),
     }
 
 

@@ -58,6 +58,7 @@ WORKER_COUNTS = (1, 2, 4)
 MEMORY_SHARE = 0.5
 HOLD_CHECK_EVERY = 100
 LOG_EVERY = 50
+STOCK_FILES = (".parquet", ".events.parquet")  # both must exist for a stock to count as done
 REFERENCE, PERMANENT = "reference_factor_adjusted", "permanent_adjusted"
 
 
@@ -191,9 +192,7 @@ def _pool(directory: Path, codes: Sequence[str]) -> tuple[pd.DataFrame, pd.DataF
     """(ranked panel, events, status, pairs) of every stock file in `directory`."""
     ranked = wp1.add_ranks(pd.concat([pd.read_parquet(directory / f"{code}.parquet") for code in codes], ignore_index=True))
     found = [f for code in codes if len(f := pd.read_parquet(directory / f"{code}.events.parquet"))]
-    if not found:
-        raise SystemExit("no event in any stock")
-    events = wp1.number_events(pd.concat(found, ignore_index=True), ranked)
+    events = wp1.number_events(pd.concat(found, ignore_index=True) if found else wp1.empty_events(), ranked)
     status, pairs = wp1.match(ranked, events)
     return ranked, events, status, pairs
 
@@ -273,7 +272,7 @@ def run_probe(args: argparse.Namespace) -> dict[str, Any]:
             if workers == 1:
                 serial = records
             else:
-                for name in (f"{code}{suffix}" for code in s.codes for suffix in (".parquet", ".events.parquet")):
+                for name in (f"{code}{suffix}" for code in s.codes for suffix in STOCK_FILES):
                     assert_frame_equal(pd.read_parquet(run.path / "workers-1" / name), pd.read_parquet(directory / name), check_exact=True)
             tried.append({"workers": workers, "status": "run", "identical_to_serial": True, "wall_seconds": wall,
                           "extrapolated_full_wall_seconds": wall * len(universe) / len(s.codes), **_measurement(records)})  # fmt: skip
@@ -290,7 +289,7 @@ def run_probe(args: argparse.Namespace) -> dict[str, Any]:
             "recommended_extrapolated_full_wall_seconds": fastest["extrapolated_full_wall_seconds"],
             "rank_and_match": pooled,
             "eligible_days": len(ranked),
-            "events": {str(k): int(v) for k, v in events["comparison"].value_counts().items()},
+            "events": {name: int(events["comparison"].eq(name).sum()) for name in wp1.COMPARISONS},
             "matching_status": {str(k): int(v) for k, v in status["status"].value_counts().items()},
             "quality_true_bad_ohlc": sum(int(r["tally"]["quality_true_bad_ohlc"]) for r in serial),
             "suspended_rows": sum(int(r["tally"]["suspended_rows"]) for r in serial),
@@ -316,7 +315,7 @@ def run_full(args: argparse.Namespace) -> dict[str, Any]:
         shared_run.check_resume(run.path, s.identity)
         directory, sink = run.path / "stocks", run.path / "measurements.jsonl"
         directory.mkdir(exist_ok=True)
-        done = shared_run.done_codes(directory, sink, key)
+        done = shared_run.done_codes(directory, sink, key, STOCK_FILES)
         todo = [code for code in s.codes if code not in done]
         LOGGER.info("full: %d codes, %d to do, %d workers, scratch run %s", len(s.codes), len(todo), args.workers, run.path)
         started = resource_sample()

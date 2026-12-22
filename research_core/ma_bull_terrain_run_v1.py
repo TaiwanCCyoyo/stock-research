@@ -98,8 +98,8 @@ def check_resume(run_path: Path, identity: Mapping[str, Any]) -> None:
         raise SystemExit(f"cannot resume {run_path.name}: its identity differs in {differs}; start a new run")
 
 
-def done_codes(directory: Path, sink: Path, key: str) -> set[str]:
-    """Codes whose parquet exists and whose last tally line in `sink` carries `key`."""
+def done_codes(directory: Path, sink: Path, key: str, suffixes: Sequence[str] = (".parquet",)) -> set[str]:
+    """Codes whose files (`<code><suffix>`) all exist and whose last tally line in `sink` carries `key`."""
     if not sink.exists():
         return set()
     latest: dict[str, str | None] = {}
@@ -107,7 +107,7 @@ def done_codes(directory: Path, sink: Path, key: str) -> set[str]:
         if line.strip():
             record = json.loads(line)
             latest[str(record["code"])] = record.get("identity")
-    return {code for code, stamp in latest.items() if stamp == key and (directory / f"{code}.parquet").exists()}
+    return {code for code, stamp in latest.items() if stamp == key and all((directory / f"{code}{suffix}").exists() for suffix in suffixes)}
 
 
 # --- WP2: the exposure comes first, and WP1's files are the inputs ----------------------------------

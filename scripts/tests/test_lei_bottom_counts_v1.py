@@ -247,16 +247,79 @@ def test_quiet_condition_and_variant_matchings_add_their_own_rule() -> None:
 # --- the report -----------------------------------------------------------------------------------------------------
 
 
+def _unknown(panel: pd.DataFrame, events: pd.DataFrame) -> dict[str, Any]:
+    ranked = wp1.add_ranks(panel)
+    status, _ = wp1.match(ranked, wp1.number_events(events, ranked), [m for m in wp1.matchings() if m.name == "P1"])
+    return wp1.unknown_rates(ranked, status)["P1"]
+
+
 def test_shape_unknown_rate_uses_unknown_and_true_days_before_the_cooldown() -> None:
     panel = _panel(list(range(500, 520)), LETTERS)
     for day in range(500, 509):
         _set(panel, "A", day, B=1)
     _set(panel, "B", 510, B=-1)
-    out = wp1.shape_unknowns(wp1.add_ranks(panel))["P1"]
+    events = _events(("P1", "A", 500))
+    out = _unknown(panel, events)
     assert (out["true_days"], out["unknown_days"], out["event_shape"]) == (9, 1, 0.1) and out["passes"]["event_shape"]
-    assert out["control_shape"] == 1 / 160 and out["unknown_share_of_all_days"] == 1 / 160
+    assert out["control_shape"] == 1 / 160 and out["unknown_share_of_all_days"] == 1 / 160 and out["over_limit"] == []
     _set(panel, "B", 511, B=-1)
-    assert not wp1.shape_unknowns(wp1.add_ranks(panel))["P1"]["passes"]["event_shape"]
+    assert _unknown(panel, events)["over_limit"] == ["event_shape"]
+
+
+def test_repeated_true_days_do_not_dilute_the_input_gate() -> None:
+    """Review case: 21 true days, one without its inputs (4.8%), but of the two events left by the cooldown one is excluded."""
+    panel = _panel(list(range(500, 520)), LETTERS)
+    for day in range(500, 520):
+        _set(panel, "A", day, B=1)
+    _set(panel, "B", 500, B=1, ret60=np.nan)
+    out = _unknown(panel, _events(("P1", "A", 500), ("P1", "B", 500)))
+    assert out["event_inputs"] == 0.5 and out["event_inputs_of_true_days"] == 1 / 21 and out["over_limit"] == ["event_inputs"]
+
+
+def _only(events: pd.DataFrame, *comparisons: str) -> pd.DataFrame:
+    kept = events.loc[events["comparison"].isin(comparisons)]
+    return kept[list(wp1.EVENT_COLUMNS)] if len(kept) else wp1.empty_events()
+
+
+@pytest.mark.parametrize("present", [("P2",), ("P1",), ()])
+def test_a_comparison_without_events_still_reports_zeros_and_stays_closed(built: Built, present: tuple[str, ...], tmp_path: Path) -> None:
+    ranked, events, _, _, tallies = built
+    some = wp1.number_events(_only(events, *present), ranked)
+    status, pairs = wp1.match(ranked, some)
+    filled: dict[str, pd.DataFrame] = {"events": built[1], "status": built[2], "pairs": built[3]}
+    for name, frame in (("events", some), ("status", status), ("pairs", pairs)):
+        frame.to_parquet(tmp_path / f"{name}.parquet", index=False)
+        assert list(pd.read_parquet(tmp_path / f"{name}.parquet").columns) == list(frame.columns)
+        assert set(frame.columns) == set(filled[name].columns)
+    counts = wp1.summarize(ranked, some, status, pairs, tallies, CAL)
+    study.write_json(tmp_path / "summary.json", counts)
+    assert set(counts["matchings"]) == {m.name for m in wp1.matchings()}
+    for name in {"P1", "P2"} - set(present):
+        empty = counts["matchings"][name]
+        assert empty["events_after_cooldown"] == 0 == empty["event"]["count"] and empty["comparability"] == "not_comparable"
+        assert counts["stop_before_wp2"][name] == {"unknown_over_10pct": False, "not_comparable": True, "below_minimum": True}
+        assert counts["unknown"][name]["passes"]["event_inputs"] is False  # no denominator, so nothing passes
+    for name in present:
+        assert counts["matchings"][name]["waterfall"] == wp1.summarize(*built, CAL)["matchings"][name]["waterfall"]
+
+
+def test_events_without_any_control_are_reported_as_unmatched() -> None:
+    panel = _panel([500], ["A", "B", "C"])
+    _set(panel, "A", 500, B=1)
+    ranked = wp1.add_ranks(panel)
+    events = wp1.number_events(_events(("P1", "A", 500)), ranked)
+    status, pairs = wp1.match(ranked, events)
+    counts = wp1.summarize(ranked, events, status, pairs, {}, CAL)
+    assert len(pairs) == 0 and counts["matchings"]["P1"]["waterfall"]["unmatched"] == 1
+    assert counts["matchings"]["P1"]["unmatched_share"] == 1 and counts["stop_before_wp2"]["P1"]["not_comparable"]
+
+
+def test_a_stock_that_is_never_eligible_changes_nothing(stocks: dict[str, pd.DataFrame]) -> None:
+    dead = _stock(77).assign(Quality=False)
+    panel, events, tally = _rows("0001", dead)
+    assert len(panel) == 0 == len(events) and tally["last_valid"] == -1 and list(events.columns) == list(wp1.EVENT_COLUMNS)
+    few = {code: stocks[code] for code in CODES[:6]}
+    pd.testing.assert_frame_equal(_build({**few, "0001": dead})[1], _build(few)[1])
 
 
 def test_the_summary_reports_counts_and_no_outcome(built: Built, tmp_path: Path) -> None:
@@ -305,13 +368,35 @@ def test_labels_cover_every_pair_once_and_the_first_step_shows_only_unknown_rate
     step = wp2.first_step(labels, events, pairs, status, [m.name for m in wp1.matchings()])
     text = json.dumps(step)
     assert not any(f'"{word}"' in text for word in ("up", "down", "undecided", "estimate"))
-    assert set(step["gates"]) == {m.name for m in wp1.matchings()} | {"O20:P1", "O20:P2"}
+    cells = {f"{c}:{p}={v}" for c in (*wp1.SHARED_CONDITIONS, *wp1.CONDITIONS) for p in ("P1", "P2") for v in (0, 1)}
+    assert set(step["gates"]) == {m.name for m in wp1.matchings()} | {"O20:P1", "O20:P2"} | cells
+    parts = [step["gates"][f"resistance:P2={v}"]["event"] for v in (0, 1)]
+    assert sum(p["rows"] for p in parts) == step["gates"]["resistance:P2"]["event"]["rows"]
     kept, mine = wp2.attach(labels, events, pairs, status, "P2")
     s = sc.Sample.build(kept, mine)
     item = sc.evaluate(s, sc.difference(sc.DECIDED), comparability="comparable", unknown_passes=True, rounds=20, score=sc.DECIDED)
     assert -1 <= item["estimate"] <= 1 and not item["determinable"]  # far below the minimum sample
     with pytest.raises(ValueError, match="do not cover"):
         wp2.attach(labels.iloc[:5], events, pairs, status, "P2")
+
+
+def _step(**rates: float) -> dict[str, Any]:
+    names = ("P1", "P2", "S7:P1", "S7:P2", "A1", "O20:P1", "support:P1=1", "support:P2=1")
+    over = {name: rates.get(name.replace(":", "_").replace("=1", ""), 0.03) > 0.10 for name in names}
+    return {"gates": {name: {"passes": not bad, "stop": bad} for name, bad in over.items()}, "stop": [n for n in ("P1", "P2") if over[n]]}
+
+
+def test_one_main_comparison_over_the_limit_pauses_all_until_a_reviewed_record() -> None:
+    names = ("P1", "P2", "S7:P1", "S7:P2", "A1", "O20:P1", "support:P1=1", "support:P2=1")
+    assert all(wp2.may_compare(_step(), name) for name in names)
+    step = _step(P1=0.12)  # 2B's event side 12% unknown, W 3% on both sides
+    assert not any(wp2.may_compare(step, name) for name in names)
+    assert not any(wp2.may_compare(step, name, "looked fine to me") for name in names)
+    opened = {name for name in names if wp2.may_compare(step, name, LINK)}
+    assert opened == {"P2", "S7:P2", "A1", "O20:P1", "support:P2=1"}  # nothing brings P1 back
+    assert not wp2.may_compare(_step(A1=0.2), "A1") and wp2.may_compare(_step(A1=0.2), "P1")  # a secondary column closes itself only
+    with pytest.raises(KeyError):
+        wp2.may_compare(step, "P3")
 
 
 def test_labels_stay_closed_without_a_permit() -> None:
@@ -504,9 +589,11 @@ def test_the_runner_probes_counts_and_resumes_to_the_same_files(runner: Any, bui
         return again(job)
 
     runner.stock_job = counted
-    (tmp_path / "scratch" / "full" / "stocks" / f"{CODES[3]}.parquet").unlink()
+    saved = tmp_path / "scratch" / "full" / "stocks"
+    (saved / f"{CODES[3]}.parquet").unlink()
+    (saved / f"{CODES[5]}.events.parquet").unlink()  # either file missing means the stock is not done
     runner.run_full(Namespace(generation="g1", out=tmp_path / "again", workers=1, resume_run="full"))
-    assert calls == [CODES[3]]
+    assert calls == [CODES[3], CODES[5]]
     for name in ("events", "status", "pairs"):
         assert (tmp_path / "again" / f"{name}.parquet").read_bytes() == (tmp_path / "full" / f"{name}.parquet").read_bytes()
     with pytest.raises(SystemExit, match="new or empty"):

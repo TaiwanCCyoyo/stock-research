@@ -229,12 +229,21 @@ def stock_rows(
             for column in scan.subtype_ids
         },
     }
-    return panel, pd.DataFrame(rows, columns=pd.Index(EVENT_COLUMNS)), tally
+    return panel, pd.DataFrame(rows, columns=pd.Index(EVENT_COLUMNS)) if rows else empty_events(), tally
 
 
 EVENT_COLUMNS = (
     "comparison", "code", "t0", "year", "half", "column", "both_w_columns", "failure_price", "lower_price", "neckline", "prior_sessions", "window_start",
 )  # fmt: skip
+
+
+_EVENT_TYPES = {"comparison": object, "code": object, "column": object, "both_w_columns": bool, "failure_price": float, "lower_price": float,
+                "neckline": float, "prior_sessions": float}  # fmt: skip
+
+
+def empty_events() -> pd.DataFrame:
+    """The event table without a row, with the types a filled one has."""
+    return pd.DataFrame({name: pd.Series(dtype=_EVENT_TYPES.get(name, np.int64)) for name in EVENT_COLUMNS})
 
 
 def _reasons(source: DetectorScan, w: DetectorScan, in_sample: _Bools) -> dict[str, dict[str, int]]:
@@ -358,7 +367,9 @@ def match(ranked: pd.DataFrame, events: pd.DataFrame, wanted: Sequence[Matching]
     pairs = pd.DataFrame({name: np.concatenate([np.empty(0, dtype=kinds[name]), *values]) for name, values in parts.items()})
     rows = pairs.pop("row").to_numpy(dtype=np.int64)
     kept = ranked[["code", "t", "year", "atr0", *RANKS, *DESCRIBED]].take(rows).reset_index(drop=True)
-    return pd.DataFrame(statuses, columns=pd.Index(["matching", "event_id", "status", "in_caliper"])), pd.concat([pairs, kept], axis=1)
+    kinds = {"matching": object, "event_id": np.int64, "status": object, "in_caliper": np.int64}
+    table = pd.DataFrame(statuses) if statuses else pd.DataFrame({name: pd.Series(dtype=kind) for name, kind in kinds.items()})
+    return table, pd.concat([pairs, kept], axis=1)
 
 
 def number_events(events: pd.DataFrame, ranked: pd.DataFrame) -> pd.DataFrame:
@@ -380,8 +391,15 @@ def _rate(part: float, whole: float) -> float:
     return part / whole if whole else math.nan
 
 
-def shape_unknowns(ranked: pd.DataFrame) -> dict[str, Any]:
-    """V5's shape and input gates per comparison: event side unknown / (unknown + true days), control side unknown / eligible days."""
+def unknown_rates(ranked: pd.DataFrame, status: pd.DataFrame) -> dict[str, Any]:
+    """V5's shape and input gates per comparison.
+
+    - shape, before the cooldown: event side unknown / (unknown + true days), control side unknown / eligible days;
+    - inputs: event side the events after the cooldown that ATR, a matching input or the industry excludes
+      / all events after the cooldown; control side the proven days without a signal that lack one.
+    `event_inputs_of_true_days` is the same share over every true day, shown beside the gate only: repeated
+    true days of one stock could dilute it. A rate without a denominator is unknown and passes nothing.
+    """
     b, w = ranked["B"].to_numpy(), ranked["W"].to_numpy()
     known, years = ranked["known"].to_numpy(dtype=bool), ranked["year"].to_numpy()
     out: dict[str, Any] = {}
@@ -391,14 +409,17 @@ def shape_unknowns(ranked: pd.DataFrame) -> dict[str, Any]:
         any_unknown = (b == -1) | (w == -1) | unknown
         zero = (b == 0) & (w == 0) & (state == 0)
         event_rate, control_rate = _rate(unknown.sum(), unknown.sum() + true.sum()), _rate(any_unknown.sum(), len(state))
-        inputs = {"event": _rate((true & ~known).sum(), true.sum()), "control": _rate((zero & ~known).sum(), zero.sum())}
+        flow = status.loc[status["matching"].eq(name), "status"]
+        inputs = {"event": _rate(int(flow.isin(("atr", "matching_input")).sum()), len(flow)), "control": _rate((zero & ~known).sum(), zero.sum())}
         rates = {"event_shape": event_rate, "control_shape": control_rate, "event_inputs": inputs["event"], "control_inputs": inputs["control"]}
         out[name] = {
             "true_days": int(true.sum()),
             "unknown_days": int(unknown.sum()),
             "eligible_days": len(state),
             "unknown_share_of_all_days": _rate(unknown.sum(), len(state)),  # shown beside the gate, never used to pass it
+            "event_inputs_of_true_days": _rate((true & ~known).sum(), true.sum()),
             **rates,
+            "over_limit": [k for k, v in rates.items() if v > lei.MAX_UNKNOWN + lei.EPS],
             "passes": {k: bool(v <= lei.MAX_UNKNOWN + lei.EPS) for k, v in rates.items()},
             "event_shape_by_year": {int(y): _rate((unknown & (years == y)).sum(), ((unknown | true) & (years == y)).sum()) for y in np.unique(years)},
         }
@@ -462,11 +483,11 @@ def summarize(
         found = grouped_pairs.get(matching)
         return pairs.head(0) if found is None else found
 
-    for name, part in status.groupby("matching", sort=False):
-        quality[str(name)] = matching_quality(str(name), events, part, pairs_of(str(name)))
+    for m in matchings():  # a comparison without any event still reports zeros and stays closed
+        quality[m.name] = matching_quality(m.name, events, status.loc[status["matching"].eq(m.name)], pairs_of(m.name))
     last = len(calendar) - 1
     finals = [int(t["last_valid"]) for t in tallies.values()]
-    unknown = shape_unknowns(ranked)
+    unknown = unknown_rates(ranked, status)
 
     def total(key: str) -> dict[str, int]:
         names = sorted({n for t in tallies.values() for n in t[key]})
@@ -485,7 +506,7 @@ def summarize(
             condition_cells[f"{condition}:{main}"] = _cells(condition, events, status, pairs_of(matching), matching)
     stop = {
         name: {
-            "unknown_over_10pct": not all(unknown[name]["passes"].values()),
+            "unknown_over_10pct": bool(unknown[name]["over_limit"]),
             "not_comparable": quality[name]["comparability"] == "not_comparable",
             "below_minimum": not (quality[name]["event"]["enough"] and quality[name]["control"]["enough"]),
         }

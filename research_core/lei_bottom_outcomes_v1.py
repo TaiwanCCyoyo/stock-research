@@ -7,7 +7,7 @@ differences (`lei_bottom_scoring_v1`) read the same table afterwards and never r
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from typing import Any
 
 import pandas as pd
@@ -15,7 +15,7 @@ import pandas as pd
 from research_core import lei_bottom_scoring_v1 as scoring
 from research_core import lei_bottom_v1 as lei
 from research_core import ma_bull_terrain_v1 as mbt
-from research_core.lei_bottom_run_v1 import OutcomePermit
+from research_core.lei_bottom_run_v1 import CONFIRMATION_LINK, OutcomePermit
 
 DEFINITION_ID = f"{lei.DEFINITION_ID}/wp2-labels"
 OMA_KINDS = {"up": lei.UP, "down": lei.DOWN, "undecided": lei.UNDECIDED, "stopped": lei.UNDECIDED}
@@ -65,18 +65,47 @@ def attach(labels: pd.DataFrame, events: pd.DataFrame, pairs: pd.DataFrame, stat
     return kept, mine
 
 
-def first_step(labels: pd.DataFrame, events: pd.DataFrame, pairs: pd.DataFrame, status: pd.DataFrame, matchings: Sequence[str]) -> dict[str, Any]:
-    """V0 gate 2's only output: unknown rates of every matching (and of O20), never how the known ones ended.
+MAIN = ("P1", "P2")
+# I family: the condition column and whether it uses the main pairs or its own (`resistance:P1`, ...).
+CELL_CONDITIONS = {"electronics": False, "market_up": False, "resistance": True, "support": True}
 
-    `stop` lists the main comparisons over 10%: report the reasons before any difference is computed. The
-    others only close their own column.
+
+def first_step(labels: pd.DataFrame, events: pd.DataFrame, pairs: pd.DataFrame, status: pd.DataFrame, matchings: Sequence[str]) -> dict[str, Any]:
+    """V0 gate 2's only output: unknown rates of every matching, of O20 and of every I-family cell, never how the known ones ended.
+
+    `stop` lists the main comparisons over 10%. While it holds a name, `may_compare` closes everything until
+    a reviewed record says the cause does not touch the rest.
     """
     gates: dict[str, Any] = {}
     for name in matchings:
         kept, mine = attach(labels, events, pairs, status, name)
         gates[name] = scoring.unknown_gate(kept, mine)
-        if name in ("P1", "P2"):
-            short = [f.assign(kind=f["kind20"], reason=f["reason20"]) for f in (kept, mine)]
-            gates[f"O20:{name}"] = scoring.unknown_gate(*short)
-    main = [name for name in ("P1", "P2") if name in gates]
-    return {"definition": DEFINITION_ID, "gates": gates, "stop": [name for name in main if gates[name]["stop"]]}
+        if name in MAIN:
+            gates[f"O20:{name}"] = scoring.unknown_gate(*(f.assign(kind=f["kind20"], reason=f["reason20"]) for f in (kept, mine)))
+        for condition, own_pairs in CELL_CONDITIONS.items():
+            item = name if own_pairs else f"{condition}:{name}"
+            if name not in ((f"{condition}:P1", f"{condition}:P2") if own_pairs else MAIN):
+                continue
+            for value in (1, 0):
+                cell = kept.loc[kept[condition].eq(value)]
+                gates[f"{item}={value}"] = scoring.unknown_gate(cell, mine.loc[mine["event_id"].isin(cell["event_id"])])
+    return {"definition": DEFINITION_ID, "gates": gates, "stop": [name for name in MAIN if name in gates and gates[name]["stop"]]}
+
+
+def may_compare(step: Mapping[str, Any], name: str, independence_record: str | None = None) -> bool:
+    """Whether the difference of `name` (a gate of `first_step`) may be computed (V5).
+
+    - any main comparison over 10% closes everything, until `independence_record` links the reviewed finding
+      that its cause (source, generation, eligibility, matching) does not touch the rest;
+    - the comparison over the limit stays closed whatever the record says, with its S7, S8, S10 and I-family
+      items (S1-S6, S9, S11 and OMA use its own pairs, so they ask for its name);
+    - the variants (A family) and O20 follow their own gate only.
+    """
+    if name not in step["gates"]:
+        raise KeyError(name)
+    if step["stop"] and not (independence_record and CONFIRMATION_LINK.fullmatch(independence_record)):
+        return False
+    prefix, _, main = name.partition(":")
+    if prefix in ("S7", "S8", "S10", *CELL_CONDITIONS) and not step["gates"][main.partition("=")[0]]["passes"]:
+        return False
+    return bool(step["gates"][name]["passes"])

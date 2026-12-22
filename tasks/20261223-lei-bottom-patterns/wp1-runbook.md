@@ -45,7 +45,8 @@ PYTHONPATH=. uv run python tasks/20261223-lei-bottom-patterns/wp1_counts.py prob
 ```
 
 - 用 pattern-stops 的 20 檔探測清單，依序跑 1、2、4 個 worker；2、4 個 worker 的每檔結果必須和串行逐值相同。記憶體不夠的 worker 數記 `not_run`。
-- 看 `summary.json`：`recommended_workers`、`recommended_extrapolated_full_wall_seconds`、各 worker 的峰值記憶體、`quality_true_bad_ohlc`、`suspended_rows`、`events` 裡 P1、P2 都不是 0。
+- 看 `summary.json`：`recommended_workers`、`recommended_extrapolated_full_wall_seconds`、各 worker 的峰值記憶體、`quality_true_bad_ohlc`、`suspended_rows`、`events`。
+- **`events` 有 0 也照實記**，不當成市場結論，也不改門檻；先確認沒有任何一檔報錯，就可以往下跑全母體。
 - 20 檔配不到幾組對照是正常的（一天只有 20 檔可選），`matching_status` 只證明程式會跑，不拿來判斷卡尺。
 
 **停下來回報，不往下跑**：
@@ -53,7 +54,6 @@ PYTHONPATH=. uv run python tasks/20261223-lei-bottom-patterns/wp1_counts.py prob
 - 0050 沒有有效列；
 - 並行結果和串行不同；
 - 任何一檔報錯，或「detectors' valid days differ」；
-- P1 或 P2 的事件是 0；
 - 外推時間會撞到 18:00–18:45。
 
 ## 4. 全母體
@@ -84,7 +84,7 @@ PYTHONPATH=. uv run python tasks/20261223-lei-bottom-patterns/wp1_counts.py full
 1. `prerequisites`（三項證據）、世代、`asof`、code commit、worker 比較、wall／CPU、峰值記憶體；`events`、`status`、`pairs`、`industries`、`summary` 的 SHA-256。
 2. 母體（`counts.universe`）：讀到、有合格日、沒有有效列、**最後有效日早於 2026-10-12** 的檔數；`quality_true_bad_ohlc`、`widened_high_low`、`suspended_rows`。`suspended_rows` 是 0 就寫明「這個世代認不出停牌，全部叫非有效日」。
 3. 樣本期第一天與最後一天（`counts.sample`）；2010 年的事件數（`events_2010`）。
-4. 未知率（`counts.unknown`）：P1、P2 的形狀與配對變數，兩側分開，過不過 10%；`unknown_share_of_all_days` 只並列，不拿來過門檻；原因（`unknown_reasons`）與各年。
+4. 未知率（`counts.unknown`）：P1、P2 的形狀與配對變數，兩側分開，過不過 10%（`over_limit` 列出超過的）；`unknown_share_of_all_days` 與 `event_inputs_of_true_days` 只並列，不拿來過門檻；原因（`unknown_reasons`）與各年。
 5. 主比較（`counts.matchings.P1`、`P2`）：排除流程、配不到的比例、每筆幾檔對照；兩側的筆數、檔數、年份、前後段與 `enough`；五個標準化差與 `comparability`；四個只報不配的變數。
 6. S7、S8、S10、A1–A8、I 族重新配對的同一組數字（放附錄）；I 族四格（`counts.conditions`）。
 7. 2B 與 W 同一天、120 日窗口重疊的筆數（`overlap`）；`LW` 與 `LW_lower_second` 同一天的筆數；2B 前段長短四組的筆數。
@@ -96,11 +96,11 @@ PYTHONPATH=. uv run python tasks/20261223-lei-bottom-patterns/wp1_counts.py full
 
 看 `counts.stop_before_wp2`。P1、P2 任一項是 `true`，WP1 PR 照送，**WP2 不開始**：
 
-| 旗標                 | 意思與處理                                                                                          |
-| -------------------- | --------------------------------------------------------------------------------------------------- |
-| `unknown_over_10pct` | 未知率超過 10%。寫出原因與集中的年份，請 Jean 決定；要改規則只能走修正 PR（mission V9），不放寬 10% |
-| `not_comparable`     | 標準化差超過 0.25，或配不到超過 20%。同上                                                           |
-| `below_minimum`      | 有一側筆數不到下限。照實寫，這一項之後判定不了；下限不放寬                                          |
+| 旗標                 | 意思與處理                                                                                                                        |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `unknown_over_10pct` | 未知率超過 10%。寫出原因與集中的年份，是不是兩種型態共同造成，請 Jean 決定（mission V5）；要改規則只能走修正 PR（V9），不放寬 10% |
+| `not_comparable`     | 標準化差超過 0.25，或配不到超過 20%。同上                                                                                         |
+| `below_minimum`      | 有一側筆數不到下限，包括 0 筆。照實寫，這一項之後判定不了；下限不放寬                                                             |
 
 - **`quality_true_bad_ohlc` 大於 0**：列出哪些檔、哪些日子，請 Jean 決定；決定前不開 WP2。
 - `comparability` 是 `limited`：不用停，寫成限制，S9 之後要和主結果並列。
