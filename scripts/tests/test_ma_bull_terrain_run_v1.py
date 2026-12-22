@@ -108,3 +108,106 @@ def test_the_runner_cli_refuses_a_release_without_study_done() -> None:
     )
     assert result.returncode != 0
     assert "study-done" in result.stderr
+
+
+WP2_RUNNER = REPO / "tasks" / "20261221-ma-bull-terrain" / "wp2_run.py"
+
+
+def _registry(tmp_path: Path, **changes: Any) -> Path:
+    entry = {
+        "id": "ma-bull-terrain-wp2-exposure",
+        "kind": "exposure",
+        "scope": "taiwan-price-strategy",
+        "state": "viewed",
+        "window": {"start": "2010-01-04", "end": "2026-10-12"},
+        "source": "tasks/20261221-ma-bull-terrain/mission.md",
+        **changes,
+    }
+    path = tmp_path / "registry.json"
+    path.write_text(json.dumps({"schema_version": 1, "events": [entry]}), encoding="utf-8")
+    return path
+
+
+def test_wp2_needs_the_exposure_event_first(tmp_path: Path) -> None:
+    assert study.require_exposure(_registry(tmp_path), "ma-bull-terrain-wp2-exposure")["kind"] == "exposure"
+    with pytest.raises(SystemExit, match="no exposure event"):
+        study.require_exposure(_registry(tmp_path), "another-id")
+    with pytest.raises(SystemExit, match="unexpected fields"):
+        study.require_exposure(_registry(tmp_path, window={"start": "2010-01-04", "end": "2026-12-21"}), "ma-bull-terrain-wp2-exposure")
+    with pytest.raises(SystemExit, match="unexpected fields"):
+        study.require_exposure(_registry(tmp_path, kind="pre_registration"), "ma-bull-terrain-wp2-exposure")
+
+
+def test_wp1_inputs_must_carry_their_recorded_sha256(tmp_path: Path) -> None:
+    path = tmp_path / "events.parquet"
+    path.write_bytes(b"abc")
+    digest = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"  # pragma: allowlist secret
+    assert study.require_sha256(path, digest) == digest
+    with pytest.raises(SystemExit, match="not WP1's"):
+        study.require_sha256(path, "0" * 64)
+
+
+def test_the_wp2_runner_cli_reads_nothing_before_the_exposure_is_registered(tmp_path: Path) -> None:
+    """Until the exposure event is committed, the WP2 runner stops before reading WP1's files or any price."""
+    registry = json.loads((REPO / "docs" / "en" / "research-registry.json").read_text(encoding="utf-8"))
+    if any(e.get("id") == "ma-bull-terrain-wp2-exposure" for e in registry["events"]):
+        pytest.skip("the exposure is registered; this guard is covered by test_wp2_needs_the_exposure_event_first")
+    env = {**os.environ, "PYTHONPATH": str(REPO)}
+    command = [sys.executable, str(WP2_RUNNER), "probe", "--wp1", str(tmp_path / "missing"), "--out", str(tmp_path / "out")]
+    result = subprocess.run(command, cwd=REPO, env=env, capture_output=True, text=True, timeout=120, check=False)
+    assert result.returncode != 0
+    assert "no exposure event" in result.stderr
+    assert not (tmp_path / "out").exists()
+
+
+def test_wp2_stops_when_the_hold_is_gone_or_moved(monkeypatch: pytest.MonkeyPatch) -> None:
+    held: dict[str, list[dict[str, Any]]] = {}
+    monkeypatch.setattr(study.mad, "held_generations", lambda: held)
+    monkeypatch.setattr(study.mad, "current_generation", lambda generation: {"generation": generation})
+    monkeypatch.setattr(study.mad, "hold_generation", lambda *a, **k: pytest.fail("WP2 must not re-create the hold"))
+    with pytest.raises(SystemExit, match="does not re-create"):
+        study.require_held("g1")
+    held["g2"] = [{"holder": study.HOLDER}]
+    with pytest.raises(SystemExit, match="does not re-create"):
+        study.require_held("g1")
+    held.clear()
+    held["g1"] = [{"holder": study.HOLDER}]
+    study.require_held("g1")
+
+
+def _wp2_runner() -> Any:
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("ma_bull_terrain_wp2_run", WP2_RUNNER)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_wp2_full_scores_only_the_whole_wp1_population() -> None:
+    import pandas as pd
+
+    runner = _wp2_runner()
+    codes = [f"{i:04d}" for i in range(runner.WP1_UNIVERSE)]
+    events = pd.DataFrame({"unknown_reason": [None] * runner.WP1_MAIN_SAMPLE + ["group_unknown"] * 5})
+    runner.require_full_sample(codes, events)
+    runner.require_full_sample(codes, events, runner.WP1_MAIN_SAMPLE)
+    with pytest.raises(SystemExit, match="whole WP1 population"):
+        runner.require_full_sample(codes[:20], events)
+    with pytest.raises(SystemExit, match="whole WP1 population"):
+        runner.require_full_sample(codes, events.iloc[100:])
+    with pytest.raises(AssertionError, match="labelled"):
+        runner.require_full_sample(codes, events, runner.WP1_MAIN_SAMPLE - 1)
+
+
+def test_wp2_reads_stage_a_files_with_empty_stocks(tmp_path: Path) -> None:
+    import pandas as pd
+
+    from research_core import ma_bull_terrain_wp2_v1 as wp2
+
+    runner = _wp2_runner()
+    wp2.empty_outcomes(["code", "t0"]).to_parquet(tmp_path / "0001.parquet", index=False)
+    pd.DataFrame({"code": ["0002"], "t0": [5], **{c: [0] for c in wp2.OUTCOME_COLUMNS}}).to_parquet(tmp_path / "0002.parquet", index=False)
+    events = runner._read_outcomes(tmp_path, ["0001", "0002"])  # noqa: SLF001
+    assert events["code"].tolist() == ["0002"]

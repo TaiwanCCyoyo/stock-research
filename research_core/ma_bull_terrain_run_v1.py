@@ -41,6 +41,14 @@ def pin_generation(generation: str) -> None:
     mad.hold_generation(generation, holder=HOLDER, reason=HOLD_REASON)
 
 
+def require_held(generation: str) -> None:
+    """WP2: the study must still hold `generation` (WP1's); a lost hold is a stop, never re-created."""
+    held = _held_by_study()
+    if held != [generation]:
+        raise SystemExit(f"{HOLDER} holds {held}, not {generation}; stop and report (WP2 does not re-create the hold)")
+    mad.current_generation(generation=generation)
+
+
 def release_study(generation: str, *, study_done: bool) -> dict[str, Any] | None:
     """Release the hold, only for the generation it holds and only when told the study is done."""
     if not study_done:
@@ -99,3 +107,41 @@ def done_codes(directory: Path, sink: Path, key: str) -> set[str]:
             record = json.loads(line)
             latest[str(record["code"])] = record.get("identity")
     return {code for code, stamp in latest.items() if stamp == key and (directory / f"{code}.parquet").exists()}
+
+
+# --- WP2: the exposure comes first, and WP1's files are the inputs ----------------------------------
+
+EXPOSURE_SCOPE = "taiwan-price-strategy"
+EXPOSURE_WINDOW = {"start": "2010-01-04", "end": "2026-10-12"}
+EXPOSURE_SOURCE = "tasks/20261221-ma-bull-terrain/mission.md"
+
+
+def require_exposure(registry: Path, entry_id: str) -> dict[str, Any]:
+    """Stop unless `registry` holds the WP2 exposure event (mission V0: recorded before the first outcome is read)."""
+    entries = json.loads(registry.read_text(encoding="utf-8"))
+    events = entries.get("events", entries) if isinstance(entries, dict) else entries
+    for entry in events if isinstance(events, list) else []:
+        if isinstance(entry, dict) and entry.get("id") == entry_id:
+            wrong = {
+                key: entry.get(key)
+                for key, want in (
+                    ("kind", "exposure"),
+                    ("scope", EXPOSURE_SCOPE),
+                    ("state", "viewed"),
+                    ("window", EXPOSURE_WINDOW),
+                    ("source", EXPOSURE_SOURCE),
+                )
+                if entry.get(key) != want
+            }
+            if wrong:
+                raise SystemExit(f"exposure {entry_id} in {registry.name} has unexpected fields {wrong}")
+            return entry
+    raise SystemExit(f"no exposure event {entry_id} in {registry.name}; commit it before WP2 reads any outcome")
+
+
+def require_sha256(path: Path, expected: str) -> str:
+    """The SHA-256 of `path`, which must equal `expected` (WP1's recorded value)."""
+    actual = hashlib.sha256(path.read_bytes()).hexdigest()
+    if actual != expected:
+        raise SystemExit(f"{path.name}: SHA-256 {actual} is not WP1's {expected}")
+    return actual
