@@ -1,5 +1,7 @@
 # 頂/底路標（老雷頂底構造）、W 底、2B：v0.2 公式
 
+> **v0.3（2026-12-22）**：在本頁之上加了共用波段紀錄、M 頂，以及 2B 的前段條件，見 [v0.3 公式頁](lei-source-v0.3.md)。本頁各欄的定義與輸出不變，2B 的欄位留作對照。
+
 - 版本：v0.2（2026-12-22），取代 [LS](lei-structure.md)、[LW](lei-w-bottom.md)、[2B](lei-2b.md) 三張卡「程式定義」裡與本頁不同的部分。卡片的其他段落（來源、模糊點、確認紀錄）保留作歷史。
 - 依據：Jean 2026-12-22 的交接（Astra 對老雷〈頂底構造〉<https://www.youtube.com/watch?v=IBuazwelwLg> 與〈2B結構〉<https://www.youtube.com/watch?v=XXBpnT4RoIs> 字幕的核對）。**本輪沒有重新打開影片**，下表的時間點都來自那份交接，不是本頁作者自己核對的。
 - 程式：`research_core/patterns/lei_v1/`（`structure.py`、`__init__.py`、`entry_rows.py`、`w_bottom.py`、`two_b.py`）；合成測試在 `scripts/tests/test_pattern_scan_lei_v1.py`。

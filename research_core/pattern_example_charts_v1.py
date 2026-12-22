@@ -475,6 +475,9 @@ def scan_pools(
     chunk: int = 20,
     per_stock: int = 4,
     progress: Callable[[int, int], None] | None = None,
+    types: Sequence[str] = TYPE_IDS,
+    wait_on: Sequence[tuple[str, str]] | None = None,
+    collect: Callable[[str, pd.DataFrame], list[Case]] | None = None,
 ) -> tuple[dict[tuple[str, str], list[Case]], dict[tuple[str, str], int], int, dict[str, float]]:
     """Go through `codes` in a seeded random order until every pool in `stop_keys()` is full.
 
@@ -484,23 +487,27 @@ def scan_pools(
     `load` returns the prepared rows (DatetimeIndex, OHLC, Quality, VolumeLots) of each code of
     a chunk on the common calendar. Returns (pools, hits seen per key in the scanned stocks, stocks scanned,
     median raw events per stock per year for each type, from the detector events only).
+
+    `types`, `wait_on` and `collect` let another chart group reuse the same sampling; left out, they
+    are this module's own types, `stop_keys()` and `collect_cases`.
     """
     order = [codes[int(i)] for i in np.random.default_rng(seed).permutation(len(codes))]
     thin_rng = np.random.default_rng([seed, 1])
-    keys = [(t, p) for t in TYPE_IDS for p in ("pos", "neg")]
+    keys = [(t, p) for t in types for p in ("pos", "neg")]
+    collect = collect_cases if collect is None else collect
     pools: dict[tuple[str, str], list[Case]] = {key: [] for key in keys}
-    wait_on = stop_keys()
+    wait_on = stop_keys() if wait_on is None else wait_on
     seen = dict.fromkeys(keys, 0)
     scanned = 0
-    per_year: dict[str, list[float]] = {t: [] for t in TYPE_IDS}
+    per_year: dict[str, list[float]] = {t: [] for t in types}
     for begin in range(0, len(order), chunk):
         batch = order[begin : begin + chunk]
         prepared = load(batch)
         for code in batch:
             frame = detector_frame(code, prepared[code])
-            cases = collect_cases(code, frame)
+            cases = collect(code, frame)
             years = (frame.index[-1] - frame.index[0]).days / 365.25
-            counts = dict.fromkeys(TYPE_IDS, 0)
+            counts = dict.fromkeys(types, 0)
             for case in cases:
                 if case.polarity == "pos":
                     counts[case.type_id] += 1
@@ -518,11 +525,11 @@ def scan_pools(
     return pools, seen, scanned, {t: float(np.median(v)) for t, v in per_year.items()}
 
 
-def choose(pools: dict[tuple[str, str], list[Case]], per_type: int, seed: int = SEED) -> dict[tuple[str, str], list[Case]]:
+def choose(pools: dict[tuple[str, str], list[Case]], per_type: int, seed: int = SEED, types: Sequence[str] = TYPE_IDS) -> dict[tuple[str, str], list[Case]]:
     """`per_type` cases per (type, polarity), different stocks first; deterministic for a seed."""
     rng = np.random.default_rng(seed)
     chosen: dict[tuple[str, str], list[Case]] = {}
-    for type_id in TYPE_IDS:
+    for type_id in types:
         for polarity in ("pos", "neg"):
             pool = pools.get((type_id, polarity), [])
             order = [pool[int(i)] for i in rng.permutation(len(pool))]
