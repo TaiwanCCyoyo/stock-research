@@ -547,6 +547,51 @@ def test_template_has_every_field_and_section() -> None:
     assert draft.front["stage"] == "discussing"
 
 
+def report_link_errors(report: Path) -> list[str]:
+    """Links in a closeout web report that the Dashboard cannot open.
+
+    The Dashboard serves a report folder alone at ``/reports/<task-id>/`` (``research_web/scripts/research-reports.mjs``
+    refuses parent paths and ``copyReports`` copies only ``web-report/``), so a relative ``href``/``src`` must stay inside
+    the folder and exist. Absolute ``https://`` links and in-page fragments are fine.
+    """
+    folder = report.parent.resolve()
+    errors: list[str] = []
+    for target in re.findall(r"""(?:href|src)=["']([^"']+)["']""", report.read_text(encoding="utf-8")):
+        if target.startswith(("#", "https://", "mailto:")):
+            continue
+        path = target.split("#", 1)[0].split("?", 1)[0]
+        resolved = (report.parent / path).resolve()
+        if not resolved.is_relative_to(folder):
+            errors.append(f"{target}: leaves web-report/")
+        elif not resolved.is_file():
+            errors.append(f"{target}: missing")
+    return errors
+
+
+def closeout_reports() -> list[Path]:
+    return [
+        path.parent / "web-report" / "index.html"
+        for path in sorted((ROOT / "tasks").glob("*/direction-draft.md"))
+        if (path.parent / "report.md").is_file() and (path.parent / "web-report" / "index.html").is_file()
+    ]
+
+
+@pytest.mark.parametrize("report", closeout_reports(), ids=lambda p: p.parents[1].name)
+def test_closeout_web_report_links_open_from_the_dashboard(report: Path) -> None:
+    assert report_link_errors(report) == []
+
+
+def test_report_link_check_flags_parent_and_missing_paths(tmp_path: Path) -> None:
+    report = tmp_path / "web-report" / "index.html"
+    report.parent.mkdir()
+    (report.parent / "data.json").write_text("{}", encoding="utf-8")
+    report.write_text(
+        '<a href="../report.md">r</a><a href="data.json">d</a><a href="gone.js">g</a><a href="#top">t</a><a href="https://github.com/x/y/blob/main/a.md">a</a>',
+        encoding="utf-8",
+    )
+    assert report_link_errors(report) == ["../report.md: leaves web-report/", "gone.js: missing"]
+
+
 @pytest.mark.parametrize("path", repo_drafts(), ids=lambda p: p.parent.name if p.name == "direction-draft.md" else p.stem)
 def test_repository_drafts_satisfy_the_contract(path: Path) -> None:
     assert validate_draft(path) == []
