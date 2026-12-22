@@ -1,6 +1,6 @@
 # 均線多頭排列 × 支撐壓力：剛好壓力轉支撐或站在支撐上的多頭，之後比較常先漲 4 個 ATR 嗎？
 
-狀態：**預先登記，尚未讀任何市場資料，沒有研究結論。** 方向見同資料夾 [direction-draft.md](direction-draft.md)（`stage: agreed`），網路資料見 [web-sources.md](web-sources.md)。
+狀態：**WP1 計數完成（[wp1.md](wp1.md)，2026-12-22），只數了事件，尚未讀任何結果，沒有研究結論。** 方向見同資料夾 [direction-draft.md](direction-draft.md)（`stage: agreed`），網路資料見 [web-sources.md](web-sources.md)。
 本 mission 就是本研究的預先登記：定義、比較方法、判定規則與結果暴露範圍都在讀任何市場資料前寫死。
 撰寫者：Coda 研究均線多頭 × 支撐壓力的分身，2026-12-21。撰寫時沒有讀市場資料、沒有讀任何事後漲跌，也沒有讀分價量地形第二階段（#204）的結果。
 
