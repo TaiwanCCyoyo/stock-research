@@ -79,6 +79,36 @@ def day_status(reference: pd.DataFrame, masked: pd.DataFrame) -> NDArray[np.int8
     return np.where(valid, mbt.DAY_VALID, np.where(suspended, mbt.DAY_SUSPENDED, mbt.DAY_MISSING)).astype(np.int8)
 
 
+OUTCOME_COLUMNS = (
+    "kind",
+    "y",
+    "decision",
+    "label_day",
+    "suspended_days",
+    "missing_days",
+    "q_differs",
+    "bull_days",
+    "ret60",
+    "ret120",
+    "trade",
+    "entry",
+    "exit",
+    "net",
+    "bench",
+    "excess",
+    "comparable",
+    "holding",
+    "drawdown",
+    "stopped_close",
+    "stopped_zero",
+)
+
+
+def empty_outcomes(event_columns: Sequence[str] | pd.Index) -> pd.DataFrame:
+    """The stage-A table with no rows: WP1's event columns, then the outcome columns."""
+    return pd.DataFrame(columns=pd.Index([*event_columns, *OUTCOME_COLUMNS]))
+
+
 def _roundtrip(frame: pd.DataFrame) -> pd.DataFrame:
     buffer = io.BytesIO()
     frame.to_parquet(buffer, index=False)
@@ -144,10 +174,12 @@ def stock_outcomes(
 ) -> pd.DataFrame:
     """Main-sample events of one stock with outcome, trade and descriptions; checks WP1's rows first."""
     rebuilt, _ = wp1.event_rows(code, reference, share_factor, industry=industry, bench_close=bench_close, bench_valid=bench_valid, last=last)
-    check_events(code, rebuilt, wp1_rows)
+    check_events(code, rebuilt, wp1_rows)  # both empty, or equal row for row
+    if not len(rebuilt):
+        return empty_outcomes(wp1_rows.columns)
     main = rebuilt.loc[rebuilt["unknown_reason"].isna()].reset_index(drop=True)
     if not len(main):
-        return main
+        return empty_outcomes(rebuilt.columns)
     masked, _ = wp1.prepared_valid(reference)
     status = day_status(reference, masked)
     o, h, lo, c = (masked[name].to_numpy(dtype=np.float64, na_value=np.nan) for name in ("Open", "High", "Low", "Close"))
@@ -190,7 +222,10 @@ def stock_outcomes(
             "stopped_close": stop_close,
             "stopped_zero": stop_zero,
         })
-    return pd.concat([main, pd.DataFrame(rows)], axis=1)
+    out = pd.concat([main, pd.DataFrame(rows)], axis=1)
+    if tuple(out.columns[len(main.columns) :]) != OUTCOME_COLUMNS:
+        raise AssertionError("outcome columns out of order")
+    return out
 
 
 # --- stage B: bootstrap, families ------------------------------------------------------------------
@@ -350,8 +385,24 @@ def w_family(events: pd.DataFrame, rounds: int = mbt.ROUNDS, seed: int = mbt.SEE
         items.append(_indicator_item(name.upper(), sample, [name], name, draws[name]))
     items = _finish(items, "W")
     for item in items:
-        item["reported_as"] = {"helpful": "higher", "reverse": "lower"}.get(item["verdict"], item["verdict"])
+        item["direction"] = estimate_direction(item["estimate"])
+        summary = mbt.Draws(*(item["draws"][k] for k in ("low", "high", "p", "valid_rounds", "rounds")))
+        item["verdict"], item["reported_as"] = w_verdict(item["gated"], item["holm_rejected"], item["estimate"], item["early"], item["late"], summary)
     return {"items": items}
+
+
+def estimate_direction(estimate: float) -> int:
+    return -1 if math.isfinite(estimate) and estimate < 0 else 1
+
+
+def w_verdict(gated: bool, rejected: bool, estimate: float, early: float, late: float, draws: mbt.Draws) -> tuple[str, str]:
+    """W family (card 5.2): the V4 helpful rule applied in the estimate's own direction, so higher and
+    lower both need Holm rejection, >= 3 pp and both halves >= 1.5 pp the same way."""
+    direction = estimate_direction(estimate)
+    result = mbt.verdict(gated, rejected, estimate, early, late, direction, draws)
+    if result == "helpful":
+        return result, "higher" if direction > 0 else "lower"
+    return result, result
 
 
 def s_family(events: pd.DataFrame, rounds: int = mbt.ROUNDS, seed: int = mbt.SEED) -> dict[str, Any]:
@@ -511,6 +562,7 @@ def overlaps(events: pd.DataFrame) -> dict[str, Any]:
             "cells": cells.cells,
             "sparse_share": cells.share,
             "sparse_over_20pct": cells.flag,
+            "table": cells.table.reset_index().to_dict(orient="records"),
             "distribution": {side: {var: _quantiles(frame[var]) for var in ("dist60", "ret20")} for side, frame in (("a", a), ("b", b))},
         }
     return out

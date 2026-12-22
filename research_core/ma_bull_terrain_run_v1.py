@@ -41,6 +41,14 @@ def pin_generation(generation: str) -> None:
     mad.hold_generation(generation, holder=HOLDER, reason=HOLD_REASON)
 
 
+def require_held(generation: str) -> None:
+    """WP2: the study must still hold `generation` (WP1's); a lost hold is a stop, never re-created."""
+    held = _held_by_study()
+    if held != [generation]:
+        raise SystemExit(f"{HOLDER} holds {held}, not {generation}; stop and report (WP2 does not re-create the hold)")
+    mad.current_generation(generation=generation)
+
+
 def release_study(generation: str, *, study_done: bool) -> dict[str, Any] | None:
     """Release the hold, only for the generation it holds and only when told the study is done."""
     if not study_done:

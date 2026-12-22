@@ -240,3 +240,66 @@ def test_every_stage_b_job_runs_and_unknown_names_are_refused() -> None:
     assert {row["year"] for row in rows} <= set(range(mbt.BRIER_FIRST_YEAR, mbt.BRIER_LAST_YEAR + 1))
     with pytest.raises(ValueError):
         wp2.score_family("Q", events, calendar)
+
+
+def _flat(n: int = 400) -> pd.DataFrame:
+    """No MA1 event: a constant price never puts SMA5 > SMA10 > SMA20 > SMA60."""
+    reference = _stock(n=n)
+    for column in ("Open", "Close", "RawClose"):
+        reference[column] = 50.0
+    reference["High"], reference["Low"] = 50.5, 49.5
+    return reference
+
+
+def test_a_stock_without_events_returns_an_empty_table_with_the_schema() -> None:
+    reference = _flat()
+    rows = _wp1_rows(reference)
+    assert not len(rows)
+    out = _outcomes(reference, rows)
+    assert not len(out) and tuple(out.columns[-len(wp2.OUTCOME_COLUMNS) :]) == wp2.OUTCOME_COLUMNS
+    schema = _wp1_rows(_stock()).iloc[:0]  # WP1's empty slice keeps its columns
+    out = _outcomes(reference, schema)
+    assert list(out.columns) == [*schema.columns, *wp2.OUTCOME_COLUMNS]
+
+
+def test_events_where_wp1_has_none_and_none_where_wp1_has_some_both_stop() -> None:
+    with pytest.raises(wp2.EventMismatch):
+        _outcomes(_stock(), _wp1_rows(_stock()).iloc[:0])
+    with pytest.raises(wp2.EventMismatch):
+        _outcomes(_flat(), _wp1_rows(_stock()))
+
+
+def test_a_stock_with_only_excluded_events_returns_an_empty_table() -> None:
+    reference = _stock()
+    inputs = _inputs(reference)
+    first = int(_wp1_rows(reference)["t0"].iloc[0])
+    last = first + mbt.HORIZON - 1  # every event's window is now past the cutoff
+    inputs["last"] = last
+    bench = reference["Close"].to_numpy(dtype=np.float64)
+    ones = np.ones(len(reference), dtype=bool)
+    events, _ = wp1.event_rows("9999", reference, pd.Series(1.0, index=reference.index), industry="半導體業", bench_close=bench, bench_valid=ones, last=last)
+    rows = wp2._roundtrip(events)  # noqa: SLF001
+    assert len(rows) and not bool(rows["unknown_reason"].isna().any())
+    out = wp2.stock_outcomes("9999", reference, pd.Series(1.0, index=reference.index), rows, **inputs)  # type: ignore[arg-type]
+    assert not len(out) and list(out.columns) == [*rows.columns, *wp2.OUTCOME_COLUMNS]
+
+
+def test_overlap_keeps_the_cell_table() -> None:
+    events = _events()
+    result = wp2.overlaps(events)["P1"]
+    table = pd.DataFrame(result["table"])
+    sides = events["group"].isin(["G1a", "G1b", "G0"])
+    assert int(table[["a", "b"]].to_numpy().sum()) == int(sides.sum())
+    sparse = table.loc[(table["a"] < mbt.SPARSE_CELL) | (table["b"] < mbt.SPARSE_CELL)]
+    assert math.isclose(result["sparse_share"], float(sparse[["a", "b"]].to_numpy().sum()) / int(sides.sum()))
+    assert len(table) == result["cells"]
+
+
+def test_w_verdict_is_symmetric_in_both_directions() -> None:
+    draws = mbt.Draws(0.0, 0.1, 0.001, 2000, 2000)
+    assert wp2.w_verdict(True, True, 0.05, 0.03, 0.02, draws) == ("helpful", "higher")
+    assert wp2.w_verdict(True, True, -0.05, -0.03, -0.02, draws) == ("helpful", "lower")
+    # lower now needs both halves too, as higher always did
+    assert wp2.w_verdict(True, True, -0.05, -0.03, 0.01, draws) == ("no_difference", "no_difference")
+    assert wp2.w_verdict(True, False, -0.05, -0.03, -0.02, draws) == ("no_difference", "no_difference")
+    assert wp2.w_verdict(False, True, -0.05, -0.03, -0.02, draws) == ("undeterminable", "undeterminable")

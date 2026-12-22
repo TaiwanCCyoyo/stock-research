@@ -57,6 +57,8 @@ MISSION = REPO_ROOT / "tasks" / TASK_ID / "mission.md"
 REGISTRY = REPO_ROOT / "docs" / "en" / "research-registry.json"
 EXPOSURE_ID = "ma-bull-terrain-wp2-exposure"
 GENERATION = "2026-12-21-20261221T123054Z"  # WP1's, held as ma-bull-terrain (wp1.md)
+WP1_UNIVERSE = 1942
+WP1_MAIN_SAMPLE = 78878
 WP1_SHA256 = {
     "events.parquet": "3e7962fa20eba2285a8c152326383ea61ef0e0b0e25e18b7bf88c92a07afdfbb",  # pragma: allowlist secret
     "industries.json": "69c82e3633a12c79371ac6120005d7097f91c9bbcaae68bf661364a354072d26",  # pragma: allowlist secret
@@ -132,7 +134,7 @@ def preconditions(wp1_dir: Path) -> dict[str, Any]:
     for name, path in paths.items():
         study.require_sha256(path, WP1_SHA256[name])
     assert_producer_idle()
-    study.pin_generation(GENERATION)  # refuses if the study holds another generation
+    study.require_held(GENERATION)  # WP1's hold must still be there; WP2 never re-creates it
     events = pd.read_parquet(paths["events.parquet"])
     industries = cast(dict[str, Any], json.loads(paths["industries.json"].read_text(encoding="utf-8")))
     summary = json.loads(paths["summary.json"].read_text(encoding="utf-8"))
@@ -341,9 +343,19 @@ def run_probe(args: argparse.Namespace) -> dict[str, Any]:
     return {"stage_a": measurement, "stage_b_rough_full_seconds": {k: v["rough_full_seconds"] for k, v in stage_b.items()}, "out": str(out)}
 
 
+def require_full_sample(codes: Sequence[str], wp1_events: pd.DataFrame, labelled: int | None = None) -> None:
+    """`full` scores only the whole WP1 population: 1,942 codes and the 78,878-event main sample."""
+    main = int(wp1_events["unknown_reason"].isna().sum())
+    if len(codes) != WP1_UNIVERSE or main != WP1_MAIN_SAMPLE:
+        raise SystemExit(f"full needs the whole WP1 population ({WP1_UNIVERSE} codes, {WP1_MAIN_SAMPLE} main events), got {len(codes)} and {main}")
+    if labelled is not None and labelled != WP1_MAIN_SAMPLE:
+        raise AssertionError(f"{labelled} labelled events, the WP1 main sample has {WP1_MAIN_SAMPLE}")
+
+
 def run_full(args: argparse.Namespace) -> dict[str, Any]:
     inputs = preconditions(args.wp1)
-    codes = sorted(set(args.codes)) if args.codes else mo.pr17_codes()
+    codes = mo.pr17_codes()
+    require_full_sample(codes, inputs["events"])
     out = _prepare_out(args.out)
     expected = code_identity(sources=[SCRIPT])
     bench, bench_record = read_benchmark()
@@ -370,9 +382,7 @@ def run_full(args: argparse.Namespace) -> dict[str, Any]:
         if missing := sorted(set(codes) - set(by_code)):
             raise AssertionError(f"no stage-A record with this identity for {len(missing)} codes, e.g. {missing[:5]}")
         events = _read_outcomes(directory, codes)
-        main_wp1 = inputs["events"].loc[inputs["events"]["unknown_reason"].isna() & inputs["events"]["code"].astype(str).isin(codes)]
-        if len(events) != len(main_wp1):
-            raise AssertionError(f"{len(events)} labelled events, WP1 main sample has {len(main_wp1)}")
+        require_full_sample(codes, inputs["events"], len(events))  # before stage B
         outcomes_path = out / "outcomes.parquet"
         events.to_parquet(outcomes_path, compression="zstd", index=False)
         wall1 = time.perf_counter()
@@ -408,7 +418,8 @@ def main() -> None:
         p = sub.add_parser(name)
         p.add_argument("--wp1", type=Path, required=True, help="the WP1 full output folder (events.parquet, industries.json, summary.json)")
         p.add_argument("--out", type=Path, required=True)
-        p.add_argument("--codes", nargs="+", default=None)
+        if name == "probe":
+            p.add_argument("--codes", nargs="+", default=None)
         if name == "full":
             p.add_argument("--workers", type=int, required=True)
             p.add_argument("--resume-run", default=None)

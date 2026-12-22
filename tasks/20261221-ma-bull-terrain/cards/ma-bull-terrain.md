@@ -84,7 +84,7 @@
 
 ## 5. WP2 結果與打分（`ma-bull-terrain.v1/wp2`）
 
-- 程式：`research_core/ma_bull_terrain_wp2_v1.py`（第一段 `stock_outcomes`，第二段 `score_family`、`describe`）；先決條件：`research_core/ma_bull_terrain_run_v1.py` 的 `require_exposure`、`require_sha256`、`pin_generation`；執行（一次性 CLI）：`tasks/20261221-ma-bull-terrain/wp2_run.py`；步驟：[wp2-runbook.md](../wp2-runbook.md)；合成資料測試：`scripts/tests/test_ma_bull_terrain_wp2_v1.py`、`scripts/tests/test_ma_bull_terrain_run_v1.py`。
+- 程式：`research_core/ma_bull_terrain_wp2_v1.py`（第一段 `stock_outcomes`，第二段 `score_family`、`describe`）；先決條件：`research_core/ma_bull_terrain_run_v1.py` 的 `require_exposure`、`require_sha256`、`require_held`；執行（一次性 CLI）：`tasks/20261221-ma-bull-terrain/wp2_run.py`；步驟：[wp2-runbook.md](../wp2-runbook.md)；合成資料測試：`scripts/tests/test_ma_bull_terrain_wp2_v1.py`、`scripts/tests/test_ma_bull_terrain_run_v1.py`。
 - **先決條件**（`wp2_run.py` 在讀任何檔或價格前依序檢查）：exposure 事件 `ma-bull-terrain-wp2-exposure` 已在 `docs/en/research-registry.json`（V0）；WP1 的 `events.parquet`、`industries.json`、`summary.json` 的 SHA-256 等於 [wp1.md](../wp1.md) 記的值；producer 閒置；研究 hold 的世代是 WP1 的 `2026-12-21-20261221T123054Z`；工作目錄乾淨。
 - **第一段**：每檔用同一世代重算 WP1 的事件列（產業用 WP1 存的 `industries.json`），和 WP1 的列逐值比對，不同就停止（`EventMismatch`），不混用；然後只對主樣本（`unknown_reason` 為空）算 V2 結果、V6 單筆進出與描述欄。主樣本事件數必須等於 WP1 的 78,878。
 - **第二段**：P、X、W、S 四族與 V6、逐年 Brier、兩個敏感度，各族用同一組股票 × 年度重抽（2,000 輪、種子 20261221；`bootstrap_many` 和 `ma_bull_terrain_v1.bootstrap` 抽法逐輪相同，只是一次擬合算同族的幾個估計）；每族 Holm（α = 0.05）；V4 門檻含 Y = 1、Y = 0 各 ≥ 50（`comparison_gate`、`indicator_gate`）；前後段各自重估；判定用 `verdict`；頭條用 `overall`。
@@ -93,10 +93,11 @@
 代理預設（第一次讀結果前可以經審查修改）：
 
 - **5.1 停牌與缺價。** 非有效日裡，官方有這一列（`quality_reason` 沒有 `missing_official_quote`）而且成交量為 0（`volume_status == "zero"`）記停牌；其他記缺價。有效與否照 `prepared_valid`，和 WP1 相同。
-- **5.2 W 族的方向。** 用 `verdict(direction = +1)`：`helpful` 報成「較高」，`reverse` 報成「較低」，其餘照原判定。
+- **5.2 W 族的方向（對稱）。** mission「兩個方向都算」解讀為：依估計值的正負號決定方向，在那個方向套同一個「有幫助」規則（Holm 拒絕、至少 3 個百分點、前後段同方向各至少 1.5 個百分點），成立就報「較高」或「較低」，否則照 `verdict` 報看不出差別或判定不了（`w_verdict`）。所以較低和較高一樣要兩段都穩定。P、X 族不受影響。
 - **5.3 S 族的確認候選。** Holm 校正後拒絕，而且四格（比較的兩側 × 子群兩個值）各自達到 V4 門檻（`gate_side`），重抽有效輪數足夠，才列為 V7 確認候選；否則照報、寫明原因。這是 2026-12-22 審查決定「P3 非多頭的 G2 只有 150 筆、5 年，照報、不列確認候選」的寫法。`direction_for_v7` 是交互差的正負號。
 - **5.4 `Q` 與 SMA60 不同。** t0 到結果決定日（未決為 t0+120）的有效日中，有一天 `Q` 和 `technical-daily.v1` 的 SMA60 相差超過相對 1e-9，或 SMA60 缺值，就記不同。
 - **5.5 多頭排列維持天數。** 從 t0（含）起，SMA5 > SMA10 > SMA20 > SMA60 連續成立、而且四條都已知的交易日數，最多到 2026-10-12。
 - **5.6 中途停止的兩個敏感度。** 只對有進場、而且沒有結算的中途停止事件算（`stopped_returns`）：最後有效收盤出場，與 −100%。
 - **5.7 V6 的超額差。** 只用已結算、0050 可對照的交易；每側平均超額減 G0 平均超額，重抽不丟只有一種結果的輪（`binary=False`）；G1 是 G1a、G1b 合併。另列前 20 日平均原始成交額 ≥ NT$30m（`liq ≥ log(1 + 3×10⁷)`）的子集。
+- **5.9 全母體與空檔。** `full` 不接受部分股票：母體必須是 1,942 檔、WP1 主樣本必須是 78,878，第一段標好結果的事件也必須是 78,878 才進第二段（`require_full_sample`）。沒有事件、或只有被排除事件的股票，在核對過和 WP1 一樣是空的之後，回傳欄位齊全的空表；WP1 有事件而重算沒有（或相反）一律停止。WP2 只核對 hold 仍在、而且是 WP1 的世代（`require_held`），不重建 hold。
 - **5.8 第二段的計算紀律。** 四族、V6、Brier 與兩個敏感度是 8 個獨立工作，可以分給不同程序；每個工作自己用同一個種子抽，所以結果不依程序數而變。

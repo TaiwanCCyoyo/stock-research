@@ -158,3 +158,56 @@ def test_the_wp2_runner_cli_reads_nothing_before_the_exposure_is_registered(tmp_
     assert result.returncode != 0
     assert "no exposure event" in result.stderr
     assert not (tmp_path / "out").exists()
+
+
+def test_wp2_stops_when_the_hold_is_gone_or_moved(monkeypatch: pytest.MonkeyPatch) -> None:
+    held: dict[str, list[dict[str, Any]]] = {}
+    monkeypatch.setattr(study.mad, "held_generations", lambda: held)
+    monkeypatch.setattr(study.mad, "current_generation", lambda generation: {"generation": generation})
+    monkeypatch.setattr(study.mad, "hold_generation", lambda *a, **k: pytest.fail("WP2 must not re-create the hold"))
+    with pytest.raises(SystemExit, match="does not re-create"):
+        study.require_held("g1")
+    held["g2"] = [{"holder": study.HOLDER}]
+    with pytest.raises(SystemExit, match="does not re-create"):
+        study.require_held("g1")
+    held.clear()
+    held["g1"] = [{"holder": study.HOLDER}]
+    study.require_held("g1")
+
+
+def _wp2_runner() -> Any:
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("ma_bull_terrain_wp2_run", WP2_RUNNER)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_wp2_full_scores_only_the_whole_wp1_population() -> None:
+    import pandas as pd
+
+    runner = _wp2_runner()
+    codes = [f"{i:04d}" for i in range(runner.WP1_UNIVERSE)]
+    events = pd.DataFrame({"unknown_reason": [None] * runner.WP1_MAIN_SAMPLE + ["group_unknown"] * 5})
+    runner.require_full_sample(codes, events)
+    runner.require_full_sample(codes, events, runner.WP1_MAIN_SAMPLE)
+    with pytest.raises(SystemExit, match="whole WP1 population"):
+        runner.require_full_sample(codes[:20], events)
+    with pytest.raises(SystemExit, match="whole WP1 population"):
+        runner.require_full_sample(codes, events.iloc[100:])
+    with pytest.raises(AssertionError, match="labelled"):
+        runner.require_full_sample(codes, events, runner.WP1_MAIN_SAMPLE - 1)
+
+
+def test_wp2_reads_stage_a_files_with_empty_stocks(tmp_path: Path) -> None:
+    import pandas as pd
+
+    from research_core import ma_bull_terrain_wp2_v1 as wp2
+
+    runner = _wp2_runner()
+    wp2.empty_outcomes(["code", "t0"]).to_parquet(tmp_path / "0001.parquet", index=False)
+    pd.DataFrame({"code": ["0002"], "t0": [5], **{c: [0] for c in wp2.OUTCOME_COLUMNS}}).to_parquet(tmp_path / "0002.parquet", index=False)
+    events = runner._read_outcomes(tmp_path, ["0001", "0002"])  # noqa: SLF001
+    assert events["code"].tolist() == ["0002"]
