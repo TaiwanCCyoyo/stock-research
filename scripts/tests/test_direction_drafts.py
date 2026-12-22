@@ -11,6 +11,8 @@ import html
 import json
 import re
 import shutil
+import subprocess
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -545,6 +547,64 @@ def test_template_has_every_field_and_section() -> None:
     assert table_rows(draft.sections["⑪"], LOG_COLUMNS) is not None
     assert table_rows(draft.sections["⑫"], QUESTION_COLUMNS) is not None
     assert draft.front["stage"] == "discussing"
+
+
+def report_link_errors(report: Path) -> list[str]:
+    """Local relative-link resolution for a closeout web report.
+
+    The Dashboard serves a report folder alone at ``/reports/<task-id>/`` (``research_web/scripts/research-reports.mjs``
+    refuses parent paths and ``copyReports`` copies only ``web-report/``), so a relative ``href``/``src`` must stay inside
+    the folder and exist. ``https://`` links and in-page fragments are skipped: this does not show that an external page
+    opens inside the Dashboard's sandboxed iframe, which is why the full evidence is rendered into the page itself.
+    """
+    folder = report.parent.resolve()
+    errors: list[str] = []
+    for target in re.findall(r"""(?:href|src)=["']([^"']+)["']""", report.read_text(encoding="utf-8")):
+        if target.startswith(("#", "https://", "mailto:")):
+            continue
+        path = target.split("#", 1)[0].split("?", 1)[0]
+        resolved = (report.parent / path).resolve()
+        if not resolved.is_relative_to(folder):
+            errors.append(f"{target}: leaves web-report/")
+        elif not resolved.is_file():
+            errors.append(f"{target}: missing")
+    return errors
+
+
+def closeout_reports() -> list[Path]:
+    return [
+        path.parent / "web-report" / "index.html"
+        for path in sorted((ROOT / "tasks").glob("*/direction-draft.md"))
+        if (path.parent / "report.md").is_file() and (path.parent / "web-report" / "index.html").is_file()
+    ]
+
+
+@pytest.mark.parametrize("report", closeout_reports(), ids=lambda p: p.parents[1].name)
+def test_closeout_web_report_relative_links_stay_in_the_report_folder(report: Path) -> None:
+    assert report_link_errors(report) == []
+
+
+def closeout_builders() -> list[Path]:
+    """`build_web_report.py` of closeout tasks (agreed direction draft with a report.md); they take `--check`."""
+    return [report.parents[1] / "build_web_report.py" for report in closeout_reports() if (report.parents[1] / "build_web_report.py").is_file()]
+
+
+@pytest.mark.parametrize("builder", closeout_builders(), ids=lambda p: p.parent.name)
+def test_generated_web_report_matches_its_markdown(builder: Path) -> None:
+    """A web report built from report.md must be rebuilt whenever report.md changes; `--check` writes nothing."""
+    result = subprocess.run([sys.executable, str(builder), "--check"], capture_output=True, text=True, check=False)
+    assert result.returncode == 0, result.stderr
+
+
+def test_report_link_check_flags_parent_and_missing_paths(tmp_path: Path) -> None:
+    report = tmp_path / "web-report" / "index.html"
+    report.parent.mkdir()
+    (report.parent / "data.json").write_text("{}", encoding="utf-8")
+    report.write_text(
+        '<a href="../report.md">r</a><a href="data.json">d</a><a href="gone.js">g</a><a href="#top">t</a><a href="https://github.com/x/y/blob/main/a.md">a</a>',
+        encoding="utf-8",
+    )
+    assert report_link_errors(report) == ["../report.md: leaves web-report/", "gone.js: missing"]
 
 
 @pytest.mark.parametrize("path", repo_drafts(), ids=lambda p: p.parent.name if p.name == "direction-draft.md" else p.stem)

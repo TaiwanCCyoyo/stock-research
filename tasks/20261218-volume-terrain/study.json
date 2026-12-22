@@ -3,23 +3,41 @@
     "task_id": "20261218-volume-terrain",
     "kind": "study",
     "question": "碰到或穿過成交密集價帶時，多知道帶寬與成交集中度，能比只看那條線更準判斷擋回或穿過後的走法嗎？",
-    "answer": "進行中：四項比較都算完了。只有「收盤穿過上方價帶後 5 天內，先往上多走一段還是先縮回」這一項，多知道帶寬與成交集中度後猜得比較準，而且只少約 0.3% 的猜錯程度；其他三項看不出差別。收尾報告還沒寫。",
-    "verdict": "not_evaluated",
-    "data_period": null,
-    "key_numbers": [],
-    "limitation": "使用的歷史期間都已看過，結果只能描述，不是交易規則，也不代表帳戶會賺錢；唯一的改善幅度很小。",
+    "answer": "有一項猜得比較準，但幅度很小：收盤穿過上方價帶後 5 個交易日內，先往上多走一段還是先縮回，多知道帶寬與成交集中度後，猜錯程度少 0.29%。觸碰當天會不會被擋回（往上、往下）與穿過下方價帶後的走法，三項都看不出差別。",
+    "verdict": "mixed",
+    "data_period": {
+        "from": "2010-01-04",
+        "to": "2026-10-12"
+    },
+    "key_numbers": [
+        {
+            "label": "有改善的比較",
+            "value": 1,
+            "unit": "count",
+            "highlight": true,
+            "source_excerpt": "4 項中只有題 2 穿越往上有改善"
+        },
+        {
+            "label": "穿越往上猜錯程度少",
+            "value": 0.29,
+            "unit": "percent",
+            "highlight": true,
+            "source_excerpt": "4 項中只有題 2 穿越往上有改善，猜錯程度少 0.29%"
+        }
+    ],
+    "limitation": "使用的歷史期間都已看過，結果只能描述，不是交易規則，也不代表帳戶會賺錢；唯一的改善幅度很小，99% 區間上端很接近 0。",
     "report": {
-        "web_report": null,
-        "markdown": null
+        "web_report": "web-report/index.html",
+        "markdown": "report.md"
     },
     "account_run": null,
-    "delivery_state": null,
+    "delivery_state": "research_complete",
     "scratch_run": null,
     "provenance": {
-        "answer_source": null,
+        "answer_source": "照 mission V5，整體是「成立」：4 項中只有題 2 穿越往上有改善，猜錯程度少 0.29%，99% 區間上端是 −0.00010，很接近 0。其他 3 項看不出差別。",
         "report_sha256": null,
         "publication": null,
-        "shared_data": [],
+        "shared_data": ["adjusted-daily-v1"],
         "legacy_history_id": null
     }
 }
