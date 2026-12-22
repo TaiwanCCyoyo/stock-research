@@ -1,0 +1,50 @@
+{
+    "schema": "study-card.v2",
+    "task_id": "20261221-ma-bull-terrain",
+    "kind": "study",
+    "question": "均線剛轉多頭排列時，剛好壓力轉支撐或站在支撐上，之後比較常先漲 4 個 ATR 嗎？",
+    "answer": "沒有分出值得用的差距：突破壓力那一組控制後高 3.0 個百分點，但沒通過多重比較校正；站在支撐上那一組反而低 4.0 個百分點。扣成本後每一組的平均都輸同期 0050。",
+    "verdict": "no_edge",
+    "data_period": {
+        "from": "2010-01-04",
+        "to": "2026-10-12"
+    },
+    "key_numbers": [
+        {
+            "label": "有幫助的主比較",
+            "value": 0,
+            "unit": "count",
+            "highlight": true,
+            "source_excerpt": "P1–P4 都判定得了，都是看不出差別"
+        },
+        {
+            "label": "扣成本後最好一組比 0050",
+            "value": -0.24,
+            "unit": "percent",
+            "highlight": true,
+            "source_excerpt": "平均超額從 −0.24%（站在支撐上）到 −1.21%（其他）"
+        },
+        {
+            "label": "主樣本事件",
+            "value": 78878,
+            "unit": "count",
+            "highlight": false,
+            "source_excerpt": "主樣本 78,878 個事件、1,819 檔"
+        }
+    ],
+    "limitation": "歷史期間都已看過，結果只能描述，不是交易規則；拿掉決定前有非有效日的事件後，突破壓力那組會剛好過線，不能據此說有效。",
+    "report": {
+        "web_report": "web-report/index.html",
+        "markdown": "report.md"
+    },
+    "account_run": null,
+    "delivery_state": "research_complete",
+    "scratch_run": null,
+    "provenance": {
+        "answer_source": "突破壓力那一組（P1）高 3.0 個百分點，差距與前後段都到了，但沒有通過多重比較校正；站在支撐上那一組（P3）反而低 4.0 個百分點，區間很寬。",
+        "report_sha256": null,
+        "publication": null,
+        "shared_data": ["adjusted-daily-v1"],
+        "legacy_history_id": null
+    }
+}
