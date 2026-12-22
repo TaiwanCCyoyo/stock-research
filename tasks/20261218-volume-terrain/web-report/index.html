@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="zh-Hant">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>分價量地形模型（Extra）：收尾報告</title>
+        <script type="application/ld+json">
+            {
+                "@context": "https://schema.org",
+                "@type": "Report",
+                "identifier": "20261218-volume-terrain",
+                "name": "分價量地形模型（Extra）：收尾報告",
+                "dateCreated": "2026-12-22",
+                "citation": "../research-lineage.md",
+                "isBasedOn": [
+                    {
+                        "@type": "CreativeWork",
+                        "identifier": "20261105-pattern-stops-high-multiples",
+                        "name": "pattern-stops-high-multiples",
+                        "description": "方法來源：分價量定義與選帶方式、1,942 檔母體與 2010-01-04 起日曆；該研究尚無結果，本研究不承接它的待解問題",
+                        "url": "../../20261105-pattern-stops-high-multiples/mission.md"
+                    },
+                    {
+                        "@type": "CreativeWork",
+                        "identifier": "volume-by-price.v1",
+                        "name": "volume-by-price.v1（#194）",
+                        "description": "直接使用的定義：120 日分價量與選帶 bands_at，本研究沒有改它",
+                        "url": "../cards/volume-by-price.md"
+                    }
+                ]
+            }
+        </script>
+        <style>
+            body {
+                font-family:
+                    system-ui,
+                    -apple-system,
+                    "Noto Sans TC",
+                    sans-serif;
+                line-height: 1.6;
+                max-width: 960px;
+                margin: 0 auto;
+                padding: 1rem 1.25rem 3rem;
+                color: #1f2328;
+                background: #fff;
+            }
+            h1 {
+                font-size: 1.6rem;
+            }
+            h2 {
+                font-size: 1.25rem;
+                border-bottom: 1px solid #d0d7de;
+                padding-bottom: 0.25rem;
+                margin-top: 2rem;
+            }
+            table {
+                border-collapse: collapse;
+                display: block;
+                overflow-x: auto;
+                font-size: 0.9rem;
+            }
+            th,
+            td {
+                border: 1px solid #d0d7de;
+                padding: 0.3rem 0.5rem;
+            }
+            th {
+                background: #f6f8fa;
+            }
+            blockquote {
+                margin: 0;
+                padding: 0.5rem 1rem;
+                border-left: 4px solid #0969da;
+                background: #f6f8fa;
+            }
+            code {
+                font-size: 0.85em;
+                background: #f6f8fa;
+                padding: 0 0.2rem;
+            }
+            @media (prefers-color-scheme: dark) {
+                body {
+                    color: #e6edf3;
+                    background: #0d1117;
+                }
+                th,
+                blockquote,
+                code {
+                    background: #161b22;
+                }
+                th,
+                td {
+                    border-color: #30363d;
+                }
+            }
+        </style>
+    </head>
+    <body>
+        <main>
+            <h1 id="分價量地形模型extra收尾報告">
+                分價量地形模型（Extra）：收尾報告
+            </h1>
+            <p>擁有者原話目的：第一輪先測價帶資訊有沒有幫助</p>
+            <p>
+                規則與紀錄：<a href="../direction-draft.md">方向草稿</a>（<code
+                    >stage: agreed</code
+                >）、<a href="../mission.md">mission</a>、<a href="../phase1.md"
+                    >第一階段</a
+                >、<a href="../phase2.md">第二階段</a>、<a
+                    href="../research-lineage.md"
+                    >研究脈絡</a
+                >、<a href="index.html">web report</a>。
+            </p>
+            <h2 id="30-秒回顧">30 秒回顧</h2>
+            <ul>
+                <li>
+                    <strong>在問什麼：</strong> 股價碰到或收盤穿過前 120
+                    日成交最密集的價帶時，除了「那條線在哪」，再多知道帶有多寬、成交有多集中、被測試過幾次，能不能把接下來的反應猜得更準。往上、往下分開，共
+                    4 項比較。
+                </li>
+                <li>
+                    <strong>用到的詞：</strong>
+                    <ul>
+                        <li>
+                            <strong>價帶</strong>：前 120
+                            日分價量裡，股價上方或下方成交量最大的那一帶（<code>volume-by-price.v1</code>，和
+                            #185 同一個帶）。
+                        </li>
+                        <li>
+                            <strong>觸碰（題 1）</strong
+                            >：第一次碰到帶，當天收盤有沒有被擋回。
+                        </li>
+                        <li>
+                            <strong>穿越（題 2）</strong>：收盤穿過帶的遠端後 5
+                            個交易日內，先順勢多走 1 個
+                            ATR（延續），還是先縮回帶內（縮回）。
+                        </li>
+                        <li>
+                            <strong>ATR</strong>：這檔股票平常一天大約波動多少。
+                        </li>
+                        <li>
+                            <strong>猜錯程度（Brier）</strong
+                            >：事前猜的機率和實際結果差多少，越小越準。
+                        </li>
+                        <li>
+                            <strong>看不出差別</strong>：99% 區間跨過
+                            0，資料不足以說擴充組比較準或比較差；不是證明兩組一樣。
+                        </li>
+                    </ul>
+                </li>
+                <li>
+                    <strong>結論：</strong> 照 mission V5，整體是「成立」：4
+                    項中只有題 2 穿越往上有改善，猜錯程度少 0.29%，99%
+                    區間上端是 −0.00010，很接近 0。其他 3
+                    項看不出差別。這是描述統計，不是交易規則，也不代表帳戶會賺錢。
+                </li>
+                <li>
+                    <strong>下一步決定：</strong>
+                    不因這個標籤另開完整的分價量交易規則研究；集中度與帶寬保留為有條件的候選資訊。詳見<a
+                        href="#接下來"
+                        >接下來</a
+                    >。
+                </li>
+            </ul>
+            <h2 id="頭條">頭條</h2>
+            <blockquote>
+                <p>
+                    成立：4 項比較中有 1
+                    項，加了帶寬、集中度等地形資訊後猜得更準。往上：碰到當天會不會被擋回
+                    沒改善（猜錯程度少 0.09%）、穿過後 5 個交易日內先多走 1 個
+                    ATR 還是先縮回 有改善（少 0.29%）；往下：擋回
+                    沒改善（0.006%）、穿過後
+                    沒改善（0.46%）。最有用的地形資訊是（集中度）；只知道那條線時看不出這些差別。
+                </p>
+            </blockquote>
+            <ul>
+                <li>
+                    頭條的字照<a href="../direction-draft.md#-假頭條按結果分支"
+                        >方向草稿 ②</a
+                    >「成立」那一條填，只填 ▢；▢▢
+                    只能填「有改善」「沒改善」或「分不出來」。
+                </li>
+                <li>
+                    這裡的 <strong>「沒改善」是「看不出差別」</strong>：三項的
+                    99% 區間都跨過 0，不是證明地形資訊沒有作用。
+                </li>
+                <li>
+                    穿越往下的改善比例（0.46%）比往上（0.29%）大，但區間跨過
+                    0（有 3 年 Δ
+                    是正的），照規則仍是看不出差別。判定看區間，不看比例。
+                </li>
+            </ul>
+            <h2 id="四項比較主結果">四項比較（主結果）</h2>
+            <p>
+                每項比較用「只知道那條線」的基準組和「再加地形資訊」的擴充組，逐年往前滾：用
+                Y 年以前已完整的事件估模型，在 Y 年的事件上比猜錯程度（mission
+                V3、V4）。Δ 是擴充組減基準組的
+                Brier，負的代表擴充組猜得比較準。99% 區間按股票與年份兩向重抽
+                2,000 輪（種子 20261219）。
+            </p>
+            <table>
+                <thead>
+                    <tr class="header">
+                        <th>比較</th>
+                        <th>判定</th>
+                        <th style="text-align: right">打分事件</th>
+                        <th style="text-align: right">檔數</th>
+                        <th style="text-align: right">打分年份</th>
+                        <th style="text-align: right">基準組 Brier</th>
+                        <th style="text-align: right">擴充組 Brier</th>
+                        <th style="text-align: right">Δ（擴充 − 基準）</th>
+                        <th>99% 區間</th>
+                        <th style="text-align: right">猜錯程度少</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr class="odd">
+                        <td>題 1 觸碰｜往上</td>
+                        <td><strong>看不出差別</strong></td>
+                        <td style="text-align: right">170,957</td>
+                        <td style="text-align: right">1,876</td>
+                        <td style="text-align: right">13</td>
+                        <td style="text-align: right">0.2488</td>
+                        <td style="text-align: right">0.2486</td>
+                        <td style="text-align: right">−0.00021</td>
+                        <td>−0.00042 ～ +0.00003</td>
+                        <td style="text-align: right">0.09%</td>
+                    </tr>
+                    <tr class="even">
+                        <td>題 1 觸碰｜往下</td>
+                        <td><strong>看不出差別</strong></td>
+                        <td style="text-align: right">181,346</td>
+                        <td style="text-align: right">1,878</td>
+                        <td style="text-align: right">13</td>
+                        <td style="text-align: right">0.2446</td>
+                        <td style="text-align: right">0.2446</td>
+                        <td style="text-align: right">−0.00002</td>
+                        <td>−0.00020 ～ +0.00019</td>
+                        <td style="text-align: right">0.006%</td>
+                    </tr>
+                    <tr class="odd">
+                        <td>題 2 穿越｜往上</td>
+                        <td><strong>有改善</strong></td>
+                        <td style="text-align: right">90,666</td>
+                        <td style="text-align: right">1,846</td>
+                        <td style="text-align: right">13</td>
+                        <td style="text-align: right">0.2162</td>
+                        <td style="text-align: right">0.2156</td>
+                        <td style="text-align: right">−0.00064</td>
+                        <td>−0.00110 ～ −0.00010</td>
+                        <td style="text-align: right">0.29%</td>
+                    </tr>
+                    <tr class="even">
+                        <td>題 2 穿越｜往下</td>
+                        <td><strong>看不出差別</strong></td>
+                        <td style="text-align: right">100,011</td>
+                        <td style="text-align: right">1,855</td>
+                        <td style="text-align: right">13</td>
+                        <td style="text-align: right">0.1956</td>
+                        <td style="text-align: right">0.1947</td>
+                        <td style="text-align: right">−0.00090</td>
+                        <td>−0.00176 ～ +0.00012</td>
+                        <td style="text-align: right">0.46%</td>
+                    </tr>
+                </tbody>
+            </table>
+            <ul>
+                <li>
+                    四項都達到判定門檻（打分事件 ≥ 300、兩種結果各 ≥ 50、≥ 50
+                    檔、≥ 5 個打分年份），沒有「判定不了」。
+                </li>
+                <li>
+                    每年的 Δ、拿掉一項地形資訊的比較、次要版本與排除未決，見
+                    <a href="../phase2.md#四項比較">phase2.md</a>。
+                </li>
+                <li>
+                    有改善的穿越往上：拿掉集中度，Brier 增加
+                    0.00044；拿掉帶寬增加
+                    0.00026；拿掉測試量比或先前觸碰次數幾乎沒有變化。
+                </li>
+            </ul>
+            <h2 id="限制">限制</h2>
+            <ul>
+                <li>
+                    <strong>結果只是描述。</strong> 2010-01-04..2026-10-12
+                    的價格全部被前作看過（<code>viewed_overlap</code>），逐年往前打分也不是驗證期；獨立確認要靠之後的前瞻紀錄，不在本研究範圍。
+                </li>
+                <li>
+                    <strong>改善量很小。</strong> 唯一有改善的一項只少 0.29%
+                    的猜錯程度，99% 區間上端很接近
+                    0。這不是收益提升，也不是交易規則。
+                </li>
+                <li>
+                    <strong
+                        >歷史上被更正過的因子，和後來變動的資料品質，都沒有被證明不影響結果。</strong
+                    >
+                    第一階段的 20 檔對照在同一個固定世代裡重建，看不到這兩件事。
+                </li>
+                <li>
+                    <strong
+                        >V1b 的零未知是 2026-12-20
+                        規則修正的直接結果，不是準確率證據。</strong
+                    >
+                </li>
+                <li>題 2 的 653 個未知照原規則排除，沒有補值。</li>
+                <li>P4 坡頂的前 3 日含突破本身；強勢子集的區間都跨過 0。</li>
+                <li>
+                    本研究只測「碰到或穿過時，地形資訊能不能把反應猜得更準」，沒有接任何均線或型態訊號，所以回答不了「有壓力轉支撐的多頭排列，後面是不是比較常一直漲」。那是<a
+                        href="../../20261221-ma-bull-terrain/mission.md"
+                        >均線多頭 × 支撐壓力</a
+                    >另外登記的問題。
+                </li>
+            </ul>
+            <h2 id="接下來">接下來</h2>
+            <p>Jean 2026-12-21 的建議（Coda 同意）：</p>
+            <ul>
+                <li>
+                    照事前 V5
+                    寫成立，但<strong>不因這個標籤另開完整的分價量交易規則研究</strong>。
+                </li>
+                <li>
+                    集中度、帶寬保留為<strong>有條件的候選資訊</strong>。之後回到老雷進出場、停損研究，而且有清楚、可檢驗的改善假設時，再做一個窄幅的基準對照：事先定義經濟意義、成本、判斷時點與可用的驗證窗口，不在已看過的結果上反覆調參。
+                </li>
+                <li>先不直接改 #185、#187，也不新建大規模策略實驗。</li>
+            </ul>
+            <p>
+                支撐壓力當成其他訊號的條件（例如均線轉多頭排列時剛好突破壓力轉支撐）由<a
+                    href="../../20261221-ma-bull-terrain/mission.md"
+                    >均線多頭 × 支撐壓力</a
+                >另外測；該研究登記時沒有讀本研究的結果，也不用它調參數。
+            </p>
+            <h2 id="完整紀錄">完整紀錄</h2>
+            <p>
+                次要描述（P1–P5、次要版本）、頭條發布確認、承諾 vs
+                交付與待解問題的狀態，以
+                <a href="../report.md">report.md</a>
+                為準；本頁只是閱讀入口。研究脈絡見
+                <a href="../research-lineage.md">research-lineage.md</a>。
+            </p>
+        </main>
+    </body>
+</html>

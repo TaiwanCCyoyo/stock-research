@@ -1,6 +1,6 @@
 # 分價量地形模型（Extra）：多知道帶寬與集中度，能比只看那條線更準嗎？
 
-狀態：**第一階段依原 V1b 停下（[停止紀錄](precheck-v1b.md)）；2026-12-20 修正 V1b，公司行為從簡（[修正](amendments/2026-12-20-v1b-corporate-actions-simplified.md)，取代同日稍早的[結果表修正](amendments/2026-12-20-v1b-exchange-tables.md)）；2026-12-21 完成計算量量測、20 檔對照與第一階段事件數（[第一階段紀錄](phase1.md)），10% 停止規則四項都是 0。2026-12-21 完成第二階段 WP1、WP2（[第二階段紀錄](phase2.md)）：照 V5 整體成立，4 項中只有題 2 穿越往上有改善，猜錯程度少 0.29%；結果只是描述，收尾報告還沒寫。**
+狀態：**第一階段依原 V1b 停下（[停止紀錄](precheck-v1b.md)）；2026-12-20 修正 V1b，公司行為從簡（[修正](amendments/2026-12-20-v1b-corporate-actions-simplified.md)，取代同日稍早的[結果表修正](amendments/2026-12-20-v1b-exchange-tables.md)）；2026-12-21 完成計算量量測、20 檔對照與第一階段事件數（[第一階段紀錄](phase1.md)），10% 停止規則四項都是 0。2026-12-21 完成第二階段 WP1、WP2（[第二階段紀錄](phase2.md)）：照 V5 整體成立，4 項中只有題 2 穿越往上有改善，猜錯程度少 0.29%；結果只是描述。2026-12-22 寫收尾報告（[report.md](report.md)），P4 各組分母與 P5 各結果數待從保存的 summary 補上。**
 本 mission 就是本研究的預先登記：定義、比較方法、判定規則與結果暴露範圍都在讀任何市場資料前寫死。
 依 [git-workflow「Which PRs need the owner」](../../docs/en/git-workflow.md#which-prs-need-the-owner)，方向 PR 合併後由代理寫預先登記並執行；合併由專案維護者決定。
 
