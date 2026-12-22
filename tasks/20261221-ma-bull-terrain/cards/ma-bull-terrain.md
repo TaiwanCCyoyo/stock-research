@@ -67,7 +67,7 @@
 
 ## 4. WP1 計數（`ma-bull-terrain.v1/wp1-counts`）
 
-- 程式：`research_core/ma_bull_terrain_counts_v1.py`（`event_rows`、`summarize`）；執行：`tasks/20261221-ma-bull-terrain/wp1_counts.py`（`probe`、`full`）；步驟：[wp1-runbook.md](../wp1-runbook.md)；合成資料測試：`scripts/tests/test_ma_bull_terrain_counts_v1.py`。
+- 程式：`research_core/ma_bull_terrain_counts_v1.py`（`event_rows`、`summarize`）與 `research_core/ma_bull_terrain_run_v1.py`（世代與續跑）；執行（一次性 CLI，只組裝上述函式）：`tasks/20261221-ma-bull-terrain/wp1_counts.py`（`probe`、`full`）；步驟：[wp1-runbook.md](../wp1-runbook.md)；合成資料測試：`scripts/tests/test_ma_bull_terrain_counts_v1.py`、`scripts/tests/test_ma_bull_terrain_run_v1.py`（含執行檔 CLI 的 release 防護）。
 - 只用第 1 節「讀不讀 t0 以後」為「否」的函式。唯一和 t0 之後有關的是「t0+120 是否晚於 2026-10-12」，只看 t0 的日期（V2 未知）。事件表有結果欄就報錯（`assert_no_outcome`）。
 - 排除依序計數：ATR0 不是正數 → t0+120 超過 2026-10-12 → 無法分組 → 控制變數未知；一個事件只算第一個符合的原因。旗標的狀態計數用前兩項沒有排除的事件（分組與控制變數不必已知）；X 族的樣本另要控制變數已知、三個旗標都判定得了，X3、X4 再要價格前高前低的 A′、S′ 判定得了。
 - V4 門檻只報事件數、檔數、年份三部分（`event_part_of_minimum`）；「Y = 1 與 Y = 0 各 ≥ 50」要結果，留給 WP2。
@@ -79,5 +79,5 @@
 - **4.3 停牌與缺價。** WP1 把所有非有效日記成缺價；停牌與缺價的區分只影響結果的計數，留給 WP2。
 - **4.4 `liq`。** 用資格條件的前 20 日平均原始成交額（`daily_qualification` 以千元為單位）乘 1000，再取 `log(1 + x)`。
 - **4.5 獨立旗標。** 旗標 A 在 A1、A2、A3 時算 1；旗標 S 只有 `S` 算 1（`S_in_band` 算 0）；旗標 R 是 `R` 算 1。
-- **4.7 一個世代與執行身份。** 研究從 probe 到 WP2 只讀一個世代：第一次執行 hold（`ma-bull-terrain`），之後的執行都不 release，已 hold 別的世代就停止；只有 `release --study-done` 釋放。`full` 接著跑時，scratch run 的身份（世代、截止日、commit、程式檔 SHA-256、母體、產業對照 SHA-256）必須完全相同，每檔的 tally 行也帶著身份；只有 parquet 與同身份 tally 都在的檔才跳過。工作目錄有未 commit 的追蹤檔變更時不執行。
+- **4.7 一個世代與執行身份**（`research_core/ma_bull_terrain_run_v1.py`）。研究從 probe 到 WP2 只讀一個世代：第一次執行 hold（`ma-bull-terrain`），之後的執行都不 release，已 hold 別的世代就停止；只有 `release --study-done` 釋放。`full` 接著跑時，scratch run 的身份（世代、截止日、乾淨的 commit、母體、產業對照 SHA-256）必須完全相同，每檔的 tally 行也帶著身份；只有 parquet 與同身份 tally 都在的檔才跳過。工作目錄有未 commit 的追蹤檔變更時不執行。這個身份只供續跑核對，不進結果收據；收據照平常記世代與 commit。WP2 的產業子群用 WP1 `full` 存下的 `industries.json`。
 - **4.6 子群的讀取。** 產業用 producer `symbol_meta.sqlite` 的 `industry_category`（現在的分類，唯讀，讀取中檔案變動就報錯）；大盤用同一世代 0050 的 `reference_factor_adjusted` 收盤，`Quality` 為真且收盤為正才算有效；0050 沒有任何有效列就停止。
