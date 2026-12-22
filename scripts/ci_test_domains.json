@@ -631,6 +631,21 @@
                 "scripts/tests/test_ma_bull_terrain_counts_v1.py",
                 "scripts/tests/test_ma_bull_terrain_run_v1.py",
                 "scripts/tests/test_ma_bull_terrain_wp2_v1.py"
+            ],
+            "consumers": ["lei_bottom"]
+        },
+        "lei_bottom": {
+            "paths": [
+                "research_core/lei_bottom_v1.py",
+                "research_core/lei_bottom_scoring_v1.py",
+                "research_core/lei_bottom_counts_v1.py",
+                "research_core/lei_bottom_outcomes_v1.py",
+                "research_core/lei_bottom_run_v1.py",
+                "tasks/20261223-lei-bottom-patterns/wp1_counts.py"
+            ],
+            "tests": [
+                "scripts/tests/test_lei_bottom_v1.py",
+                "scripts/tests/test_lei_bottom_counts_v1.py"
             ]
         },
         "multi_timeframe_ma": {
@@ -900,6 +915,8 @@
         "scripts/tests/test_industry_role_runner.py",
         "scripts/tests/test_institutional_flow_v1.py",
         "scripts/tests/test_json_integrity.py",
+        "scripts/tests/test_lei_bottom_counts_v1.py",
+        "scripts/tests/test_lei_bottom_v1.py",
         "scripts/tests/test_lei_measure_reference.py",
         "scripts/tests/test_live_producer_writers.py",
         "scripts/tests/test_ma_bull_terrain_counts_v1.py",

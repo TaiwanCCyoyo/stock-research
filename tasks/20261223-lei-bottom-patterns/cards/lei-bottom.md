@@ -1,0 +1,64 @@
+# 卡片：老雷底部 2B 與 W 底的事件、配對、結果與判定（`lei-bottom.v1`）
+
+- 卡片版本：v1（2026-12-23）。這是 [mission](../mission.md) 的 WP0：把 V1–V7 寫成程式。**規則以 mission 為準**；這張卡只寫對應表，和 mission 沒寫、程式碰到才要決定的細節（第 3 節）。
+- 測試只用合成資料，沒有讀任何市場價格、事件數或漲跌。
+- 第 3 節都是代理預設：WP2 讀結果前可以經審查修改，之後一律不改。
+- 撰寫者：Coda 研究老雷底部型態的分身。
+
+## 1. 對應表
+
+| mission                      | 程式                                                                                                                                         | 讀不讀 t0 以後 |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
+| V1 狀態、事件、120 日冷卻    | `lei_bottom_v1.merge_states`、`select_events`；一檔的列 `lei_bottom_counts_v1.stock_rows`                                                    | 否             |
+| V2 配對變數、同日排名、對照  | `covariates`、`percentile_ranks`、`proven_none`、`choose_controls`；全部股票一起配 `lei_bottom_counts_v1.add_ranks`、`match`                 | 否             |
+| V2 可比                      | `standardized_differences`、`comparability`                                                                                                  | 否             |
+| V6 I 族條件                  | `condition_support`；頭上有壓力、電子、大盤沿用 `ma_bull_terrain_v1`                                                                         | 否             |
+| WP1 要報的計數               | `lei_bottom_counts_v1.summarize`                                                                                                             | 否             |
+| 生效條件（WP1 開跑前三件事） | `lei_bottom_run_v1.registration_evidence`                                                                                                    | 否             |
+| V0 第二道門                  | `lei_bottom_run_v1.open_outcomes` 核對曝光事件後給 `OutcomePermit`；`lei_bottom_outcomes_v1.label_stock` 沒有它就拒絕執行                    | **是**         |
+| V0 第一步只出未知率          | `lei_bottom_outcomes_v1.first_step`、`lei_bottom_scoring_v1.unknown_gate`                                                                    | **是**         |
+| V3 主結果                    | `lei_bottom_v1.race`                                                                                                                         | **是**         |
+| V3、V4、V5 估計與判定        | `lei_bottom_scoring_v1`：`Sample`、`weights`、`raw_shares`、`evaluate`、`judge`、`headline`、`main_pair_sensitivities`、`adjusted_difference` | **是**         |
+| V6 分組差                    | `interaction`、`judge_interactions`                                                                                                          | **是**         |
+| V7 失效與單筆                | `first_failure`、`trade`、`summarize_trades`                                                                                                 | **是**         |
+
+WP1 只能用「否」的函式。WP2 的執行程式和手冊另開 PR，等 WP1 審查合併後再寫。
+
+從 `ma-bull-terrain.v1`（#212、#215）沿用：有效日 `prepared_valid`、停牌與缺價 `day_status`、`flag_r`、`market_up`、`electronics`、`label_outcome`、`interval_and_p`、`holm`、世代鎖定與續跑。它的邏輯迴歸和均線事件用不到。`ma_bull_terrain_run_v1` 只多了 `holder` 等參數，預設值不變。
+
+## 2. mission V10 的必測項目在哪裡
+
+| 項目     | 測試（`scripts/tests/`）                                                                                                                       |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| 結果     | `test_lei_bottom_v1.py::test_the_first_line_or_the_first_missing_day_decides`、`test_a_lower_line_at_or_below_zero_…`                          |
+| 事件     | `test_cooldown_needs_more_than_120_…`、`test_w_is_true_when_either_…`；`test_lei_bottom_counts_v1.py::test_both_w_columns_…`                   |
+| 對照     | `test_controls_are_the_same_day_…`、`test_equal_distances_…`、`test_the_caliper_edge_…`、`test_a_changed_future_…`、`test_same_stock_controls_…` |
+| 估計     | `test_every_number_of_the_hand_example`、`test_no_effect_is_rarely_called_…`、`test_a_bootstrap_round_…`                                        |
+| 未知率   | `test_the_unknown_gate_keeps_the_original_weights_…`、`test_dropping_or_reweighting_…`                                                          |
+| 頭條     | `test_more_of_the_decided_can_mean_fewer_of_all`（30／10／60 對 40／40／20）、`test_overall_shapes`、`test_wording_follows_…`                   |
+| 可比     | `test_a_flat_input_…`、`test_comparability_edges`                                                                                              |
+| 分組     | `test_the_interaction_tests_…`、`test_eight_differences_share_one_holm_family`                                                                 |
+| 判定     | `test_each_verdict`、`test_an_undeterminable_item_keeps_its_place_in_holm`                                                                     |
+| 執行順序 | `test_wp1_starts_only_with_…`、`test_outcomes_open_only_after_the_exposure_is_committed`、`test_labels_stay_closed_without_a_permit`            |
+
+## 3. 程式才碰到的細節（代理預設）
+
+- **3.1 有效日只有一張表。** 還原價的收盤可能因為四捨五入比最高價多一點點（相對 1e-9 以內），研究的有效日容許，偵測器自己的檢查不容許。程式把那天的最高或最低價放寬到開盤或收盤，兩邊的有效日就相同；放寬幾列會計數（`widened_high_low`）。兩邊仍不同就停止。
+- **3.2 S8 的「沒有訊號」也要能證明。** t0−20..t0 這 21 天，B 和 W 每天都要是已證明的 0；有一天未知就不能當 S8 的對照。
+- **3.3 對照側的未知率。** 形狀：當天 B、W（A 族再加該欄）任一個未知的合格股票日 ÷ 全部合格股票日。配對變數、產業、ATR：已證明沒有訊號的合格股票日裡，缺任何一項的比例。兩者都算整個樣本期，不只算有事件的日子。
+- **3.4 配不到的比例。** 分母是有進到配對那一步的事件（ATR、配對變數、產業都已知），不含先前就排除的。
+- **3.5 標準差。** 可比檢查用事件的母體標準差（除以 n）。
+- **3.6 S3 遇到再也沒有價格。** 跳過缺價之後一直沒碰到線，記未決，包括中途下市的。
+- **3.7 S4 的 10% 門檻**看原本的未知率。S4 自己丟掉的是「窗口不完整」，那是它的設計，不算未知。
+- **3.8 重抽的區塊。** 主做法固定 2011..2026 共 16 塊；S11 是 31 個半年（到 2026 上半年）。股票是該項比較的事件和對照出現過的全部股票，包括後來因未知被拿掉的。每一項比較都從同一個種子開始。
+- **3.9 S7 的年份。** 最低樣本用對照自己那天的年份；前後段和重抽跟著事件。
+- **3.10 到達天數**的分位數用原始權重；**超額的區間**重抽事件的股票與年份。
+- **3.11 0050 沒有有效開盤的單筆**記 `not_comparable`，仍列入淨報酬，不列入超額。
+
+## 4. 請審查者定的一點
+
+**一種型態的未知率超過 10%，另一種沒有，另一種要不要照算？** V5 寫「任何一格超過 10% 就停：不算漲跌差距」，V4 又寫「其中一項判定不了時，另一項照樣用 2 項的 Holm」，照字面兩句可以有不同做法。
+
+反例：底部 2B 事件側未知 12%，W 底兩側都 3%。讀法甲：全部停住，兩項都不算。讀法乙：先停下來查原因、回報；確認原因不影響 W 底後，2B 記「判定不了」（p 當 1），W 底照算，族仍是 2 項。
+
+程式目前只做兩種讀法都需要的部分：`first_step` 的 `stop` 列出超過的主比較，差距一律不算；判定函式遇到沒過門檻的項目回「判定不了」，並保留它在 Holm 的位置。WP2 的執行程式要照哪一種，請審查時定。建議乙。
