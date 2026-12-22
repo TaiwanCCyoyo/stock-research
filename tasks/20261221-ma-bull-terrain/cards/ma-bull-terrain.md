@@ -64,3 +64,19 @@
 - **3.14 重抽的有效輪數與 p。** `bootstrap` 在呼叫統計前先看這一輪：沒抽到事件、或（預設 `binary=True`，所有 0/1 結果的估計）抽到的事件只有一種結果，這一輪記缺值，不呼叫統計；統計丟出擬合錯誤或回傳非有限值也記缺值，不中止整個計算。V6 報酬這類不用 Y 的統計用 `binary=False`，不因只有一種結果而丟輪。輪數為 0 直接報錯。2,000 輪裡可估的輪次少於 95%（1,900 輪）時判定不了；沒有任何可估輪也判定不了。區間只用可估的輪次；雙尾 p 的分母是全部 2,000 輪，每個缺值輪同時算進兩邊：`p = (1 + 2 × (min(#≤0, #≥0) + #缺值)) ÷ 2001`，上限 1。
 - **3.15 X、W 族的門檻與前後段。** 條件為 1 與為 0 的兩側都要達到 V4 的最少事件數（`indicator_gate`），前後段各自重估用 `indicator_half_split`；判定同樣用 `verdict`。WP2 呼叫端照這三個介面做，不另寫。
 - **3.16 重疊格子。** 五等分的切點是全部事件的分位數去掉重複值，所以有大量相同值或整欄是常數時格數會少於 25（常數就是一格）；每個事件恰好落在一格，兩側計數總和等於兩組事件數。沒有事件時記為無法判斷（`flag` 為 None），不顯示成沒有警示。
+
+## 4. WP1 計數（`ma-bull-terrain.v1/wp1-counts`）
+
+- 程式：`research_core/ma_bull_terrain_counts_v1.py`（`event_rows`、`summarize`）；執行：`tasks/20261221-ma-bull-terrain/wp1_counts.py`（`probe`、`full`）；步驟：[wp1-runbook.md](../wp1-runbook.md)；合成資料測試：`scripts/tests/test_ma_bull_terrain_counts_v1.py`。
+- 只用第 1 節「讀不讀 t0 以後」為「否」的函式。唯一和 t0 之後有關的是「t0+120 是否晚於 2026-10-12」，只看 t0 的日期（V2 未知）。事件表有結果欄就報錯（`assert_no_outcome`）。
+- 排除依序計數：ATR0 不是正數 → t0+120 超過 2026-10-12 → 無法分組 → 控制變數未知；一個事件只算第一個符合的原因。旗標的狀態計數用前兩項沒有排除的事件（分組與控制變數不必已知）；X 族的樣本另要控制變數已知、三個旗標都判定得了，X3、X4 再要價格前高前低的 A′、S′ 判定得了。
+- V4 門檻只報事件數、檔數、年份三部分（`event_part_of_minimum`）；「Y = 1 與 Y = 0 各 ≥ 50」要結果，留給 WP2。
+
+代理預設（WP2 讀結果前可以經審查修改）：
+
+- **4.1 均線與資格。** `ma1` 用 `technical_daily_v1.compute_technical` 的 SMA5／10／20／60 與 `entry_states_v1.price_states`；給 `price_states` 的有效列和 `Bars` 一致（`Quality` 為真而且開高低收可用）。資格用 `daily_qualification(..., ordinary_reference=True)` 的 `base_eligible`，冷卻用 `select_events`。
+- **4.2 `Quality` 為真但開高低收不可用的列。** 開高低收有缺、不是正數或順序不對（3.11）時，WP1 當成缺價，不中止整個計算，每檔計數 `quality_true_bad_ohlc`；有任何一列時，WP2 開始前要經審查決定處理方式。
+- **4.3 停牌與缺價。** WP1 把所有非有效日記成缺價；停牌與缺價的區分只影響結果的計數，留給 WP2。
+- **4.4 `liq`。** 用資格條件的前 20 日平均原始成交額（`daily_qualification` 以千元為單位）乘 1000，再取 `log(1 + x)`。
+- **4.5 獨立旗標。** 旗標 A 在 A1、A2、A3 時算 1；旗標 S 只有 `S` 算 1（`S_in_band` 算 0）；旗標 R 是 `R` 算 1。
+- **4.6 子群的讀取。** 產業用 producer `symbol_meta.sqlite` 的 `industry_category`（現在的分類，唯讀，讀取中檔案變動就報錯）；大盤用同一世代 0050 的 `reference_factor_adjusted` 收盤，`Quality` 為真且收盤為正才算有效；0050 沒有任何有效列就停止。
