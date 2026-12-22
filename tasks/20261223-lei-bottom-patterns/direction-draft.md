@@ -1,11 +1,11 @@
 ---
 schema: direction-draft.v1
 task_id: 20261223-lei-bottom-patterns
-stage: discussing # discussing | agreed
+stage: agreed # discussing | agreed
 owner_purpose: "我傾向先把它影片說得照做，我們確定她影片方法有用"
 owner_purpose_source: "對話 2026-12-22：專案維護者在 Claude 對話中的原話；同日上午轉給審查者 Jean，Jean 回信同意先照影片重現，再問有沒有用、在哪些情況有用"
-owner_purpose_confirmed: null
-fake_headline_approved: null
+owner_purpose_confirmed: "https://github.com/TaiwanCCyoyo/stock-research/pull/219#issuecomment-7960597190" # 原話在對話；研究取捨依擁有者 2026-12-21 的分工由 Coda 與 Jean 決定，Jean 在此審查接受方向
+fake_headline_approved: "https://github.com/TaiwanCCyoyo/stock-research/pull/219#issuecomment-7960597190" # Jean 依同一分工審查並要求加上「只有方向」的限定寫法，已照改；擁有者沒有逐字勾選
 title: "老雷的底部 2B 與 W 底出現後，比同日條件相近、沒有訊號的股票更常先漲 4 個 ATR 嗎？"
 outcome_multiples: { primary: [], secondary: [] } # 沒有倍數結果目標；主結果是 120 個交易日內先漲還是先跌 4 個 ATR
 condition_thresholds: []
@@ -57,13 +57,15 @@ open_choices: [C1, C2, C3, C4, C5, C6, C7]
 
 ## ② 假頭條（按結果分支）
 
-> 成立：▢▢（底部 2B 或 W 底）出現後，120 個交易日內分出勝負的股票裡，先漲 4 個 ATR 的比同一天條件相近、沒有訊號的股票多 ▢▢ 個百分點，前後兩段年份同方向。這是歷史描述，不代表會賺錢，要等新資料確認。
-> 不成立：底部 2B 和 W 底都判定得出來，但沒有比同一天條件相近的股票更常先漲（差 ▢▢ 與 ▢▢ 個百分點），資料已排除 3 個百分點以上的好處，或反而較差。
+> 成立：▢▢（底部 2B 或 W 底）出現後，120 個交易日內比同一天條件相近、沒有訊號的股票更常先漲 4 個 ATR：分出勝負的裡面多 ▢▢ 個百分點，全部算進來也多 ▢▢ 個百分點，前後兩段年份同方向。這是歷史描述，不代表會賺錢，要等新資料確認。
+> 成立（只有方向）：▢▢ 出現後，已分出勝負的方向偏多（多 ▢▢ 個百分點）；整體先達上線未見優勢（差 ▢▢ 個百分點，範圍 ▢▢ 到 ▢▢）。不能說成策略有幫助。
+> 不成立：底部 2B 和 W 底都判定得出來，而且每一種不是反而較差，就是已排除 3 個百分點以上的好處（差 ▢▢ 與 ▢▢ 個百分點）。
 > 分不出來：沒有一種能確定比較好，而且 ▢▢ 的資料不夠分辨（▢▢ 筆，範圍 ▢▢ 到 ▢▢ 個百分點）。
 
+「成立」有兩句，用哪一句由固定的 S2 決定（mission V4），不是看完結果再挑。
 變形、分組、20 日窗口都只能寫成次要，不進頭條。換一種固定算法會翻面時，句尾要照 mission V5 註明。
 
-□ 這就是我要的：研究取捨依擁有者 2026-12-21 的分工由 Coda 與 Jean 決定、事後回報。Jean 複審接受後，在這裡填連結。
+□ 這就是我要的：擁有者沒有逐字勾選。研究取捨依擁有者 2026-12-21 的分工由 Coda 與 Jean 決定、事後回報（只有花錢、不可回復的刪除與改變長期方向留給擁有者）。Jean 在[初審](https://github.com/TaiwanCCyoyo/stock-research/pull/219#issuecomment-7960597190)接受方向，並要求加上「只有方向」那一句。
 
 ## ③ 報告骨架
 
@@ -123,21 +125,21 @@ flowchart LR
 - 不改老雷公式，不試別的 ATR 倍數或天數。
 - 已知坑：
     - 底部訊號通常出現在跌深之後，跌深本來就容易反彈。所以跟同一天、跌得差不多的股票比。
-    - 急跌之後波動常會變小，會讓「先漲」「先跌」都變少。所以主結果比的是分出勝負的裡面先漲占多少。
+    - 急跌之後波動常會變小，會讓「先漲」「先跌」都變少。所以主結果比的是分出勝負的裡面先漲占多少；同一頁再並列全部算進來的先漲比例，免得把「方向偏多」說成「比較常漲」。
     - 底部 2B 很少，3 個百分點的差距不一定看得出來。看不出來時要寫「資料不夠分辨」，不能寫「沒用」。
     - 上次均線研究換一種缺價做法，結論就翻面。這次把主做法、界線與並列規則先寫死。
 
 ## ⑧ 待擁有者決定
 
-這七項依 2026-12-21 的分工由 Coda 與 Jean 決定，決定後回報專案維護者。每項先寫登記採用的值。
+這七項依 2026-12-21 的分工由 Coda 與 Jean 決定，決定後回報專案維護者。
 
-- C1 W 底合併：`LW` 和第二底較低的 `LW_lower_second` 合成一種當主比較。代價：混進第二底低很多的圖，兩種各自的結果只能當次要。
-- C2 主結果的分母：只算分出勝負的，未決另外報。另一個做法是未決算沒漲（同均線研究），但會跟著事後波動變動；登記為敏感度 S2。
-- C3 配對：同一天、五個條件的排名各差 0.25 以內、最多 5 檔、至少 3 檔。規模沒有歷史資料，只能用成交額代替。代價：配不到的事件會被排除。
-- C4 缺價：決定前只要有一天看不到收盤就記未知，不猜。代價：未知比均線研究多；跳過缺價日的做法登記為敏感度 S3。
-- C5 「不成立」的條件：要能排除 3 個百分點以上的好處，否則算分不出來。比均線研究嚴。
-- C6 樣本：t0 從 2011 年起，2010 年當暖身；除了 300 筆、50 檔、5 年，再加前後段各 100 筆、3 年。
-- C7 代理的細節：「站在舊支撐上」用給底部型態的版本；滑價每邊 0.1%；敏感度 S8–S11 四項。
+- C1 決定：W 底把 `LW` 和第二底較低的 `LW_lower_second` 合成一種當主比較，兩種各自的結果當次要。代價：會混進第二底低很多的圖。決定者 Coda 與 Jean（[Jean 初審](https://github.com/TaiwanCCyoyo/stock-research/pull/219#issuecomment-7960597190)）。
+- C2 決定：主結果只算分出勝負的，當方向估計；四類原始比例和 S2（全部算進來的先漲比例）固定並列，S2 沒過時頭條只能寫方向。放棄：直接用「先漲占全部」當主結果，因為會跟著事後波動變動。決定者 Coda 與 Jean（[Jean 初審](https://github.com/TaiwanCCyoyo/stock-research/pull/219#issuecomment-7960597190)）。
+- C3 決定：同一天、五個條件的排名各差 0.25 以內、最多 5 檔、至少 3 檔；規模只能用成交額代替，寫進限制。代價：配不到的事件會被排除。決定者 Coda 與 Jean（[Jean 初審](https://github.com/TaiwanCCyoyo/stock-research/pull/219#issuecomment-7960597190)）。
+- C4 決定：分出勝負前只要有一天看不到收盤就記未知。未知率用固定配對的原始權重先算，過了 10% 的門才比較漲跌。代價：未知比均線研究多；跳過缺價日的做法是敏感度 S3。決定者 Coda 與 Jean（[Jean 初審](https://github.com/TaiwanCCyoyo/stock-research/pull/219#issuecomment-7960597190)）。
+- C5 決定：「不成立」要能排除 3 個百分點以上的好處，否則算分不出來。決定者 Coda 與 Jean（[Jean 初審](https://github.com/TaiwanCCyoyo/stock-research/pull/219#issuecomment-7960597190)）。
+- C6 決定：t0 從 2011 年起，2010 年當暖身；除了 300 筆、50 檔、5 年，再加前後段各 100 筆、3 年。決定者 Coda 與 Jean（[Jean 初審](https://github.com/TaiwanCCyoyo/stock-research/pull/219#issuecomment-7960597190)）。
+- C7 決定：「站在舊支撐上」用給底部型態的版本；滑價每邊 0.1%；C 與第二底一律叫研究代理。決定者 Coda 與 Jean（[Jean 初審](https://github.com/TaiwanCCyoyo/stock-research/pull/219#issuecomment-7960597190)）。
 
 ## ⑨ 規模上限
 
@@ -173,6 +175,8 @@ L3–L11 是審查者 Jean 在 2026-12-22 信件提出的取捨；提出者欄�
 | L11 | 2026-12-22 | Codex  | 每側至少 300 筆、50 檔、5 年                                                                                                                                                                                                                                                                                | 採用     | 稀有型態也不放寬；另加前後段各自的下限                                                               | 對話 2026-12-22：「稀有型態不放寬」（信件）                                     | 否   |
 | L12 | 2026-12-23 | Claude | 主結果只算分出勝負的，不用「先漲占全部」                                                                                                                                                                                                                                                                    | 採用     | 合成隨機走勢裡，只把事後波動降三成，先漲占全部就少約 7 個百分點，方向卻沒變                          | repo: tasks/20261223-lei-bottom-patterns/mission.md                             | 否   |
 | L13 | 2026-12-23 | Claude | 「不成立」要能排除 3 個百分點                                                                                                                                                                                                                                                                               | 採用     | 2B 筆數少，沒過很可能只是看不清楚                                                                    | repo: tasks/20261223-lei-bottom-patterns/mission.md                             | 否   |
+| L17 | 2026-12-23 | Codex  | 頭條不能把「分出勝負後偏多」說成「整體比較常漲」                                                                                                                                                                                                                                                            | 採用     | 未決很多時，方向偏多但真正漲到上線的反而可能較少                                                     | https://github.com/TaiwanCCyoyo/stock-research/pull/219#issuecomment-7960597190 | 否   |
+| L18 | 2026-12-23 | Codex  | 未知率先用原始權重算，過門才看漲跌                                                                                                                                                                                                                                                                          | 採用     | 只看有效日分不出先碰線還是先缺價；重分權重後再算會把未知稀釋掉                                       | https://github.com/TaiwanCCyoyo/stock-research/pull/219#issuecomment-7960597190 | 否   |
 | L14 | 2026-12-23 | Claude | 不承接 20261221-ma-bull-terrain#Q2、20261221-ma-bull-terrain#Q3（頸線或前高當支撐壓力、均線研究的新資料確認）                                                                                                                                                                                               | 不承接   | Q2 要另外設計；Q3 已因沒有候選而關閉（均線研究 report.md 待解問題的狀態）                            | repo: tasks/20261221-ma-bull-terrain/report.md                                  | 否   |
 | L15 | 2026-12-23 | Claude | 不承接 20261105-pattern-stops-high-multiples#Q1、20261105-pattern-stops-high-multiples#Q2、20261105-pattern-stops-high-multiples#Q3、20261105-pattern-stops-high-multiples#Q4、20261105-pattern-stops-high-multiples#Q5、20261105-pattern-stops-high-multiples#Q6、20261105-pattern-stops-high-multiples#Q7 | 不承接   | 加權門檻、互動頁、雷公原話、籌碼資料、帳戶回測、多週期均線、報告規則，都和這兩種型態有沒有預測力無關 | repo: tasks/20261105-pattern-stops-high-multiples/direction-draft.md            | 否   |
 | L16 | 2026-12-23 | Claude | 不承接 20261021-momentum-only-doubling#Q1、20261024-strength-weakening-flags#Q3（pattern-stops 正在承接的前作問題）                                                                                                                                                                                         | 不承接   | 已由 pattern-stops 承接；本作不看高倍結果，也不比停損規則                                            | repo: tasks/20261105-pattern-stops-high-multiples/direction-draft.md            | 否   |
