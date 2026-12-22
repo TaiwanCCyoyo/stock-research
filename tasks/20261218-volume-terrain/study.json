@@ -31,7 +31,7 @@
         "markdown": "report.md"
     },
     "account_run": null,
-    "delivery_state": null,
+    "delivery_state": "research_complete",
     "scratch_run": null,
     "provenance": {
         "answer_source": "照 mission V5，整體是「成立」：4 項中只有題 2 穿越往上有改善，猜錯程度少 0.29%，99% 區間上端是 −0.00010，很接近 0。其他 3 項看不出差別。",
