@@ -46,7 +46,7 @@ PYTHONPATH=. uv run python tasks/20261221-ma-bull-terrain/wp1_counts.py full --g
 ```
 
 - 中斷後用同一個 scratch run 接著跑：加 `--resume-run <scratch run 名稱>`（名稱在 log 與 `summary.json` 的 `scratch_run`）。scratch run 裡存著這次的身份（世代、截止日、乾淨的 commit、母體與產業對照的 SHA-256；只供續跑核對，不進結果收據）；接著跑時身份有任何一項不同就停止，請開新的 run，不要改身份檔。只有 parquet 存在、而且 tally 行帶著同一身份的檔才跳過，其餘重算。
-- 產出：`summary.json`（計數，含身份）、`events.parquet`（每個事件 t0 已知的欄位，沒有結果欄）、`industries.json`（這次用的產業對照）、`run_receipt.json`。`events.parquet` 留在輸出資料夾，不 commit；WP2 從同一個世代重算。**WP2 的產業子群用這次 `full` 存下的 `industries.json`，不重讀當下的分類**，所以 `industries.json` 和 `summary.json` 一起 commit 到 WP1 PR（它只是代碼對產業名稱，不含價格）。
+- 產出：`summary.json`（計數，含世代）、`events.parquet`（每個事件 t0 已知的欄位，沒有結果欄）、`industries.json`（這次用的產業對照）、`run_receipt.json`。`events.parquet` 留在輸出資料夾，不 commit；WP2 從同一個世代重算。**WP2 的產業子群用這次 `full` 存下的 `industries.json`，不重讀當下的分類**，所以 `industries.json` 和 `summary.json` 一起 commit 到 WP1 PR（它只是代碼對產業名稱，不含價格）。
 
 ## 5. 要寫進 WP1 PR 的表（`tasks/20261221-ma-bull-terrain/wp1.md`）
 
