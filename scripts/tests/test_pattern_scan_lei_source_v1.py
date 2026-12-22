@@ -73,7 +73,7 @@ def test_every_fixed_example_gets_its_written_answer(example: Example) -> None:
 
 def test_the_example_set_names_every_rule_and_both_sides() -> None:
     names = [e.name for e in examples()]
-    assert len(set(names)) == len(names) == 24 and {e.family for e in examples()} == {"W", "M", "2B_bottom", "2B_top"}
+    assert len(set(names)) == len(names) == 30 and {e.family for e in examples()} == {"W", "M", "2B_bottom", "2B_top"}
     failed = {e.failed_rule for e in examples() if e.family == "2B_bottom"} - {None}
     assert failed == {"swing_too_large", "no_prior_move", "b_reverse_wave", "c_not_landmark", "reclaim_window"}
 
@@ -121,8 +121,8 @@ def test_legs_match_the_rule_written_out_and_read_the_same_from_both_ends() -> N
         structures = find_structures(bars)
         legs = Legs(bars, structures)
         marks = (*structures.bottoms, *structures.tops)
-        into = {(leg.start.x, leg.end.x, leg.direction, leg.complete) for m in marks for leg in legs.into(m)}
-        out_of = {(leg.start.x, leg.end.x, leg.direction, leg.complete) for m in marks for leg in legs.out_of(m)}
+        into = {(leg.start.x, leg.end.x, leg.direction, leg.separate) for m in marks for leg in legs.into(m)}
+        out_of = {(leg.start.x, leg.end.x, leg.direction, leg.separate) for m in marks for leg in legs.out_of(m)}
         assert into == out_of == plain_legs(bars, structures) and any(c for *_, c in into) and not all(c for *_, c in into)
 
 
@@ -133,7 +133,7 @@ def test_a_leg_keeps_both_extremes_and_confirmations_and_never_uses_one_bar_twic
         for leg in legs.into(top):
             assert leg.known_at == leg.end.z and leg.sessions == leg.last_bar - leg.first_bar > 0
             assert leg.height == pytest.approx(bars.values("High")[top.x] - bars.values("Low")[leg.start.x])
-            if leg.complete:
+            if leg.separate:
                 checked += 1
                 assert not set(range(leg.start.start, leg.start.z + 1)) & set(range(leg.end.start, leg.end.z + 1))
     assert checked
@@ -214,6 +214,11 @@ def test_neckline_failure_and_pattern_break_are_separate_dated_records(side: str
 # --- 2B
 
 
+def clear(record: object) -> bool:
+    """No later low after the first break of A: then the event day is the v0.2 one."""
+    return bool(detail(record)["c_x"] == detail(record)["cross"])
+
+
 def cmark_strict(side: str) -> str:
     return two_b.subtype_id(side, "strict", two_b_source.N_BC, two_b_source.N_CA, cmark=True)
 
@@ -227,20 +232,25 @@ def test_the_main_version_is_the_strict_c_landmark_version_plus_the_move_before_
         on = {column: set(np.flatnonzero(result.states[:, k] == 1)) for k, column in enumerate(result.subtype_ids)}
         old = {e.t0: e for e in two_b.scan(bars, side, structures).events if e.subtype_id == cmark_strict(side)}
         main = on[two_b_source.subtype_id(side, "main")]
-        assert main and main <= set(old)
+        same = {e.t0 for e in result.events if e.subtype_id.endswith("_main") and clear(e)}
+        assert same and same <= set(old)
         dropped += len(set(old) - main)
         for version in ("amp5", "time3", "accel"):
             assert on[two_b_source.subtype_id(side, version)] <= main
         for event in result.events:
             d = detail(event)
             assert d["b_state"] in ("none", "shares_bars") and d["swing_ratio"] <= 1 / 3 and d["rebound_atr"] >= 1.5 and d["prior_atr"] >= 4.5 - 1e-6
-            assert d["prior_z"] < d["a_x"] < d["a_z"] < d["b"] < d["c"] <= d["c_mark_x"] < d["c_mark_z"] <= event.t0
+            near = bars.values("Low") if side == "bottom" else -bars.values("High")
+            first: int = d["c_x"] if d["cross"] is None else d["cross"]
+            assert d["prior_z"] < d["a_x"] < d["a_z"] < d["b"] < first <= d["c_x"] < d["c_z"] <= event.t0 and bars.complete(d["prior_x"], event.t0)
+            assert (d["c_x"], d["c_z"]) in {(s.x, s.z) for s in (structures.bottoms if side == "bottom" else structures.tops)}
+            assert event.lower == d["c_price"] and abs(near[first : event.t0 + 1].min()) == d["c_price"]  # C is the real extreme up to the event day
             if d["variant"] == "cross":
-                assert event.t0 == max(d["reclaim"], d["c_mark_z"]) <= d["c"] + 3 and d["c"] - d["b"] <= 5
+                assert event.t0 == max(d["reclaim"], d["c_z"]) <= first + 3 and first - d["b"] <= 5 and d["reclaim"] > d["c_x"]
             else:
-                assert event.t0 == d["c_mark_z"] and d["reclaim"] is None and event.subtype_id.endswith("_near")
+                assert event.t0 == d["c_z"] and d["reclaim"] is None and event.subtype_id.endswith("_near")
             rank = structures.kept_rank
-            straight_down = rank[d["c"]] - rank[d["b"]] == 1  # C is the next kept bar after B: any pause would have confirmed a top
+            straight_down = rank[first] - rank[d["b"]] == 1  # C is the next kept bar after B: any pause would have confirmed a top
             assert straight_down or (d["b_state"] == "shares_bars" and rank[d["b"]] - rank[d["a_z"]] <= 1)
     assert dropped
 
@@ -324,12 +334,119 @@ def test_unknown_reasons_keep_missing_inputs_apart_from_no_prior_move() -> None:
     result = two_b_source.scan(Bars.from_frame(no_atr))
     assert (main, fifth.day, "atr14_missing_at_a") in result.unknown_reasons and not result.events
     event = next(e for e in scan_of(fifth)[0].events if e.subtype_id == main)
-    hole = detail(event)["a_z"] + 1  # a missing bar between A and C
+    hole = detail(event)["a_z"] + 1  # a missing bar right after A: C cannot be there, there was no bounce yet
     gapped = Example("x", "x", "2B_bottom", fifth.rows, fifth.day, (), gaps=(hole,))
     result, misses = scan_of(gapped)
-    assert not result.events and not misses and {why for _, _, why in result.unknown_reasons} == {"missing_or_invalid_bar_between_a_and_c"}
+    assert not result.events and not misses and {why for _, _, why in result.unknown_reasons} == {two_b_source.GAP_BEFORE_C}
     no_prior = next(e for e in examples() if e.name == "2b_no_prior")
     assert not scan_of(no_prior)[0].unknown_reasons  # proven, not unknown
+
+
+# A = 52, confirmed on 53; B on 56, the break on 57, the event on 58; three more bars complete the deadline.
+TAIL = (bar(62.0, 64.0), bar(63.0, 65.0), bar(64.0, 66.0))
+
+
+@pytest.mark.parametrize("side", ["bottom", "top"])
+@pytest.mark.parametrize("holes", [(54,), (55,), (56,), (57,), (58,), (54, 55), (55, 56), (56, 57), (54, 56), (54, 55, 56), (55, 56, 57), (54, 55, 56, 57)])
+def test_a_missing_bar_anywhere_between_a_and_the_event_is_unknown_never_silently_false(side: str, holes: tuple[int, ...]) -> None:
+    fifth = next(e for e in examples() if e.name == "2b_fifth")
+    rows = (*fifth.rows, *TAIL)
+    rows = rows if side == "bottom" else upside_down(rows)
+    clean = two_b_source.scan(bars_from_ohlc(list(rows)), side)
+    cross_columns = [k for k, column in enumerate(clean.subtype_ids) if not column.endswith("_near")]
+    assert (clean.states[58, cross_columns] == 1).all()
+    result = two_b_source.scan(bars_from_ohlc(list(rows), gaps=holes), side)
+    assert not result.events
+    for k in cross_columns:
+        days = set(np.flatnonzero(result.states[:, k] == -1))
+        # with the break hidden, day 58 (Low 59.2, still below A) is the first break that was seen: its case would complete on 59
+        assert days and days <= {*holes, 58, *((59,) if 57 in holes else ())}, (result.subtype_ids[k], days)
+        if max(holes) < 57:  # the break itself was seen, so the unknown is also written on the day the case completes
+            assert 58 in days
+    for end in range(min(holes), len(rows)):  # and every day keeps what it said at its own close
+        cut_off = two_b_source.scan(bars_from_ohlc(list(rows[: end + 1]), gaps=tuple(h for h in holes if h <= end)), side)
+        assert np.array_equal(cut_off.states, result.states[: end + 1]), end
+
+
+def test_what_a_missing_bar_cannot_change_stays_false() -> None:
+    by_name = {e.name: e for e in examples()}
+    half = by_name["2b_half"]  # the visible bounce is already half of the prior move
+    result = scan_of(by_name["2b_proven_gap"])[0]
+    assert not result.states[half.day].any() and not scan_of(by_name["2b_proven_gap"])[1]
+    wave = by_name["2b_wave"]  # a complete reverse leg was confirmed before the missing bar
+    assert detail(scan_of(wave)[1][-1])["b_state"] == "complete_leg"
+    a_side = [e for e in scan_of(Example("x", "x", "2B_bottom", wave.rows, wave.day, (), gaps=(wave.day - 2,)))[0].unknown_reasons if e[1] >= wave.day - 2]
+    assert not a_side
+    no_prior = by_name["2b_no_prior"]  # nothing after A can create a move before it
+    for hole in range(no_prior.day - 3, no_prior.day + 1):
+        gapped = scan_of(Example("x", "x", "2B_bottom", no_prior.rows, no_prior.day, (), gaps=(hole,)))[0]
+        assert not gapped.states.any(), hole
+
+
+@pytest.mark.parametrize("seed", range(6))
+def test_no_way_of_filling_the_missing_bars_contradicts_a_false(seed: int) -> None:
+    """Hide bars after A, then fill them in many ways: whenever a filled series has the 2B, the hidden scan did not say 0."""
+    rng = np.random.default_rng(seed)
+    side = "bottom" if seed % 2 else "top"
+
+    def turn(rows: list[Row]) -> list[Row]:
+        return rows if side == "bottom" else list(upside_down(rows))
+
+    def step(close: float) -> Row:
+        c = float(np.clip(close + rng.normal(0, 2.0), 55, 75))
+        return (c, c + rng.exponential(1.0), c - rng.exponential(1.0), c)
+
+    before = [*path(*BEFORE), bar(60.2, 61.0, 61.6)]
+    checked = 0
+    for _ in range(40):
+        rows, close = list(before), 61.0 + rng.uniform(0, 5)
+        for _ in range(12):
+            rows.append(step(close))
+            close = rows[-1][3]
+        first = int(rng.integers(len(before), len(rows) - 2))
+        holes = sorted({first, first + int(rng.integers(0, 3))})
+        hidden = two_b_source.scan(bars_from_ohlc(turn(rows), gaps=tuple(holes)), side)
+        for attempt in range(10):
+            filled = list(rows)
+            for hole in holes if attempt else ():
+                filled[hole] = step(filled[hole - 1][3])
+            for event in two_b_source.scan(bars_from_ohlc(turn(filled)), side).events:
+                if detail(event)["a_z"] >= first:
+                    continue  # this A was itself hidden or rebuilt
+                column = hidden.subtype_ids.index(event.subtype_id)
+                answers = hidden.states[first : event.t0 + 1, column] if event.t0 >= first else hidden.states[event.t0 : event.t0 + 1, column]
+                assert answers.any(), (holes, event)
+                checked += 1
+    assert checked > 20
+
+
+@pytest.mark.parametrize("side", ["bottom", "top"])
+def test_c_is_the_real_turning_point_and_the_clock_starts_at_the_first_break(side: str) -> None:
+    by_name = {e.name: e for e in examples()}
+    name = "2b_extended" if side == "bottom" else "2b_top_extended"
+    result, _ = scan_of(by_name[name])
+    event = next(e for e in result.events if e.subtype_id == two_b_source.subtype_id(side, "main"))
+    d = detail(event)
+    price = (lambda p: p) if side == "bottom" else (lambda p: 200 - p)
+    assert (d["cross"], d["c_x"], d["c_z"], d["reclaim"], event.t0) == (57, 58, 59, 59, 59)
+    assert (d["cross_price"], d["c_price"], event.lower) == (price(58.0), price(55.0), price(55.0))
+    late = by_name["2b_extended_late"].rows
+    rows = list(late if side == "bottom" else upside_down(late))
+    result = two_b_source.scan(bars_from_ohlc(rows), side)
+    assert not result.states.any()  # C's landmark comes on the 4th session after the first break: the clock is not restarted
+    (miss,) = [m for m in two_b_source.near_misses(bars_from_ohlc(rows), side) if m.failed_rule == "c_not_landmark"]
+    assert (detail(miss)["cross"], detail(miss)["c_x"], detail(miss)["c_z"], miss.decision_day) == (57, 59, None, 60)
+
+
+def test_a_reclaim_before_the_final_low_does_not_count_and_a_true_case_wins_over_an_unknown_one() -> None:
+    fifth = next(e for e in examples() if e.name == "2b_fifth")
+    # break, a close back above A inside the break bar, then a lower low: the reclaim has to come again
+    again = (*fifth.rows[:57], bar(58.0, 59.0, 63.0), bar(58.5, 61.0, 62.0), bar(57.0, 58.0, 62.5), bar(57.5, 61.0, 63.0), *TAIL)
+    event = next(e for e in two_b_source.scan(bars_from_ohlc(list(again))).events if e.subtype_id == "2BS_bottom_main")
+    assert (detail(event)["c_x"], detail(event)["reclaim"], event.t0) == (59, 60, 60)
+    bars, structures, legs = walked(1)
+    scan = two_b_source.scan(bars, "bottom", structures, legs)
+    assert not {(e.subtype_id, e.t0) for e in scan.events} & {(sid, day) for sid, day, _ in scan.unknown_reasons}
 
 
 @pytest.mark.parametrize("seed", SEEDS)
@@ -347,6 +464,13 @@ def test_the_top_2b_is_the_exact_mirror(seed: int) -> None:
 def test_nothing_changes_when_the_rows_after_the_decision_day_are_cut(seed: int) -> None:
     """Every state, reason, event and near miss of day t comes back from the rows up to t alone."""
     bars, structures, legs = walked(seed)
+    if seed > 2:  # half of the walks get many more missing bars, single and in runs
+        frame = pd.DataFrame(dict(bars.columns), index=pd.DatetimeIndex(bars.dates))
+        lost = np.random.default_rng(seed).choice(np.arange(20, len(bars) - 3), size=60, replace=False)
+        frame.iloc[np.unique(np.concatenate([lost, lost[:20] + 1])), :4] = np.nan
+        bars = Bars.from_frame(frame)
+        structures = find_structures(bars)
+        legs = Legs(bars, structures)
 
     def everything(b: Bars, s: StructureSet, g: Legs) -> list[tuple[DetectorScan, list[Any]]]:
         return [

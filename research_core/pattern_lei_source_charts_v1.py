@@ -41,8 +41,8 @@ TEXT = {
     "undercut": "越過頸線之前，價格先越過了兩個底（頂）中較極端的那個",
     "no_breakout_in_60": "第二個底（頂）確認後 60 個交易日內，都沒有收盤越過頸線",
     "bc_window": "B 到 C 超過 5 根 K 線，不夠快",
-    "reclaim_window": "C 之後 3 根內，收盤沒有回到 A 的另一側",
-    "c_not_landmark": "C 自己的路標沒有在 3 根內確認",
+    "reclaim_window": "首次越過 A 之後 3 根內，收盤沒有回到 A 的另一側",
+    "c_not_landmark": "首次越過 A 之後 3 根內，C 自己的路標沒有確認",
     "b_reverse_wave": "C 之前，B 已形成不和 A 共用 K 線的反向路標或完整反向波段",
     "rebound": "A 到 B 不到 1.5 倍 ATR，不夠明顯",
     "no_prior_move": "A 之前沒有有效的前波段",
@@ -76,8 +76,12 @@ def _two_b_case(bars: Bars, code: str, side: str, type_id: str, d: Details, day:
     dates = bars.dates
     bottom = side == "bottom"
     near, far = ("low", "high") if bottom else ("high", "low")
-    a, b, c = _int(d, "a_x"), _int(d, "b"), _int(d, "c")
+    a, b, c = _int(d, "a_x"), _int(d, "b"), _int(d, "c_x")
     marks = [Mark(a, near, "A"), Mark(b, far, "B"), Mark(c, near, "C")]
+    first = ""
+    if d["cross"] is not None and d["cross"] != c:
+        marks.append(Mark(_int(d, "cross"), near, "首穿"))
+        first = f"，首次越過 A 是 {dates[_int(d, 'cross')]}"
     start = a
     if d["prior_x"] is not None:
         start = _int(d, "prior_x")
@@ -91,7 +95,7 @@ def _two_b_case(bars: Bars, code: str, side: str, type_id: str, d: Details, day:
     else:
         size = ""  # the failed rule already says so
     turn = "A 附近但沒有越過" if d["variant"] == "near_a" else ("跌破 A" if bottom else "突破 A")
-    body = f"A 是 {dates[a]} 的{'低點' if bottom else '高點'} {_px(d['a_level'])}，B 在 {dates[b]}，C 在 {dates[c]}（{turn}）。{size}"
+    body = f"A 是 {dates[a]} 的{'低點' if bottom else '高點'} {_px(d['a_level'])}，B 在 {dates[b]}，C 在 {dates[c]}（{turn}{first}）。{size}"
     if rule is None:
         also = f"也符合：{'、'.join(VERSION_TEXT[v] for v in versions if v != 'main')}。" if len(versions) > 1 else ""
         caption = f"{code} 在 {dates[day]} 收盤後成立。{body}{also}"
@@ -177,7 +181,15 @@ def _example_figure(example: Example) -> str:
         break
     on = [c for c, s in example.expected if s == 1]
     unsure = [c for c, s in example.expected if s == -1]
-    answer = f"成立：{'、'.join(on)}" if on else f"未知：{'、'.join(unsure)}" if unsure else f"不成立：{TEXT[example.failed_rule or '']}"
+    answer = (
+        f"成立：{'、'.join(on)}"
+        if on
+        else f"未知：{'、'.join(unsure)}"
+        if unsure
+        else f"不成立：{TEXT[example.failed_rule]}"
+        if example.failed_rule
+        else "不成立"
+    )
     case = Case(example.name, "pos" if on else "neg", example.name, example.day, 0, marks, lines, (), "")
     kind = "pos" if on else "neg"
     return f"<figure class='{kind}'>{chart_svg(frame, case)}<figcaption><b>{html.escape(example.title)}</b>　{html.escape(answer)}</figcaption></figure>"

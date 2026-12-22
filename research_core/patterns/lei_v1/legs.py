@@ -5,17 +5,17 @@ every combination pattern reads the same legs. It is not a new or larger structu
 
 A leg joins a landmark to a later landmark of the opposite side:
 
-- `complete`: the two landmarks share no bar (`end.start > start.z`), so the simplest leg is six
-  bars, three per landmark (老雷〈頂底構造〉11:31-12:13 per the 12/22 hand-over). The number of bars
-  between the two extremes is not a rule.
+- `separate`: the two landmarks share no bar (`end.start > start.z`), so the simplest leg is six bars,
+  three per landmark (老雷〈頂底構造〉11:31-12:13 per the 12/22 hand-over). The number of bars between
+  the two extremes is not a rule. A joined and separate leg is the cards' complete wave (完整波段).
 - `joined`: over the bars from one extreme to the other, each extreme is the most extreme price on
   its own side (up leg: lowest Low at the start, highest High at the end). This is our reading of
   "the extremes joined into a wave", not a formula from the video.
 
 A leg keeps both extreme days and both first confirmation days; it is known at the close of
 `known_at` = the end landmark's confirmation. Missing or invalid rows are masked out, so a bad
-row's prices never decide a leg; `Bars.complete(leg.first_bar, leg.last_bar)` says whether every
-bar of it was observed.
+row's prices never decide a leg. A leg does not say whether its data are complete: each pattern checks
+that itself with `Bars.complete(leg.first_bar, leg.last_bar)`.
 """
 
 from __future__ import annotations
@@ -30,7 +30,7 @@ from research_core.patterns.scan_contract_v1 import Bars, FloatArray
 
 @dataclass(frozen=True)
 class Leg:
-    """Two opposite landmarks whose extremes are joined; `complete` when they also share no bar."""
+    """Two opposite landmarks whose extremes are joined; `separate` when they also share no bar."""
 
     start: Structure
     end: Structure
@@ -40,7 +40,7 @@ class Leg:
         return "up" if self.start.side == "bottom" else "down"
 
     @property
-    def complete(self) -> bool:
+    def separate(self) -> bool:
         return self.end.start > self.start.z
 
     @property
