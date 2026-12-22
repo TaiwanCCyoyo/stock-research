@@ -43,7 +43,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--seed", type=int, default=charts.SEED)
     parser.add_argument("--per-type", type=int, default=5)
-    parser.add_argument("--pool", type=int, default=300, help="stop scanning once every pool has this many cases")
+    parser.add_argument("--pool", type=int, default=300, help="stop scanning once every produced pool has this many cases")
     parser.add_argument("--max-codes", type=int, default=None, help="scan at most this many (random-order) codes")
     parser.add_argument("--run", default=RUN, help="scratch run id; an existing run is resumed")
     parser.add_argument("--synthetic", default=None, help="write a synthetic-walk page to this path instead (no shared data)")
@@ -76,11 +76,14 @@ def main(argv: Sequence[str] | None = None) -> int:
             pool_target=args.pool,
             progress=lambda done, total: LOGGER.info("scanned %d/%d stocks, %.0fs", done, total, time.monotonic() - started),
         )
+        short = [f"{t} {p}" for t, p in charts.stop_keys() if len(pools[(t, p)]) < args.pool]
+        LOGGER.info("scanned %d/%d stocks; pools below %d: %s", scanned, len(codes), args.pool, ", ".join(short) or "none")
         chosen = charts.choose(pools, args.per_type, args.seed)
         summary = {
             "種子": args.seed,
             "母體": f"S6 可用股票 {len(pr17_codes())} 檔，日曆 {str(calendar[0])[:10]} 至 {str(calendar[-1])[:10]}（{len(calendar)} 個交易日）",
-            "抽樣方式": f"股票依種子隨機排序後分批掃描，直到每種型態的成立與不成立候選各有 {args.pool} 筆（或掃完）；本次掃了 {scanned} 檔；每檔每類最多留 4 筆候選；再用同一種子抽 {args.per_type} 張，盡量來自不同股票",  # noqa: E501
+            "抽樣方式": f"股票依種子隨機排序後分批掃描，直到每種型態的成立與不成立候選各有 {args.pool} 筆（或掃完；程式本來不產生的類型不等，見各區說明）；本次掃了 {scanned} 檔；每檔每類最多留 4 筆候選；再用同一種子抽 {args.per_type} 張，盡量來自不同股票",  # noqa: E501
+            "掃完仍未滿的類型": "、".join(short) or "無（提前停止）",
             "共用資料世代": generation,
             "2B 格子": "圖中 2B 用「反彈最高點後 5 根內破前低、破前低後 3 根內站回」這一格；其他格子在偵測器中都有算",
             "EMA120": "共用資料只到 EMA60，EMA120 在偵測器內另算（種子為第一個有效收盤，之後再暖機 240 個交易日才採用）",
