@@ -53,6 +53,9 @@
                 padding-bottom: 0.25rem;
                 margin-top: 2rem;
             }
+            h3 {
+                font-size: 1.05rem;
+            }
             table {
                 border-collapse: collapse;
                 display: block;
@@ -78,6 +81,15 @@
                 background: #f6f8fa;
                 padding: 0 0.2rem;
             }
+            pre {
+                overflow-x: auto;
+                background: #f6f8fa;
+                padding: 0.5rem;
+            }
+            .source {
+                font-size: 0.85rem;
+                color: #59636e;
+            }
             @media (prefers-color-scheme: dark) {
                 body {
                     color: #e6edf3;
@@ -85,12 +97,16 @@
                 }
                 th,
                 blockquote,
-                code {
+                code,
+                pre {
                     background: #161b22;
                 }
                 th,
                 td {
                     border-color: #30363d;
+                }
+                .source {
+                    color: #9198a1;
                 }
             }
         </style>
@@ -101,6 +117,23 @@
                 分價量地形模型（Extra）：收尾報告
             </h1>
             <p>擁有者原話目的：第一輪先測價帶資訊有沒有幫助</p>
+            <p>
+                狀態：<strong
+                    >研究完成。第二階段結果已核對（<a
+                        href="https://github.com/TaiwanCCyoyo/stock-research/pull/204"
+                        >#204</a
+                    >）；P4 各組分母與 P5 各結果數已用
+                    <a
+                        href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261218-volume-terrain/closeout_tables.py"
+                        ><code>closeout_tables.py</code></a
+                    >
+                    從保存的 <code>summary.json</code> 補上（見<a
+                        href="#p4-%E5%88%86%E6%AF%8D%E8%88%87-p5-%E7%B5%90%E6%9E%9C%E6%95%B8"
+                        >P4 分母與 P5 結果數</a
+                    >）。</strong
+                >
+                本報告沒有重跑母體，也沒有回改任何保存結果。
+            </p>
             <p>
                 規則與紀錄：<a
                     href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261218-volume-terrain/direction-draft.md"
@@ -117,7 +150,10 @@
                 >、<a
                     href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261218-volume-terrain/research-lineage.md"
                     >研究脈絡</a
-                >、<a href="index.html">web report</a>。
+                >、<a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261218-volume-terrain/web-report/index.html"
+                    >web report</a
+                >。
             </p>
             <h2 id="30-秒回顧">30 秒回顧</h2>
             <ul>
@@ -165,7 +201,7 @@
                 <li>
                     <strong>下一步決定：</strong>
                     不因這個標籤另開完整的分價量交易規則研究；集中度與帶寬保留為有條件的候選資訊。詳見<a
-                        href="#接下來"
+                        href="#%E6%8E%A5%E4%B8%8B%E4%BE%86"
                         >接下來</a
                     >。
                 </li>
@@ -184,7 +220,7 @@
             <ul>
                 <li>
                     頭條的字照<a
-                        href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261218-volume-terrain/direction-draft.md#-假頭條按結果分支"
+                        href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261218-volume-terrain/direction-draft.md#-%E5%81%87%E9%A0%AD%E6%A2%9D%E6%8C%89%E7%B5%90%E6%9E%9C%E5%88%86%E6%94%AF"
                         >方向草稿 ②</a
                     >「成立」那一條填，只填 ▢；▢▢
                     只能填「有改善」「沒改善」或「分不出來」。
@@ -199,6 +235,57 @@
                     是正的），照規則仍是看不出差別。判定看區間，不看比例。
                 </li>
             </ul>
+            <h2 id="頭條發布確認">頭條發布確認</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>項目</th>
+                        <th>內容</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>形狀</td>
+                        <td>
+                            「成立」，三種假頭條之一；不是第四種形狀，沒有
+                            amendment
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>結果證據</td>
+                        <td>
+                            <a
+                                href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261218-volume-terrain/phase2.md#%E5%9B%9B%E9%A0%85%E6%AF%94%E8%BC%83"
+                                >phase2.md 四項比較</a
+                            >；<code>full/summary.json</code>（SHA-256
+                            <code
+                                >a0e196fc1ffcacd8e54a1d327e79ad326399fcfca6de11671f256ab79a58b1e4</code
+                            >）；Jean 在 #204 的<a
+                                href="https://github.com/TaiwanCCyoyo/stock-research/pull/204#issuecomment-7914258992"
+                                >獨立核對</a
+                            >
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>假頭條確認</td>
+                        <td>
+                            <a
+                                href="https://github.com/TaiwanCCyoyo/stock-research/pull/190#issuecomment-7868586202"
+                                >Jean 記錄的擁有者確認</a
+                            >（草稿 <code>fake_headline_approved</code>）
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>判定規則來源</td>
+                        <td>
+                            <a
+                                href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261218-volume-terrain/mission.md"
+                                >mission V5</a
+                            >
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
             <h2 id="四項比較主結果">四項比較（主結果）</h2>
             <p>
                 每項比較用「只知道那條線」的基準組和「再加地形資訊」的擴充組，逐年往前滾：用
@@ -209,7 +296,7 @@
             </p>
             <table>
                 <thead>
-                    <tr class="header">
+                    <tr>
                         <th>比較</th>
                         <th>判定</th>
                         <th style="text-align: right">打分事件</th>
@@ -223,7 +310,7 @@
                     </tr>
                 </thead>
                 <tbody>
-                    <tr class="odd">
+                    <tr>
                         <td>題 1 觸碰｜往上</td>
                         <td><strong>看不出差別</strong></td>
                         <td style="text-align: right">170,957</td>
@@ -235,7 +322,7 @@
                         <td>−0.00042 ～ +0.00003</td>
                         <td style="text-align: right">0.09%</td>
                     </tr>
-                    <tr class="even">
+                    <tr>
                         <td>題 1 觸碰｜往下</td>
                         <td><strong>看不出差別</strong></td>
                         <td style="text-align: right">181,346</td>
@@ -247,7 +334,7 @@
                         <td>−0.00020 ～ +0.00019</td>
                         <td style="text-align: right">0.006%</td>
                     </tr>
-                    <tr class="odd">
+                    <tr>
                         <td>題 2 穿越｜往上</td>
                         <td><strong>有改善</strong></td>
                         <td style="text-align: right">90,666</td>
@@ -259,7 +346,7 @@
                         <td>−0.00110 ～ −0.00010</td>
                         <td style="text-align: right">0.29%</td>
                     </tr>
-                    <tr class="even">
+                    <tr>
                         <td>題 2 穿越｜往下</td>
                         <td><strong>看不出差別</strong></td>
                         <td style="text-align: right">100,011</td>
@@ -281,7 +368,7 @@
                 <li>
                     每年的 Δ、拿掉一項地形資訊的比較、次要版本與排除未決，見
                     <a
-                        href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261218-volume-terrain/phase2.md#四項比較"
+                        href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261218-volume-terrain/phase2.md#%E5%9B%9B%E9%A0%85%E6%AF%94%E8%BC%83"
                         >phase2.md</a
                     >。
                 </li>
@@ -291,6 +378,354 @@
                     0.00026；拿掉測試量比或先前觸碰次數幾乎沒有變化。
                 </li>
             </ul>
+            <h2 id="次要描述只報不進判定">次要描述（只報，不進判定）</h2>
+            <h3 id="p1-地形長什麼樣">P1 地形長什麼樣</h3>
+            <p>
+                合格交易日，每檔每 20 個交易日取一次，共 257,794
+                個樣本。上方有帶 91.5%、下方 90.5%；帶寬中位數約 0.6 個
+                ATR；SMA20／60／120 落在帶內的比例上方 8.2%／6.3%／5.3%、下方
+                11.5%／9.5%／8.2%。分位數見
+                <a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261218-volume-terrain/phase2.md#%E5%8F%AA%E7%95%B6%E6%8F%8F%E8%BF%B0%E4%B8%8D%E9%80%B2%E5%88%A4%E5%AE%9A"
+                    >phase2.md P1</a
+                >。
+            </p>
+            <h3 id="p2p3-結果分布">P2、P3 結果分布</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>比較</th>
+                        <th style="text-align: right">主樣本</th>
+                        <th>結果</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>題 1 觸碰｜往上</td>
+                        <td style="text-align: right">206,324</td>
+                        <td>
+                            擋回 110,310（其中假穿越 15,968）、壓入
+                            65,468、當天就穿越 30,546
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>題 1 觸碰｜往下</td>
+                        <td style="text-align: right">221,368</td>
+                        <td>
+                            擋回 96,280（其中假穿越 8,119）、壓入
+                            100,950、當天就穿越 24,138
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>題 2 穿越｜往上</td>
+                        <td style="text-align: right">109,568</td>
+                        <td>
+                            延續 35,857、縮回 60,615、未決 12,776、未知
+                            320；開盤跳空穿越另列 35,336
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>題 2 穿越｜往下</td>
+                        <td style="text-align: right">122,205</td>
+                        <td>
+                            延續 33,572、縮回 68,190、未決 20,110、未知
+                            333；開盤跳空穿越另列 29,900
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+            <p>
+                排除未決的版本：穿越往上區間整段小於 0（80,131 個，少
+                0.26%，上端 −0.00001）；穿越往下看不出差別（83,311 個，少
+                0.27%）。
+            </p>
+            <h3 id="p4-比喻變成的問題">P4 比喻變成的問題</h3>
+            <ul>
+                <li>
+                    <strong>坡頂</strong>（穿越後 3 日淨位移 vs 穿越前 3
+                    日，都除以凍結 ATR）：往上穿越前中位數 1.43、穿越後
+                    −0.10，80.3% 的事件穿越後比穿越前小；往下
+                    1.18、0.00，81.2%。
+                    <ul>
+                        <li>
+                            <strong
+                                >穿越前 3 日本來就包含帶來穿越的那段走勢</strong
+                            >，所以這個比較偏向「前大後小」，只當描述。
+                        </li>
+                    </ul>
+                </li>
+                <li>
+                    <strong>彈簧床</strong>（延續比例）：按先前觸碰次數
+                    0、1、2、3 以上，往上 33.2%／32.6%／32.8%／32.7%，往下
+                    28.7%／27.3%／27.3%／27.3%；按測試量比三分位低／中／高，往上
+                    29.7%／32.8%／35.9%，往下 25.9%／26.4%／30.3%。
+                </li>
+                <li>
+                    各組的事件數（分母）、縮回數與未決數見<a
+                        href="#p4-%E5%88%86%E6%AF%8D%E8%88%87-p5-%E7%B5%90%E6%9E%9C%E6%95%B8"
+                        >P4 分母與 P5 結果數</a
+                    >。
+                </li>
+                <li>
+                    <strong>P4 的數字不能解讀為追價或獲利。</strong>
+                    它只描述穿越後 5
+                    個交易日內先到哪一邊，沒有成本、進出場時點或帳戶。
+                </li>
+            </ul>
+            <h3 id="p5-雙重強勢子集">P5 雙重強勢子集</h3>
+            <p>
+                用四項主比較算好的機率，只看事件當天屬於 CORE（收盤 ≥ MA240 ×
+                1.6，且 ≥ 前 250 日最低收盤 ×
+                2.5）的事件，沒有重新估模型。四項都看不出差別：觸碰往上 7,115
+                個、少 0.20%；觸碰往下 1,052 個、擴充組反而多錯 0.10%；穿越往上
+                4,675 個、少 0.79%；穿越往下 394 個、少
+                1.55%。強勢子集的區間都跨過 0。
+            </p>
+            <p>
+                CORE 子集主樣本的各結果數與比例見<a
+                    href="#p4-%E5%88%86%E6%AF%8D%E8%88%87-p5-%E7%B5%90%E6%9E%9C%E6%95%B8"
+                    >P4 分母與 P5 結果數</a
+                >。
+            </p>
+            <h3 id="次要版本再加壓入深度停留次數相對成交量">
+                次要版本（再加壓入深度、停留次數、相對成交量）
+            </h3>
+            <p>
+                觸碰往上、往下看不出差別（少
+                0.08%、0.02%）；穿越往上區間整段小於 0（少
+                0.29%）；穿越往下區間整段小於 0（−0.00200 到 −0.00029，少
+                0.61%）。次要版本照 mission
+                只報在附錄，不改變穿越往下「看不出差別」的主判定。
+            </p>
+            <h2 id="p4-分母與-p5-結果數">P4 分母與 P5 結果數</h2>
+            <p>
+                下面兩張表由
+                <a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261218-volume-terrain/closeout_tables.py"
+                    ><code>closeout_tables.py</code></a
+                >
+                從研究資料根目錄的
+                <code
+                    >tasks/20261218-volume-terrain/phase2/full/summary.json</code
+                >
+                印出（2026-12-22，在使用者電腦上執行）。程式先核對這個檔的
+                SHA-256 是
+                <code
+                    >a0e196fc1ffcacd8e54a1d327e79ad326399fcfca6de11671f256ab79a58b1e4</code
+                >（和
+                <a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261218-volume-terrain/phase2.md"
+                    >phase2.md</a
+                >
+                記的相同），只讀這個檔，不讀價格、不重新估模型。
+            </p>
+            <pre><code class="language-text">uv run python tasks/20261218-volume-terrain/closeout_tables.py --summary D:/StockData/stock-research/tasks/20261218-volume-terrain/phase2/full/summary.json
+</code></pre>
+            <h3 id="p5-主樣本各結果數core-子集">
+                P5 主樣本各結果數（CORE 子集）
+            </h3>
+            <p>
+                這張表數的是主樣本裡事件當天屬於 CORE
+                的全部事件，包含只拿來估模型的 2010–2013 年，以及題 2
+                結果未知的事件。所以它比
+                <a
+                    href="#p5-%E9%9B%99%E9%87%8D%E5%BC%B7%E5%8B%A2%E5%AD%90%E9%9B%86"
+                    >P5</a
+                >
+                判定用的打分事件多（打分從 2014 年開始、排除未知）：觸碰往上
+                7,545 對 7,115、往下 1,107 對 1,052，穿越往上 4,993 對
+                4,675、往下 411 對 394。
+            </p>
+            <table>
+                <thead>
+                    <tr>
+                        <th>比較</th>
+                        <th style="text-align: right">CORE 主樣本</th>
+                        <th>結果分布</th>
+                        <th style="text-align: right">CORE 判斷不了</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>題 1 觸碰｜往上</td>
+                        <td style="text-align: right">7,545</td>
+                        <td>
+                            擋回 3,487（46.2%）、壓入 2,552（33.8%）、當天就穿越
+                            1,506（20.0%）
+                        </td>
+                        <td style="text-align: right">19,042</td>
+                    </tr>
+                    <tr>
+                        <td>題 1 觸碰｜往下</td>
+                        <td style="text-align: right">1,107</td>
+                        <td>
+                            擋回 514（46.4%）、壓入 525（47.4%）、當天就穿越
+                            68（6.1%）
+                        </td>
+                        <td style="text-align: right">19,007</td>
+                    </tr>
+                    <tr>
+                        <td>題 2 穿越｜往上</td>
+                        <td style="text-align: right">4,993</td>
+                        <td>
+                            延續 1,906（38.2%）、縮回 2,696（54.0%）、未決
+                            361（7.2%）、未知 30（0.6%）
+                        </td>
+                        <td style="text-align: right">9,589</td>
+                    </tr>
+                    <tr>
+                        <td>題 2 穿越｜往下</td>
+                        <td style="text-align: right">411</td>
+                        <td>
+                            延續 84（20.4%）、縮回 247（60.1%）、未決
+                            78（19.0%）、未知 2（0.5%）
+                        </td>
+                        <td style="text-align: right">9,817</td>
+                    </tr>
+                </tbody>
+            </table>
+            <h3 id="p4-彈簧床各組的分母">P4 彈簧床各組的分母</h3>
+            <p>
+                未決＝事件數－延續－縮回。這裡的比例和
+                <a
+                    href="#p4-%E6%AF%94%E5%96%BB%E8%AE%8A%E6%88%90%E7%9A%84%E5%95%8F%E9%A1%8C"
+                    >P4</a
+                >
+                的延續比例相同；每組的分母是坡頂比較用到的事件（穿越往上 109,248
+                個、往下 121,872 個）。
+            </p>
+            <p>
+                <strong>題 2 穿越｜往上</strong>（坡頂比較的事件 109,248
+                個；測試量比三分位切點 0.1024、0.2829）
+            </p>
+            <table>
+                <thead>
+                    <tr>
+                        <th>分組</th>
+                        <th style="text-align: right">事件（分母）</th>
+                        <th style="text-align: right">延續</th>
+                        <th style="text-align: right">縮回</th>
+                        <th style="text-align: right">未決</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>先前觸碰 0 次</td>
+                        <td style="text-align: right">28,251</td>
+                        <td style="text-align: right">9,379（33.2%）</td>
+                        <td style="text-align: right">16,016（56.7%）</td>
+                        <td style="text-align: right">2,856（10.1%）</td>
+                    </tr>
+                    <tr>
+                        <td>先前觸碰 1 次</td>
+                        <td style="text-align: right">33,360</td>
+                        <td style="text-align: right">10,885（32.6%）</td>
+                        <td style="text-align: right">18,551（55.6%）</td>
+                        <td style="text-align: right">3,924（11.8%）</td>
+                    </tr>
+                    <tr>
+                        <td>先前觸碰 2 次</td>
+                        <td style="text-align: right">20,121</td>
+                        <td style="text-align: right">6,594（32.8%）</td>
+                        <td style="text-align: right">11,081（55.1%）</td>
+                        <td style="text-align: right">2,446（12.2%）</td>
+                    </tr>
+                    <tr>
+                        <td>先前觸碰 3+ 次</td>
+                        <td style="text-align: right">27,516</td>
+                        <td style="text-align: right">8,999（32.7%）</td>
+                        <td style="text-align: right">14,967（54.4%）</td>
+                        <td style="text-align: right">3,550（12.9%）</td>
+                    </tr>
+                    <tr>
+                        <td>測試量比低</td>
+                        <td style="text-align: right">36,416</td>
+                        <td style="text-align: right">10,823（29.7%）</td>
+                        <td style="text-align: right">21,076（57.9%）</td>
+                        <td style="text-align: right">4,517（12.4%）</td>
+                    </tr>
+                    <tr>
+                        <td>測試量比中</td>
+                        <td style="text-align: right">36,416</td>
+                        <td style="text-align: right">11,950（32.8%）</td>
+                        <td style="text-align: right">20,214（55.5%）</td>
+                        <td style="text-align: right">4,252（11.7%）</td>
+                    </tr>
+                    <tr>
+                        <td>測試量比高</td>
+                        <td style="text-align: right">36,416</td>
+                        <td style="text-align: right">13,084（35.9%）</td>
+                        <td style="text-align: right">19,325（53.1%）</td>
+                        <td style="text-align: right">4,007（11.0%）</td>
+                    </tr>
+                </tbody>
+            </table>
+            <p>
+                <strong>題 2 穿越｜往下</strong>（坡頂比較的事件 121,872
+                個；測試量比三分位切點 0.0727、0.192）
+            </p>
+            <table>
+                <thead>
+                    <tr>
+                        <th>分組</th>
+                        <th style="text-align: right">事件（分母）</th>
+                        <th style="text-align: right">延續</th>
+                        <th style="text-align: right">縮回</th>
+                        <th style="text-align: right">未決</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>先前觸碰 0 次</td>
+                        <td style="text-align: right">22,452</td>
+                        <td style="text-align: right">6,449（28.7%）</td>
+                        <td style="text-align: right">12,809（57.1%）</td>
+                        <td style="text-align: right">3,194（14.2%）</td>
+                    </tr>
+                    <tr>
+                        <td>先前觸碰 1 次</td>
+                        <td style="text-align: right">46,410</td>
+                        <td style="text-align: right">12,659（27.3%）</td>
+                        <td style="text-align: right">26,008（56.0%）</td>
+                        <td style="text-align: right">7,743（16.7%）</td>
+                    </tr>
+                    <tr>
+                        <td>先前觸碰 2 次</td>
+                        <td style="text-align: right">25,190</td>
+                        <td style="text-align: right">6,870（27.3%）</td>
+                        <td style="text-align: right">14,080（55.9%）</td>
+                        <td style="text-align: right">4,240（16.8%）</td>
+                    </tr>
+                    <tr>
+                        <td>先前觸碰 3+ 次</td>
+                        <td style="text-align: right">27,820</td>
+                        <td style="text-align: right">7,594（27.3%）</td>
+                        <td style="text-align: right">15,293（55.0%）</td>
+                        <td style="text-align: right">4,933（17.7%）</td>
+                    </tr>
+                    <tr>
+                        <td>測試量比低</td>
+                        <td style="text-align: right">40,624</td>
+                        <td style="text-align: right">10,539（25.9%）</td>
+                        <td style="text-align: right">23,233（57.2%）</td>
+                        <td style="text-align: right">6,852（16.9%）</td>
+                    </tr>
+                    <tr>
+                        <td>測試量比中</td>
+                        <td style="text-align: right">40,624</td>
+                        <td style="text-align: right">10,738（26.4%）</td>
+                        <td style="text-align: right">22,971（56.5%）</td>
+                        <td style="text-align: right">6,915（17.0%）</td>
+                    </tr>
+                    <tr>
+                        <td>測試量比高</td>
+                        <td style="text-align: right">40,624</td>
+                        <td style="text-align: right">12,295（30.3%）</td>
+                        <td style="text-align: right">21,986（54.1%）</td>
+                        <td style="text-align: right">6,343（15.6%）</td>
+                    </tr>
+                </tbody>
+            </table>
             <h2 id="限制">限制</h2>
             <ul>
                 <li>
@@ -323,6 +758,174 @@
                     >另外登記的問題。
                 </li>
             </ul>
+            <h2 id="承諾-vs-交付">承諾 vs 交付</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>承諾</th>
+                        <th>實際交付</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>
+                            往上、往下分開：已觸碰的樣本中，加帶寬與集中度後，觸碰當天會不會被擋回的猜錯程度，對照只知道那條線
+                        </td>
+                        <td>
+                            <a
+                                href="#%E5%9B%9B%E9%A0%85%E6%AF%94%E8%BC%83%E4%B8%BB%E7%B5%90%E6%9E%9C"
+                                >四項比較</a
+                            >的題 1 兩列：往上、往下都看不出差別；結果分布見
+                            <a href="#p2p3-%E7%B5%90%E6%9E%9C%E5%88%86%E5%B8%83"
+                                >P2、P3</a
+                            >
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>
+                            往上、往下分開：同一批穿越事件，5
+                            個交易日內先延續還是先縮回，擴充組對照基準組的猜錯程度，以及各結果比例
+                        </td>
+                        <td>
+                            <a
+                                href="#%E5%9B%9B%E9%A0%85%E6%AF%94%E8%BC%83%E4%B8%BB%E7%B5%90%E6%9E%9C"
+                                >四項比較</a
+                            >的題 2 兩列：往上有改善（少
+                            0.29%）、往下看不出差別；延續、縮回、未決、未知與開盤跳空見
+                            <a href="#p2p3-%E7%B5%90%E6%9E%9C%E5%88%86%E5%B8%83"
+                                >P2、P3</a
+                            >
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>帶寬、集中度、上下方有沒有帶、與均線重疊多少</td>
+                        <td>
+                            <a
+                                href="#p1-%E5%9C%B0%E5%BD%A2%E9%95%B7%E4%BB%80%E9%BA%BC%E6%A8%A3"
+                                >P1</a
+                            >；分位數見
+                            <a
+                                href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261218-volume-terrain/phase2.md#%E5%8F%AA%E7%95%B6%E6%8F%8F%E8%BF%B0%E4%B8%8D%E9%80%B2%E5%88%A4%E5%AE%9A"
+                                >phase2.md</a
+                            >
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>坡頂（加速）與彈簧床（多次觸碰）兩個可檢查問題</td>
+                        <td>
+                            <a
+                                href="#p4-%E6%AF%94%E5%96%BB%E8%AE%8A%E6%88%90%E7%9A%84%E5%95%8F%E9%A1%8C"
+                                >P4</a
+                            >：比例與<a
+                                href="#p4-%E5%88%86%E6%AF%8D%E8%88%87-p5-%E7%B5%90%E6%9E%9C%E6%95%B8"
+                                >各組分母</a
+                            >
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>雙重強勢子集</td>
+                        <td>
+                            <a
+                                href="#p5-%E9%9B%99%E9%87%8D%E5%BC%B7%E5%8B%A2%E5%AD%90%E9%9B%86"
+                                >P5</a
+                            >：四項判定與
+                            <a
+                                href="#p4-%E5%88%86%E6%AF%8D%E8%88%87-p5-%E7%B5%90%E6%9E%9C%E6%95%B8"
+                                >CORE 主樣本各結果數</a
+                            >
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>
+                            擴充組再加 Jean
+                            另列的壓入深度、停留次數與相對成交量的版本
+                        </td>
+                        <td>
+                            <a
+                                href="#%E6%AC%A1%E8%A6%81%E7%89%88%E6%9C%AC%E5%86%8D%E5%8A%A0%E5%A3%93%E5%85%A5%E6%B7%B1%E5%BA%A6%E5%81%9C%E7%95%99%E6%AC%A1%E6%95%B8%E7%9B%B8%E5%B0%8D%E6%88%90%E4%BA%A4%E9%87%8F"
+                                >次要版本</a
+                            >
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>
+                            報告開頭 30
+                            秒回顧：在問什麼、用到的詞白話意思、結論與下一步決定
+                        </td>
+                        <td>
+                            <a href="#30-%E7%A7%92%E5%9B%9E%E9%A1%A7"
+                                >30 秒回顧</a
+                            >
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+            <h2 id="待解問題的狀態">待解問題的狀態</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>狀態</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>Q1</td>
+                        <td>
+                            有改善（只有穿越往上）。依 2026-12-21
+                            起的分工，研究方向由 Coda 與 Jean 用 email
+                            決定：先不另開分價量規則研究，也不改
+                            #185、#187；見<a href="#%E6%8E%A5%E4%B8%8B%E4%BE%86"
+                                >接下來</a
+                            >。
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>Q2</td>
+                        <td>
+                            已關閉：分價量計算由
+                            <a
+                                href="https://github.com/TaiwanCCyoyo/stock-research/pull/194"
+                                >#194</a
+                            >
+                            抽出（<code>volume-by-price.v1</code>）。
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>Q4</td>
+                        <td>
+                            已關閉：強勢子集事件數在<a
+                                href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261218-volume-terrain/phase1.md"
+                                >第一階段</a
+                            >與 P5 報出，四項都有事件。
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>Q5</td>
+                        <td>
+                            已關閉：exposure
+                            <code>volume-terrain-phase2-exposure-20261221</code>
+                            在第一次分類結果前登記（<code>4877d9b0</code>）。
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>Q6</td>
+                        <td>仍開放：相鄰大量帶併成更寬區域，第一輪沒有做。</td>
+                    </tr>
+                    <tr>
+                        <td>Q7</td>
+                        <td>
+                            仍開放：連回 W、2B 或 Astra 第六代，第一輪刻意不串。
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>Q8</td>
+                        <td>
+                            仍開放：價帶會不會讓股價變慢或變快，留到之後的方向。
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
             <h2 id="接下來">接下來</h2>
             <p>Jean 2026-12-21 的建議（Coda 同意）：</p>
             <ul>
@@ -341,19 +944,32 @@
                     >均線多頭 × 支撐壓力</a
                 >另外測；該研究登記時沒有讀本研究的結果，也不用它調參數。
             </p>
-            <h2 id="完整紀錄">完整紀錄</h2>
+            <h2 id="讀了什麼">讀了什麼</h2>
             <p>
-                次要描述（P1–P5、次要版本）、頭條發布確認、承諾 vs
-                交付與待解問題的狀態，以
+                本報告只整理已保存的紀錄：<a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261218-volume-terrain/phase1.md"
+                    >phase1.md</a
+                >、<a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261218-volume-terrain/phase2.md"
+                    >phase2.md</a
+                >、#204 的審查留言。P4 分母與 P5 各結果數由 mission 從
+                <code>summary.json</code>
+                讀出後補上。沒有讀價格，沒有重跑母體，也沒有讀 2026-10-12
+                以後的資料。
+            </p>
+            <p class="source">
+                本頁由
+                <a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261218-volume-terrain/build_web_report.py"
+                    >build_web_report.py</a
+                >
+                從
                 <a
                     href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261218-volume-terrain/report.md"
                     >report.md</a
                 >
-                為準；本頁只是閱讀入口。研究脈絡見
-                <a
-                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261218-volume-terrain/research-lineage.md"
-                    >research-lineage.md</a
-                >。
+                產生，內容以 report.md 為準；連到其他檔案的連結開啟 GitHub 上
+                main 的版本。
             </p>
         </main>
     </body>
