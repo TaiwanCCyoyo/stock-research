@@ -1796,3 +1796,27 @@ def test_l1_comparison_producer_changes_validate_browser_consumer(source: str) -
     plan = ci_scope.make_plan([("M", source)])
     assert not plan["full"] and plan["frontend"]
     assert "scripts/tests/test_pattern_scan_comparison_v1.py" in plan["python_tests"]
+
+
+MA_BULL_TERRAIN_TESTS = {
+    "scripts/tests/test_ma_bull_terrain_v1.py",
+    "scripts/tests/test_ma_bull_terrain_counts_v1.py",
+    "scripts/tests/test_ma_bull_terrain_run_v1.py",
+}
+
+
+@pytest.mark.parametrize("status", ["A", "M"])
+@pytest.mark.parametrize(
+    "source",
+    [
+        "tasks/20261221-ma-bull-terrain/wp1_counts.py",  # the one-off runner alone: its CLI test is not found by static imports
+        "research_core/ma_bull_terrain_run_v1.py",
+        "research_core/ma_bull_terrain_counts_v1.py",
+        "research_core/ma_bull_terrain_v1.py",
+    ],
+)
+def test_ma_bull_terrain_sources_select_every_study_test(status: str, source: str) -> None:
+    plan = ci_scope.make_plan([(status, source)])
+    assert not plan["full"]
+    assert "ma_bull_terrain" in plan["domains"]
+    assert MA_BULL_TERRAIN_TESTS <= set(plan["python_tests"])
