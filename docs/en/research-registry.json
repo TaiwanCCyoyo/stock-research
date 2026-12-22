@@ -332,6 +332,19 @@
             "recorded_on": "2026-10-16",
             "source": "tasks/20261013-annual-winner-rotation/publications/completion-v2/report.md",
             "note": "Post hoc exploratory completion of the fixed v1 known-return leader sequence under preregistered annual-holding-completion.v2, source commit db7c6cc. Existing captured official sources published additively once under the canonical producer root; live prices/actions fingerprinted, no input copies, reranking, new download, normalized-database mutation, trades or automation. All 15 complete holdings modeled under both stated rights scenarios: net terminal wealth 0.311136/0.317716 versus continuous 0050 6.699112; four paired annual wins. Eight prior modeled years match v1 exactly on current inputs. All three windows fail superiority; daily actual drawdown and all-market leadership remain unknown. YTD 2026 separately viewed. Original results and unknown ranking candidates remain historical; this event confers no unseen or independent confirmation status."
+        },
+        {
+            "id": "volume-terrain-phase2-exposure-20261221",
+            "kind": "exposure",
+            "scope": "taiwan-price-strategy",
+            "state": "viewed",
+            "window": {
+                "start": "2010-01-04",
+                "end": "2026-10-12"
+            },
+            "recorded_on": "2026-12-21",
+            "source": "tasks/20261218-volume-terrain/mission.md",
+            "note": "Recorded before the first outcome classification of the preregistered volume-terrain.v1 study (phase two: WP1 question 1 touch rejection with P1-P2, WP2 question 2 crossing continuation with P3-P5). Fixed before any outcome was read: adjusted-daily-v1 generation 2026-12-18-20261218T123059Z (the phase-one generation, held), as_of 2026-10-12, PR17 universe of 1,942 codes and calendar, the phase-one events (phase1/full/events.parquet SHA-256 6c8ff811d2c692ee74342c36f6b70aba652feb1901a81b36618ae5f6a0ad2c32, reused, not rescanned), the mission's V2-V6 rules and the V1b simplification of 2026-12-20. Gate per comparison: >= 300 scored events, >= 50 of each outcome, >= 50 stocks, >= 5 scored years (2014-2026), 99% stock-by-year bootstrap interval of the Brier difference (2,000 rounds, seed 20261219); a comparison below the gate is reported as undeterminable. P1, P4, P5 and the secondary inputs are descriptions only and never promoted to the main conclusion. All prices in the window were viewed by earlier studies, so results are descriptive with no validation period; dates after 2026-10-12 are not read."
         }
     ]
 }
