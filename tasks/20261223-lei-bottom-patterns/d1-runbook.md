@@ -6,7 +6,7 @@
 
 ## 0. 開始前
 
-1. 定義鎖定的 PR 已合併，WP1 的紀錄（[#221](https://github.com/TaiwanCCyoyo/stock-research/pull/221)）也已合併。
+1. 定義鎖定的 PR 已合併。WP1 的紀錄（[#221](https://github.com/TaiwanCCyoyo/stock-research/pull/221)）和 2B 形狀診斷（[#222](https://github.com/TaiwanCCyoyo/stock-research/pull/222)）也在 `origin/main`；程式會核對，本機有檔不算。
 2. 從最新 `origin/main` 開新的 task branch，工作目錄乾淨。這個 PR 只放 D1 計數。
 3. 避開每晚 20:30 開始的下載，和程式會擋的平日 18:00–18:45；任何 `StockProject-*` 在執行就等。程式每 100 檔會再查一次，被擋下就停，不要繞過。
 4. 只終止自己啟動的 PID。
@@ -26,7 +26,7 @@ PYTHONPATH=. uv run pytest -q scripts/tests/test_lei_bottom_leg_only_v1.py
 PYTHONPATH=. uv run python tasks/20261223-lei-bottom-patterns/d1_counts.py check --wp1 <研究資料根目錄>/tasks/20261223-lei-bottom-patterns/wp1-full
 ```
 
-`check` 會確認：登記、定義鎖定和這支程式都已合併，這個分支沒有改過它們；世代 `2026-12-24-20261224T123046Z` 還由本研究 hold；WP1 五個檔的 SHA-256 等於 wp1.md 的紀錄；scratch `wp1-full-20261224t223007` 的 1,942 份逐日表都在，而且是同一次執行。任何一項不對就停。**scratch 不見了也停下回報，不要自己重數 WP1。**
+`check` 會確認：登記、定義鎖定和這支程式都已合併，這個分支沒有改過它們；世代 `2026-12-24-20261224T123046Z` 還由本研究 hold；WP1 五個檔的 SHA-256 等於合併的 `wp1/run_receipt.json`；scratch `wp1-full-20261224t223007` 的 1,942 份逐日表都在，而且是同一次執行（定義、世代、commit、截止日、母體、產業對照都要相同）。任何一項不對就停。**scratch 不見了也停下回報，不要自己重數 WP1。**
 
 ## 3. 20 檔試跑
 

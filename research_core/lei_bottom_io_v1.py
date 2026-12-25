@@ -16,6 +16,7 @@ from typing import Any, cast
 
 import pandas as pd
 
+from research_core import lei_bottom_counts_v1 as counts
 from research_core import lei_bottom_run_v1 as study
 from research_core import ma_bull_terrain_run_v1 as shared_run
 from research_core.live_producer import assert_producer_idle
@@ -51,21 +52,33 @@ def prepare_out(path: Path) -> Path:
 
 
 def wp1_files(directory: Path) -> dict[str, Path]:
-    """WP1's five result files, each with its recorded SHA-256."""
+    """WP1's five result files, each with the SHA-256 written here and in the merged receipt of WP1."""
+    if study.recorded_sha256(study.WP1_RECORD, GENERATION) != WP1_SHA256:
+        raise SystemExit(f"{study.WP1_RECORD} records other files than this program expects")
     paths = {name: directory / name for name in WP1_SHA256}
     for name, path in paths.items():
         shared_run.require_sha256(path, WP1_SHA256[name])
     return paths
 
 
-def wp1_panels(codes: Sequence[str]) -> Path:
-    """The folder of WP1's per-stock daily panels; stops when it is gone, incomplete or from another run."""
+def wp1_panels(codes: Sequence[str], industries: Mapping[str, str | None]) -> Path:
+    """The folder of WP1's per-stock daily panels; stops when it is gone, incomplete or from another run.
+
+    `industries` is WP1's saved `industries.json`, whose SHA-256 `wp1_files` has checked.
+    """
     run = scratch_root() / study.TASK_ID / WP1_SCRATCH
     identity = run / shared_run.IDENTITY_FILE
     if not identity.is_file():
         raise SystemExit(f"WP1's scratch run {WP1_SCRATCH} is not there; stop and report (do not count WP1 again)")
     stored = json.loads(identity.read_text(encoding="utf-8"))
-    want = {"generation": GENERATION, "commit": WP1_COMMIT, "cutoff": CUTOFF.date().isoformat(), "universe_sha256": shared_run.digest(list(codes))}
+    want = {
+        "definition": counts.DEFINITION_ID,
+        "generation": GENERATION,
+        "commit": WP1_COMMIT,
+        "cutoff": CUTOFF.date().isoformat(),
+        "universe_sha256": shared_run.digest(list(codes)),
+        "industries_sha256": shared_run.digest({code: industries.get(code) for code in codes}),
+    }
     if wrong := sorted(key for key, value in want.items() if stored.get(key) != value):
         raise SystemExit(f"{WP1_SCRATCH} is not WP1's recorded run: {wrong} differ")
     if missing := [code for code in codes if not (run / "stocks" / f"{code}.parquet").is_file()]:

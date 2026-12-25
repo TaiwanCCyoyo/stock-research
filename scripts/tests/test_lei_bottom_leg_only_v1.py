@@ -5,7 +5,9 @@ Synthetic bars, stocks and tables only; no market data and no outcome is read.
 
 from __future__ import annotations
 
+import hashlib
 import importlib.util
+import json
 import sys
 from argparse import Namespace
 from collections import Counter
@@ -18,6 +20,7 @@ import pandas as pd
 import pytest
 
 from research_core import lei_bottom_counts_v1 as wp1
+from research_core import lei_bottom_io_v1 as io
 from research_core import lei_bottom_leg_only_v1 as leg_only
 from research_core import lei_bottom_outcomes_v1 as wp2
 from research_core import lei_bottom_run_v1 as study
@@ -312,7 +315,7 @@ def _sample(n: int, seed: int = 3) -> sc.Sample:
 
 def test_d1_reports_the_same_numbers_without_a_p_or_a_verdict() -> None:
     s = _sample(900)
-    record = sc.describe_only(s, comparability="limited", unknown_passes=True, rounds=100)
+    record = sc.describe_only(s, comparability="limited", unknown_passes=True, counts_enough=True, rounds=100)
     main = sc.evaluate(s, sc.difference(sc.DECIDED), comparability="limited", unknown_passes=True, rounds=100, score=sc.DECIDED)
     assert record["decided"]["difference"] == pytest.approx(main["estimate"])
     assert (record["decided"]["low"], record["decided"]["high"]) == (main["low"], main["high"])
@@ -326,13 +329,19 @@ def test_d1_reports_the_same_numbers_without_a_p_or_a_verdict() -> None:
     assert "D1" not in sc.SUFFIX_ITEMS and "D1" not in wp1.COMPARISONS
 
 
-def test_a_closed_or_small_d1_shows_no_difference(monkeypatch: pytest.MonkeyPatch) -> None:
-    small = sc.describe_only(_sample(100), comparability="comparable", unknown_passes=True, rounds=10)
-    assert small["closed"] == ["below_minimum"] and "decided" not in small and "raw_shares" in small
+def test_a_closed_or_small_d1_shows_no_share_and_no_difference(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Below the minimum only the check itself is shown: not the four shares, nor how many went up or down."""
+    small = sc.describe_only(_sample(100), comparability="comparable", unknown_passes=True, counts_enough=True, rounds=10)
+    assert set(small) == {"descriptive_only", "closed", "comparability", "minimum"} and small["closed"] == ["below_minimum"]
+    for side in ("event", "control"):
+        assert small["minimum"][side]["count"] > 0 and not {"up", "down"} & set(small["minimum"][side])
+        assert isinstance(small["minimum"][side]["enough_of_each_outcome"], bool)
     for name in ("weights", "bootstrap", "minimum", "sides", "raw_shares"):
         monkeypatch.setattr(sc, name, lambda *_, **__: pytest.fail("a closed description must not read an outcome"))
-    closed = sc.describe_only(_sample(900), comparability="not_comparable", unknown_passes=False)
+    closed = sc.describe_only(_sample(900), comparability="not_comparable", unknown_passes=False, counts_enough=True)
     assert closed == {"descriptive_only": True, "closed": ["unknown_over_limit", "not_comparable"]}
+    counted = sc.describe_only(_sample(900), comparability="comparable", unknown_passes=True, counts_enough=False)
+    assert counted == {"descriptive_only": True, "closed": ["below_minimum"]}  # the D1 counts already said so
 
 
 # --- the I family's condition gate (V5) -----------------------------------------------------------------------------------------------------
@@ -409,7 +418,7 @@ def test_a_closed_condition_keeps_its_place_among_the_eight(monkeypatch: pytest.
 
 # --- what may run after the lock is merged -----------------------------------------------------------------------------------------------------
 
-RUNNER = f"tasks/{study.TASK_ID}/d1_counts.py"
+RUNNER = study.D1_RUNNER
 repo = counts.repo
 
 
@@ -436,6 +445,132 @@ def test_later_steps_wait_for_the_merged_lock_and_an_unchanged_runner(repo: tupl
     counts._git(root, "commit", "-qam", "edit the lock")  # noqa: SLF001
     with pytest.raises(SystemExit, match="changed the definition lock"):
         study.locked_evidence(RUNNER, root, fetch=False, merges=merges)
+
+
+def test_a_record_counts_only_once_it_is_merged_and_unchanged(repo: tuple[Path, dict[int, str]]) -> None:  # noqa: F811
+    root, merges = repo
+    main = {name: "merged\n" for name in (study.LOCK, RUNNER)}
+    _merge(root, main)
+    counts._write(root, study.WP1_RECORD, "{}")  # noqa: SLF001
+    with pytest.raises(SystemExit, match="wp1/run_receipt.json: its pull request is not merged"):  # a local file is not a merged record
+        study.locked_evidence(RUNNER, root, records=(study.WP1_RECORD,), fetch=False, merges=merges)
+    _merge(root, {study.WP1_RECORD: "{}"})
+    evidence = study.locked_evidence(RUNNER, root, records=(study.WP1_RECORD,), fetch=False, merges=merges)
+    assert evidence["record_commits"] == {study.WP1_RECORD: counts._git(root, "rev-parse", "HEAD")}  # noqa: SLF001
+    counts._write(root, study.WP1_RECORD, "{ }")  # noqa: SLF001
+    counts._git(root, "commit", "-qam", "another record")  # noqa: SLF001
+    with pytest.raises(SystemExit, match="or a record"):
+        study.locked_evidence(RUNNER, root, records=(study.WP1_RECORD,), fetch=False, merges=merges)
+
+
+def _merge(root: Path, files: dict[str, str]) -> None:
+    """Commit `files` and move origin/main there, as a merged pull request would."""
+    for name, text in files.items():
+        counts._write(root, name, text)  # noqa: SLF001
+    counts._git(root, "add", "-A")  # noqa: SLF001
+    counts._git(root, "commit", "-qm", "merged")  # noqa: SLF001
+    counts._git(root, "update-ref", "refs/remotes/origin/main", "HEAD")  # noqa: SLF001
+
+
+def _receipt(record: str, tables: dict[str, Path], generation: str = "g1") -> str:
+    definition = study.COUNTS_RECEIPTS[record][0]
+    results = {name: {"sha256": hashlib.sha256(path.read_bytes()).hexdigest()} for name, path in tables.items()}
+    return json.dumps({"definition": f"{definition}; counts", "parameters": {"generation": generation}, "results": {**results, "summary": {"sha256": "s"}}})
+
+
+def test_a_committed_exposure_opens_nothing_before_the_last_merge(
+    repo: tuple[Path, dict[int, str]],  # noqa: F811
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The exposure, the files and the hold are all right from the start; each missing merge still refuses the permit."""
+    root, merges = repo
+    held = {"g1": [{"holder": study.HOLDER}]}
+    monkeypatch.setattr(study.shared.mad, "held_generations", lambda: held)
+    monkeypatch.setattr(study.shared.mad, "current_generation", lambda generation: {"generation": generation})
+    tables: dict[str, dict[str, Path]] = {}
+    for record, (_, names) in study.COUNTS_RECEIPTS.items():
+        tables[record] = {name: tmp_path / f"{name}.parquet" for name in names}
+        for name, file in tables[record].items():
+            file.write_text(name, encoding="utf-8")
+    files = [file for own in tables.values() for file in own.values()]
+    digests = [hashlib.sha256(file.read_bytes()).hexdigest() for file in files]
+
+    def expose(**changes: Any) -> None:
+        counts._exposure(root, " ".join(digests), **changes)  # noqa: SLF001
+
+    def opened(paths: list[Path] = files, generation: str = "g1") -> study.OutcomePermit:
+        return study.open_outcomes(generation, paths, root, fetch=False, merges=merges)
+
+    expose()
+    steps = (
+        (study.LOCK, "locked\n"),
+        (study.WP2_RUNNER, "reviewed\n"),
+        (study.WP1_RECORD, _receipt(study.WP1_RECORD, tables[study.WP1_RECORD])),
+        (study.NEAR_MISS_RECORD, "{}"),
+        (study.D1_RECORD, _receipt(study.D1_RECORD, tables[study.D1_RECORD])),
+    )
+    for name, text in steps:
+        with pytest.raises(SystemExit, match=f"origin/main has no {name}"):
+            opened()
+        _merge(root, {name: text})
+    permit = opened()
+    assert permit.files == tuple((path.name, digest) for path, digest in zip(files, digests, strict=True))
+    assert permit.runner_commit == counts._git(root, "log", "-1", "--format=%H", "--", study.WP2_RUNNER)  # noqa: SLF001
+
+    with pytest.raises(SystemExit, match="exactly"):
+        opened(files[:3])  # WP1's tables without D1's
+    with pytest.raises(SystemExit, match="not the record of"):
+        opened(generation="g2")
+    files[1].write_text("rematched", encoding="utf-8")
+    with pytest.raises(SystemExit, match="status.parquet: SHA-256"):
+        opened()
+    files[1].write_text("status", encoding="utf-8")
+    held.clear()
+    with pytest.raises(SystemExit, match="does not re-create the hold"):
+        opened()
+    held["g1"] = [{"holder": study.HOLDER}]
+    good = counts._git(root, "rev-parse", "HEAD")  # noqa: SLF001
+    counts._write(root, study.WP2_RUNNER, "edited after review\n")  # noqa: SLF001
+    with pytest.raises(SystemExit, match="uncommitted"):
+        opened()
+    counts._git(root, "commit", "-qam", "edit the runner")  # noqa: SLF001
+    with pytest.raises(SystemExit, match="changed the definition lock, its runner"):
+        opened()
+    counts._git(root, "checkout", "-q", good)  # noqa: SLF001
+    for changes, message in (({"note": " ".join(digests)}, "#218"), ({"note": "#218 only"}, "SHA-256"), ({"window": {}}, "unexpected fields")):
+        expose(**changes)
+        with pytest.raises(SystemExit, match=message):
+            opened()
+    counts._write(root, study.REGISTRY, json.dumps({"events": []}))  # noqa: SLF001
+    counts._git(root, "commit", "-qam", "no exposure")  # noqa: SLF001
+    with pytest.raises(SystemExit, match="no exposure event"):
+        opened()
+
+
+def test_the_merged_wp1_record_names_the_files_the_program_expects() -> None:
+    assert study.recorded_sha256(study.WP1_RECORD, io.GENERATION) == io.WP1_SHA256
+
+
+def test_the_daily_panels_must_be_the_recorded_run(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    codes, industries = ["1101", "2330"], {"1101": "水泥工業", "2330": "半導體業"}
+    run = tmp_path / study.TASK_ID / io.WP1_SCRATCH
+    (run / "stocks").mkdir(parents=True)
+    for code in codes:
+        (run / "stocks" / f"{code}.parquet").write_bytes(b"")
+    monkeypatch.setattr(io, "scratch_root", lambda: tmp_path)
+    monkeypatch.setattr(io.shared_run, "code_identity", lambda: {"dirty": False, "commit": io.WP1_COMMIT})
+    identity = io.shared_run.run_identity(wp1.DEFINITION_ID, io.GENERATION, io.CUTOFF.date().isoformat(), codes, industries)
+    path = run / io.shared_run.IDENTITY_FILE
+    path.write_text(json.dumps(identity), encoding="utf-8")
+    assert io.wp1_panels(codes, industries) == run / "stocks"
+    for key in identity:
+        path.write_text(json.dumps({**identity, key: "other"}), encoding="utf-8")
+        with pytest.raises(SystemExit, match=key):
+            io.wp1_panels(codes, industries)
+    path.write_text(json.dumps(identity), encoding="utf-8")
+    with pytest.raises(SystemExit, match="industries_sha256"):
+        io.wp1_panels(codes, {**industries, "1101": "半導體業"})
 
 
 def test_the_real_lock_card_is_where_the_program_looks() -> None:
@@ -479,13 +614,13 @@ def test_the_runner_counts_d1_from_wp1_files_and_resumes(
     monkeypatch.setattr(module.io, "CUTOFF", counts.CAL[-1])
     monkeypatch.setattr(module.io, "read_basis", lambda code, basis, calendar: (stocks[code], {"basis": basis}))
     monkeypatch.setattr(module.io, "wp1_files", lambda directory: files)
-    monkeypatch.setattr(module.io, "wp1_panels", lambda codes: panels)
+    monkeypatch.setattr(module.io, "wp1_panels", lambda codes, industries: panels)
     monkeypatch.setattr(module.io, "assert_producer_idle", lambda: None)
     monkeypatch.setattr(module, "assert_producer_idle", lambda: None)
     monkeypatch.setattr(module, "PROBE_WORKERS", (1,))
     monkeypatch.setattr(module.mo, "pr17_codes", lambda: counts.CODES)
     monkeypatch.setattr(module, "representative_codes", lambda codes: codes[:3])
-    monkeypatch.setattr(module.study, "locked_evidence", lambda runner: {"stage": "agreed"})
+    monkeypatch.setattr(module.study, "locked_evidence", lambda runner, records: {"stage": "agreed", "records": records})
     monkeypatch.setattr(module.shared_run, "require_held", lambda *_: None)
     monkeypatch.setattr(module.shared_run, "code_identity", lambda: {"dirty": False, "commit": "abc"})
     monkeypatch.setattr(module, "fingerprint_inputs", lambda _: {})

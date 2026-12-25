@@ -338,24 +338,26 @@ def evaluate(
     return record
 
 
-def describe_only(s: Sample, *, comparability: str, unknown_passes: bool, rounds: int = ROUNDS, seed: int = SEED) -> dict[str, Any]:
+def describe_only(s: Sample, *, comparability: str, unknown_passes: bool, counts_enough: bool, rounds: int = ROUNDS, seed: int = SEED) -> dict[str, Any]:
     """D1, the leg-only 2B (V6): the four raw shares, and the difference with its interval on both scores. Nothing to judge.
 
     There is no p and no verdict on purpose: `judge` and `headline` refuse the record, so it can neither enter a
-    Holm family nor change a main answer. Closed and too small samples say so and show no difference.
+    Holm family nor change a main answer. A closed sample gives its reasons only, before an outcome is read; `counts_enough` is
+    V4's minimum as the D1 counts found it. A sample that falls below it once the unknown ones are gone adds that check,
+    without how many went up or down: never a share or a difference.
     """
-    reasons = _reasons((comparability,), (unknown_passes,))
+    reasons = [*_reasons((comparability,), (unknown_passes,)), *([] if counts_enough else ["below_minimum"])]
     if reasons:
         return {"descriptive_only": True, "closed": reasons}
     counts = minimum(s)
-    record: dict[str, Any] = {
-        "descriptive_only": True,
-        "comparability": comparability,
-        "minimum": counts,
-        "raw_shares": {"event": raw_shares(s.e_kind), "control": raw_shares(s.p_kind, s.p_weight)},
-    }
     if not _enough(counts):
-        return {**record, "closed": ["below_minimum"]}
+        check = {
+            side: {**{k: v for k, v in c.items() if k not in ("up", "down")}, "enough_of_each_outcome": min(c["up"], c["down"]) >= MIN_EACH_OUTCOME}
+            for side, c in counts.items()
+        }
+        return {"descriptive_only": True, "closed": ["below_minimum"], "comparability": comparability, "minimum": check}
+    record: dict[str, Any] = {"descriptive_only": True, "comparability": comparability, "minimum": counts}
+    record["raw_shares"] = {"event": raw_shares(s.e_kind), "control": raw_shares(s.p_kind, s.p_weight)}
     scores = {"decided": DECIDED, "all_known": ALL_KNOWN}
 
     def value(score: Score) -> Callable[[_Ints, _Ints], float]:

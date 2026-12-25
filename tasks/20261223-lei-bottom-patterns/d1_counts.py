@@ -40,7 +40,6 @@ from research_core.scratch_runs import create_run, open_run
 from research_core.strength_flags_run_v1 import representative_codes
 
 SCRIPT = Path(__file__).resolve()
-RUNNER = f"tasks/{study.TASK_ID}/d1_counts.py"
 CAL = mo.pr17_calendar()
 FILES = (".d1.parquet", ".d1events.parquet")  # both must exist for a stock to count as done
 PROBE_WORKERS = (1, 4)
@@ -59,16 +58,19 @@ class Setup(NamedTuple):
     files: dict[str, Path]
     codes: list[str]
     panels: Path
+    industries: dict[str, str | None]
 
 
 def _setup(args: argparse.Namespace) -> Setup:
     if cast(pd.Timestamp, CAL[-1]) != io.CUTOFF:
         raise SystemExit(f"the PR17 calendar does not end on {io.CUTOFF.date()}")
-    evidence = study.locked_evidence(RUNNER)
+    evidence = study.locked_evidence(study.D1_RUNNER, records=(study.WP1_RECORD, study.NEAR_MISS_RECORD))
     assert_producer_idle()
     shared_run.require_held(io.GENERATION, study.HOLDER)
     codes = sorted(mo.pr17_codes())
-    return Setup(evidence, code_identity(sources=[SCRIPT]), io.wp1_files(args.wp1), codes, io.wp1_panels(codes))
+    files = io.wp1_files(args.wp1)
+    industries = json.loads(files["industries.json"].read_text(encoding="utf-8"))
+    return Setup(evidence, code_identity(sources=[SCRIPT]), files, codes, io.wp1_panels(codes, industries), industries)
 
 
 def stock_job(job: Job) -> dict[str, Any]:
@@ -82,8 +84,7 @@ def stock_job(job: Job) -> dict[str, Any]:
 
 
 def _identity(s: Setup, codes: Sequence[str]) -> dict[str, Any]:
-    industries = json.loads(s.files["industries.json"].read_text(encoding="utf-8"))
-    return shared_run.run_identity(leg_only.DEFINITION_ID, io.GENERATION, io.CUTOFF.date().isoformat(), codes, industries)
+    return shared_run.run_identity(leg_only.DEFINITION_ID, io.GENERATION, io.CUTOFF.date().isoformat(), codes, s.industries)
 
 
 def _jobs(s: Setup, codes: Sequence[str], directory: Path, key: str) -> list[Job]:

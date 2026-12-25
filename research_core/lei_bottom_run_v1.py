@@ -6,8 +6,9 @@ Mission `tasks/20261223-lei-bottom-patterns/mission.md`, 生效條件, V0 and V1
   the direction draft agreed and both confirmation links present, that contains the merged WP0 program and
   whose branch changed neither `research_core`, the runner nor the registration (so the reviewed code runs).
 - `locked_evidence`: what runs after WP1 (the D1 counts, WP2) also needs the merged definition lock.
-- `open_outcomes`: WP2's labels need an `OutcomePermit`, and only this function gives one: clean checkout,
-  the exposure event committed in the registry, WP1's saved files unchanged and the generation still held.
+- `open_outcomes`: WP2's labels need an `OutcomePermit`, and only this function gives one. It checks everything itself and
+  trusts no caller: `locked_evidence` for WP2's runner with the records of WP1, the near-miss diagnostic and the D1 counts,
+  the exposure event committed in the registry, the six tables as those records hash them, and the generation still held.
 - `run_jobs`: per-stock jobs in fixed order, serial or a bounded pool.
 """
 
@@ -36,6 +37,17 @@ MISSION = f"tasks/{TASK_ID}/mission.md"
 DRAFT = f"tasks/{TASK_ID}/direction-draft.md"
 RUNNER = f"tasks/{TASK_ID}/wp1_counts.py"
 LOCK = f"tasks/{TASK_ID}/cards/two-b-definition-lock.md"
+D1_RUNNER = f"tasks/{TASK_ID}/d1_counts.py"
+WP2_RUNNER = f"tasks/{TASK_ID}/wp2_run.py"
+WP1_RECORD = f"tasks/{TASK_ID}/wp1/run_receipt.json"
+NEAR_MISS_RECORD = f"tasks/{TASK_ID}/diagnostics/2b-near-misses/summary.json"
+D1_RECORD = f"tasks/{TASK_ID}/d1/run_receipt.json"
+WP2_RECORDS = (WP1_RECORD, NEAR_MISS_RECORD, D1_RECORD)
+# What each counts receipt must say it is, and its three tables that decide which stock-days get a label.
+COUNTS_RECEIPTS = {
+    WP1_RECORD: ("lei-bottom.v1/wp1-counts (full)", ("events", "status", "pairs")),
+    D1_RECORD: ("lei-bottom.v1/d1-leg-only-counts", ("d1_events", "d1_status", "d1_pairs")),
+}
 REGISTRY = "docs/en/research-registry.json"
 EXPOSURE_ID = "lei-bottom-patterns-wp2-exposure"
 EXPOSURE_WINDOW = {"start": "2011-01-03", "end": "2026-10-12"}
@@ -94,19 +106,33 @@ def registration_evidence(root: Path = REPO_ROOT, *, fetch: bool = True, merges:
     }
 
 
-def locked_evidence(runner: str, root: Path = REPO_ROOT, *, fetch: bool = True, merges: Mapping[int, str] = REGISTRATION_MERGES) -> dict[str, Any]:
-    """`registration_evidence`, plus: the definition lock and `runner` are merged, in HEAD, and unchanged by this branch."""
+def locked_evidence(
+    runner: str, root: Path = REPO_ROOT, *, records: Sequence[str] = (), fetch: bool = True, merges: Mapping[int, str] = REGISTRATION_MERGES
+) -> dict[str, Any]:
+    """`registration_evidence`, plus: the definition lock, `runner` and every file of `records` are merged, in HEAD, and unchanged by this branch."""
     evidence = registration_evidence(root, fetch=fetch, merges=merges)
     commits = {}
-    for name in (LOCK, runner):
+    for name in (LOCK, runner, *records):
         if not _git(root, "ls-tree", "origin/main", "--", name):
             raise SystemExit(f"origin/main has no {name}: its pull request is not merged yet")
         commits[name] = _git(root, "log", "-1", "--format=%H", "origin/main", "--", name)
         if not _is_ancestor(root, commits[name]):
             raise SystemExit(f"HEAD does not contain the merged {name} ({commits[name][:8]}); start from the latest origin/main")
-    if changed := _git(root, "diff", "--name-only", "origin/main...HEAD", "--", LOCK, runner).splitlines():
-        raise SystemExit(f"this branch changed the definition lock or its runner: {changed}")
-    return {**evidence, "definition_lock_commit": commits[LOCK], "runner_commit": commits[runner]}
+    if changed := _git(root, "diff", "--name-only", "origin/main...HEAD", "--", *commits).splitlines():
+        raise SystemExit(f"this branch changed the definition lock, its runner or a record: {changed}")
+    return {**evidence, "definition_lock_commit": commits[LOCK], "runner_commit": commits[runner], "record_commits": {name: commits[name] for name in records}}
+
+
+def recorded_sha256(name: str, generation: str, root: Path = REPO_ROOT) -> dict[str, str]:
+    """SHA-256 by file name of every result in a counts receipt of `COUNTS_RECEIPTS`, which must be about `generation`."""
+    receipt = json.loads((root / name).read_text(encoding="utf-8"))
+    definition, tables = COUNTS_RECEIPTS[name]
+    if not str(receipt.get("definition", "")).startswith(definition) or receipt.get("parameters", {}).get("generation") != generation:
+        raise SystemExit(f"{name} is not the record of {definition} on generation {generation}")
+    results = receipt["results"]
+    if missing := [table for table in tables if table not in results]:
+        raise SystemExit(f"{name} records no {missing}")
+    return {f"{key}.{'parquet' if key in tables else 'json'}": str(row["sha256"]) for key, row in results.items()}
 
 
 @dataclass(frozen=True)
@@ -116,23 +142,32 @@ class OutcomePermit:
     exposure_id: str
     generation: str
     files: tuple[tuple[str, str], ...]
+    runner_commit: str
 
 
-def open_outcomes(generation: str, wp1_files: Mapping[Path, str], root: Path = REPO_ROOT) -> OutcomePermit:
-    """V0 gate 2: the exposure event is committed, WP1's files are the recorded ones, the generation is held."""
+def open_outcomes(
+    generation: str, files: Sequence[Path], root: Path = REPO_ROOT, *, fetch: bool = True, merges: Mapping[int, str] = REGISTRATION_MERGES
+) -> OutcomePermit:
+    """V0 gate 2, checked here and nowhere else; `files` are the three tables of WP1 and the three of D1.
+
+    No permit while the lock, WP2's reviewed runner or one of `WP2_RECORDS` is not merged, whatever the exposure says.
+    The hashes come from the two merged receipts, never from the caller.
+    """
     if code_identity(root)["dirty"]:
         raise SystemExit("commit the exposure event first: the checkout has uncommitted changes to tracked files")
+    evidence = locked_evidence(WP2_RUNNER, root, records=WP2_RECORDS, fetch=fetch, merges=merges)
+    recorded = {name: digest for record in COUNTS_RECEIPTS for name, digest in recorded_sha256(record, generation, root).items() if name.endswith(".parquet")}
+    if sorted(path.name for path in files) != sorted(recorded):
+        raise SystemExit(f"WP2 needs exactly {sorted(recorded)}, got {sorted(path.name for path in files)}")
     entry = shared.require_exposure(root / REGISTRY, EXPOSURE_ID, window=EXPOSURE_WINDOW, source=MISSION)
     note = str(entry.get("note", ""))
     if "#218" not in note:
         raise SystemExit(f"exposure {EXPOSURE_ID} must state the neckline exposure of #218 (mission V0)")
-    if not wp1_files:
-        raise SystemExit("WP2 needs WP1's saved events and pairs with their SHA-256")
-    files = tuple((path.name, shared.require_sha256(path, digest)) for path, digest in wp1_files.items())
-    if absent := [name for name, digest in files if digest not in note]:
+    if absent := [name for name, digest in recorded.items() if digest not in note]:
         raise SystemExit(f"exposure {EXPOSURE_ID} must record the SHA-256 of {absent}")
+    checked = tuple((path.name, shared.require_sha256(path, recorded[path.name])) for path in files)
     shared.require_held(generation, HOLDER)
-    return OutcomePermit(EXPOSURE_ID, generation, files)
+    return OutcomePermit(EXPOSURE_ID, generation, checked, evidence["runner_commit"])
 
 
 def run_jobs(function: Callable[[J], R], jobs: Sequence[J], workers: int, progress: Callable[[int, int, list[R]], None] | None = None) -> list[R]:
