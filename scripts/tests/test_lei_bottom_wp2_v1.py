@@ -574,7 +574,7 @@ def test_the_first_step_needs_a_finished_probe_of_these_inputs_and_this_code(run
         with pytest.raises(SystemExit, match=key):
             first()
     row = good["labels"][0]
-    unfinished = (
+    unfinished: tuple[dict[str, Any], ...] = (
         {"codes": good["codes"][:2]},
         {"labels": []},
         {"labels": [row, {**row, "workers": 4}]},  # not the worker counts the probe must compare
