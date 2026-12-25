@@ -16,6 +16,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import asdict, dataclass
+from multiprocessing import get_context
 from typing import Any, NamedTuple
 
 import numpy as np
@@ -373,7 +374,8 @@ def score_all(x: Inputs, workers: int = 1, rounds: int = sc.ROUNDS) -> dict[str,
         raise PermissionError(f"{x.step['stop']} is over the unknown limit: no difference may be computed before a reviewed record")
     if workers == 1:
         return {job: score(x, job, rounds) for job in JOBS}
-    with ProcessPoolExecutor(max_workers=workers, initializer=_share, initargs=(x,)) as pool:
+    # spawn everywhere: the project computer has nothing else, so the tests run what it runs
+    with ProcessPoolExecutor(max_workers=workers, mp_context=get_context("spawn"), initializer=_share, initargs=(x,)) as pool:
         return dict(zip(JOBS, pool.map(_shared_score, [(job, rounds) for job in JOBS]), strict=True))
 
 

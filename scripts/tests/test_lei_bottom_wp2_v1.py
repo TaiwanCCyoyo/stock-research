@@ -32,6 +32,8 @@ LINK = "https://github.com/TaiwanCCyoyo/stock-research/pull/999#issuecomment-1"
 LAST = counts.N - 1
 ROUNDS = 40
 repo = counts.repo
+SMALL = {"MIN_EVENTS": 4, "MIN_STOCKS": 2, "MIN_YEARS": 1, "MIN_YEAR_EVENTS": 1, "MIN_HALF_EVENTS": 0, "MIN_HALF_YEARS": 0, "MIN_EACH_OUTCOME": 0}
+REGISTERED = {name: getattr(sc, name) for name in SMALL}
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -39,8 +41,7 @@ def small_study() -> Iterator[None]:
     """24 stocks over two years: a wide caliper so that pairs exist, and minimums that such a sample can reach."""
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(lei, "CALIPER", 1.0)
-        for name, value in {"MIN_EVENTS": 4, "MIN_STOCKS": 2, "MIN_YEARS": 1, "MIN_YEAR_EVENTS": 1, "MIN_HALF_EVENTS": 0, "MIN_HALF_YEARS": 0,
-                            "MIN_EACH_OUTCOME": 0}.items():  # fmt: skip
+        for name, value in SMALL.items():
             patch.setattr(sc, name, value)
         yield
 
@@ -309,8 +310,14 @@ def test_every_registered_comparison_is_there_and_nothing_else_enters(drawn: wp2
             wp2.assemble({k: v for k, v in raw.items() if k != job}, drawn.step)
     with pytest.raises(ValueError, match="unregistered"):
         wp2.assemble({**raw, "A9": raw["A1"]}, drawn.step)
-    parallel = wp2.score_all(drawn, workers=2, rounds=ROUNDS)
-    assert json.dumps(parallel, default=str) == json.dumps(raw, default=str)
+
+
+def test_the_number_of_workers_changes_no_value(drawn: wp2.Inputs, monkeypatch: pytest.MonkeyPatch) -> None:
+    for name, value in REGISTERED.items():  # a new process has the registered minimums, never this file's smaller ones
+        monkeypatch.setattr(sc, name, value)
+    serial, parallel = (wp2.score_all(drawn, workers=workers, rounds=ROUNDS) for workers in (1, 2))
+    assert np.isfinite(serial["P2"]["main"]["estimate"]) and np.isfinite(serial["P2"]["main"]["low"])
+    assert json.dumps(parallel, default=str) == json.dumps(serial, default=str)
 
 
 def test_the_main_answer_is_the_plain_evaluation_and_a_planted_effect_is_found(world: World, drawn: wp2.Inputs) -> None:

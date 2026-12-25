@@ -75,7 +75,7 @@ PYTHONPATH=. uv run python tasks/20261223-lei-bottom-patterns/wp2_run.py first-s
 - 印出來的只有：哪個主比較超過 10%（`stop`）、哪些門檻沒過、哪些條件沒過。`first_step.json` 只有分母、未知率和原因，沒有先漲、先跌、未決的筆數。
 - 中斷後加 `--resume-run <scratch run 名稱>`，`--out` 給新的空資料夾。
 
-把 `first_step.json` 和 `run_receipt.json` 複製到 `tasks/20261223-lei-bottom-patterns/wp2/`（`git add -f`；收據改名 `first_step_receipt.json`），commit。沒有 commit，`compare` 不會執行。
+把 `first_step.json` 和 `run_receipt.json` 複製到 `tasks/20261223-lei-bottom-patterns/wp2/`（`git add -f`；收據改名 `first_step_receipt.json`；第 4 步的 `probe_passed.json` 也一起放，試跑的標籤不用），commit。沒有 commit，`compare` 不會執行。
 
 | `stop`           | 接下來                                   |
 | ---------------- | ---------------------------------------- |
