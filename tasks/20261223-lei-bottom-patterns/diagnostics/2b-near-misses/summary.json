@@ -1,0 +1,1312 @@
+{
+  "schema": "lei-bottom-2b-near-miss-diagnostic.v1",
+  "subtype": "2BS_bottom_main",
+  "generation": "2026-12-24-20261224T123046Z",
+  "price_basis": "reference_factor_adjusted",
+  "cutoff": "2026-10-12",
+  "code_commit_id": "4854bcb0d8a1d870f250081b13ae32ac33f1c424",
+  "seed": 20261105,
+  "codes": [
+    "2034",
+    "6916",
+    "8409",
+    "6417",
+    "7705",
+    "4147",
+    "3557",
+    "2539",
+    "5284",
+    "1471",
+    "3508",
+    "3406",
+    "6116",
+    "9919",
+    "6532",
+    "3293",
+    "2342",
+    "8089",
+    "1402",
+    "2406"
+  ],
+  "cooldown_sessions": 120,
+  "wall_seconds": 35.9,
+  "totals": {
+    "near_miss_records": 620,
+    "near_miss_stock_days": 601,
+    "near_miss_cooled_one_stream": 276,
+    "hit_records": 62,
+    "hit_cooled": 56,
+    "stocks_with_near_miss": 20
+  },
+  "by_rule": {
+    "rebound": {
+      "records": 177,
+      "stock_days": 175,
+      "stocks": 20,
+      "cooled_per_rule": 120,
+      "cooled_one_stream": 77
+    },
+    "bc_window": {
+      "records": 7,
+      "stock_days": 7,
+      "stocks": 6,
+      "cooled_per_rule": 7,
+      "cooled_one_stream": 2
+    },
+    "b_reverse_wave": {
+      "records": 37,
+      "stock_days": 37,
+      "stocks": 19,
+      "cooled_per_rule": 35,
+      "cooled_one_stream": 13
+    },
+    "no_prior_move": {
+      "records": 296,
+      "stock_days": 287,
+      "stocks": 19,
+      "cooled_per_rule": 190,
+      "cooled_one_stream": 125
+    },
+    "swing_too_large": {
+      "records": 66,
+      "stock_days": 66,
+      "stocks": 18,
+      "cooled_per_rule": 60,
+      "cooled_one_stream": 41
+    },
+    "c_not_landmark": {
+      "records": 14,
+      "stock_days": 14,
+      "stocks": 11,
+      "cooled_per_rule": 12,
+      "cooled_one_stream": 5
+    },
+    "reclaim_window": {
+      "records": 23,
+      "stock_days": 23,
+      "stocks": 13,
+      "cooled_per_rule": 21,
+      "cooled_one_stream": 13
+    }
+  },
+  "sample_window_only": {
+    "first": "2011-01-03",
+    "stop": "2026-04-17",
+    "near_miss_records": 578,
+    "near_miss_cooled_one_stream": 258,
+    "hit_records": 58,
+    "by_rule": {
+      "rebound": {
+        "records": 170,
+        "cooled_per_rule": 114,
+        "cooled_one_stream": 72
+      },
+      "bc_window": {
+        "records": 5,
+        "cooled_per_rule": 5,
+        "cooled_one_stream": 1
+      },
+      "b_reverse_wave": {
+        "records": 33,
+        "cooled_per_rule": 32,
+        "cooled_one_stream": 12
+      },
+      "no_prior_move": {
+        "records": 272,
+        "cooled_per_rule": 176,
+        "cooled_one_stream": 115
+      },
+      "swing_too_large": {
+        "records": 61,
+        "cooled_per_rule": 57,
+        "cooled_one_stream": 40
+      },
+      "c_not_landmark": {
+        "records": 14,
+        "cooled_per_rule": 12,
+        "cooled_one_stream": 5
+      },
+      "reclaim_window": {
+        "records": 23,
+        "cooled_per_rule": 21,
+        "cooled_one_stream": 13
+      }
+    }
+  },
+  "b_state_of_b_reverse_wave": {
+    "landmark_only": 7,
+    "complete_leg": 30
+  },
+  "b_state_all_near_misses": {
+    "shares_bars": 396,
+    "none": 187,
+    "landmark_only": 7,
+    "complete_leg": 30
+  },
+  "b_state_hits": {
+    "shares_bars": 43,
+    "none": 19
+  },
+  "within_three_sessions_after_cross": {
+    "c_not_landmark": {
+      "C 確認沒有、站回有": 14
+    },
+    "reclaim_window": {
+      "C 確認有、站回沒有": 23
+    }
+  },
+  "measures": {
+    "rebound": {
+      "b_to_cross": {
+        "n": 177,
+        "min": 1.0,
+        "p25": 1.0,
+        "median": 1.0,
+        "p75": 2.0,
+        "max": 5.0,
+        "missing": 0,
+        "values": {
+          "1": 106,
+          "2": 38,
+          "3": 18,
+          "4": 10,
+          "5": 5
+        }
+      },
+      "cross_to_c": {
+        "n": 177,
+        "min": 0.0,
+        "p25": 0.0,
+        "median": 0.0,
+        "p75": 1.0,
+        "max": 2.0,
+        "missing": 0,
+        "values": {
+          "0": 128,
+          "1": 36,
+          "2": 13
+        }
+      },
+      "cross_to_c_confirm": {
+        "n": 177,
+        "min": 1.0,
+        "p25": 1.0,
+        "median": 2.0,
+        "p75": 2.0,
+        "max": 3.0,
+        "missing": 0,
+        "values": {
+          "1": 87,
+          "2": 56,
+          "3": 34
+        }
+      },
+      "cross_to_reclaim": {
+        "n": 177,
+        "min": 1.0,
+        "p25": 1.0,
+        "median": 1.0,
+        "p75": 2.0,
+        "max": 3.0,
+        "missing": 0,
+        "values": {
+          "1": 101,
+          "2": 49,
+          "3": 27
+        }
+      },
+      "a_to_c": {
+        "n": 177,
+        "min": 3.0,
+        "p25": 4.0,
+        "median": 4.0,
+        "p75": 6.0,
+        "max": 12.0,
+        "missing": 0
+      },
+      "swing_ratio": {
+        "n": 177,
+        "min": 0.0112,
+        "p25": 0.1061,
+        "median": 0.1711,
+        "p75": 0.24,
+        "max": 0.3333,
+        "missing": 0
+      },
+      "rebound_atr": {
+        "n": 177,
+        "min": 0.3,
+        "p25": 0.791,
+        "median": 1.021,
+        "p75": 1.241,
+        "max": 1.496,
+        "missing": 0
+      },
+      "prior_atr": {
+        "n": 177,
+        "min": 2.087,
+        "p25": 4.165,
+        "median": 5.634,
+        "p75": 9.584,
+        "max": 93.741,
+        "missing": 0
+      },
+      "prior_sessions": {
+        "n": 177,
+        "min": 3.0,
+        "p25": 8.0,
+        "median": 13.0,
+        "p75": 33.0,
+        "max": 476.0,
+        "missing": 0
+      }
+    },
+    "bc_window": {
+      "b_to_cross": {
+        "n": 7,
+        "min": 6.0,
+        "p25": 6.0,
+        "median": 6.0,
+        "p75": 9.5,
+        "max": 11.0,
+        "missing": 0,
+        "values": {
+          "6": 4,
+          "9": 1,
+          "10": 1,
+          "11": 1
+        }
+      },
+      "cross_to_c": {
+        "n": 7,
+        "min": 0.0,
+        "p25": 0.0,
+        "median": 0.0,
+        "p75": 1.0,
+        "max": 1.0,
+        "missing": 0,
+        "values": {
+          "0": 4,
+          "1": 3
+        }
+      },
+      "cross_to_c_confirm": {
+        "n": 7,
+        "min": 1.0,
+        "p25": 1.0,
+        "median": 2.0,
+        "p75": 2.0,
+        "max": 3.0,
+        "missing": 0,
+        "values": {
+          "1": 3,
+          "2": 3,
+          "3": 1
+        }
+      },
+      "cross_to_reclaim": {
+        "n": 7,
+        "min": 1.0,
+        "p25": 1.0,
+        "median": 2.0,
+        "p75": 2.5,
+        "max": 3.0,
+        "missing": 0,
+        "values": {
+          "1": 3,
+          "2": 2,
+          "3": 2
+        }
+      },
+      "a_to_c": {
+        "n": 7,
+        "min": 8.0,
+        "p25": 9.0,
+        "median": 10.0,
+        "p75": 13.5,
+        "max": 16.0,
+        "missing": 0
+      },
+      "swing_ratio": {
+        "n": 7,
+        "min": 0.0189,
+        "p25": 0.06515,
+        "median": 0.1114,
+        "p75": 0.1923,
+        "max": 0.2485,
+        "missing": 0
+      },
+      "rebound_atr": {
+        "n": 7,
+        "min": 2.028,
+        "p25": 2.1805000000000003,
+        "median": 2.426,
+        "p75": 2.7385,
+        "max": 3.508,
+        "missing": 0
+      },
+      "prior_atr": {
+        "n": 7,
+        "min": 10.726,
+        "p25": 14.316500000000001,
+        "median": 20.076,
+        "p75": 67.44200000000001,
+        "max": 132.044,
+        "missing": 0
+      },
+      "prior_sessions": {
+        "n": 7,
+        "min": 41.0,
+        "p25": 57.0,
+        "median": 93.0,
+        "p75": 259.5,
+        "max": 439.0,
+        "missing": 0
+      }
+    },
+    "b_reverse_wave": {
+      "b_to_cross": {
+        "n": 37,
+        "min": 1.0,
+        "p25": 2.0,
+        "median": 3.0,
+        "p75": 4.0,
+        "max": 5.0,
+        "missing": 0,
+        "values": {
+          "1": 2,
+          "2": 9,
+          "3": 10,
+          "4": 8,
+          "5": 8
+        }
+      },
+      "cross_to_c": {
+        "n": 37,
+        "min": 0.0,
+        "p25": 0.0,
+        "median": 0.0,
+        "p75": 0.0,
+        "max": 2.0,
+        "missing": 0,
+        "values": {
+          "0": 30,
+          "1": 6,
+          "2": 1
+        }
+      },
+      "cross_to_c_confirm": {
+        "n": 37,
+        "min": 1.0,
+        "p25": 1.0,
+        "median": 1.0,
+        "p75": 2.0,
+        "max": 3.0,
+        "missing": 0,
+        "values": {
+          "1": 20,
+          "2": 12,
+          "3": 5
+        }
+      },
+      "cross_to_reclaim": {
+        "n": 37,
+        "min": 1.0,
+        "p25": 1.0,
+        "median": 1.0,
+        "p75": 2.0,
+        "max": 3.0,
+        "missing": 0,
+        "values": {
+          "1": 24,
+          "2": 7,
+          "3": 6
+        }
+      },
+      "a_to_c": {
+        "n": 37,
+        "min": 5.0,
+        "p25": 7.0,
+        "median": 9.0,
+        "p75": 10.0,
+        "max": 20.0,
+        "missing": 0
+      },
+      "swing_ratio": {
+        "n": 37,
+        "min": 0.0148,
+        "p25": 0.1463,
+        "median": 0.2,
+        "p75": 0.2821,
+        "max": 0.3251,
+        "missing": 0
+      },
+      "rebound_atr": {
+        "n": 37,
+        "min": 1.506,
+        "p25": 1.767,
+        "median": 1.988,
+        "p75": 2.461,
+        "max": 5.116,
+        "missing": 0
+      },
+      "prior_atr": {
+        "n": 37,
+        "min": 5.32,
+        "p25": 8.295,
+        "median": 10.024,
+        "p75": 14.693,
+        "max": 124.122,
+        "missing": 0
+      },
+      "prior_sessions": {
+        "n": 37,
+        "min": 5.0,
+        "p25": 22.0,
+        "median": 32.0,
+        "p75": 52.0,
+        "max": 455.0,
+        "missing": 0
+      }
+    },
+    "no_prior_move": {
+      "b_to_cross": {
+        "n": 296,
+        "min": 1.0,
+        "p25": 1.0,
+        "median": 2.0,
+        "p75": 3.0,
+        "max": 5.0,
+        "missing": 0,
+        "values": {
+          "1": 81,
+          "2": 87,
+          "3": 64,
+          "4": 42,
+          "5": 22
+        }
+      },
+      "cross_to_c": {
+        "n": 296,
+        "min": 0.0,
+        "p25": 0.0,
+        "median": 0.0,
+        "p75": 1.0,
+        "max": 2.0,
+        "missing": 0,
+        "values": {
+          "0": 200,
+          "1": 78,
+          "2": 18
+        }
+      },
+      "cross_to_c_confirm": {
+        "n": 296,
+        "min": 1.0,
+        "p25": 1.0,
+        "median": 2.0,
+        "p75": 2.0,
+        "max": 3.0,
+        "missing": 0,
+        "values": {
+          "1": 140,
+          "2": 108,
+          "3": 48
+        }
+      },
+      "cross_to_reclaim": {
+        "n": 296,
+        "min": 1.0,
+        "p25": 1.0,
+        "median": 1.0,
+        "p75": 2.0,
+        "max": 3.0,
+        "missing": 0,
+        "values": {
+          "1": 181,
+          "2": 75,
+          "3": 40
+        }
+      },
+      "a_to_c": {
+        "n": 296,
+        "min": 3.0,
+        "p25": 5.0,
+        "median": 6.0,
+        "p75": 7.0,
+        "max": 27.0,
+        "missing": 0
+      },
+      "swing_ratio": {
+        "n": 0,
+        "missing": 296
+      },
+      "rebound_atr": {
+        "n": 296,
+        "min": 1.5,
+        "p25": 1.69775,
+        "median": 1.9300000000000002,
+        "p75": 2.4005,
+        "max": 7.611,
+        "missing": 0
+      },
+      "prior_atr": {
+        "n": 0,
+        "missing": 296
+      },
+      "prior_sessions": {
+        "n": 0,
+        "missing": 296
+      }
+    },
+    "swing_too_large": {
+      "b_to_cross": {
+        "n": 66,
+        "min": 1.0,
+        "p25": 1.0,
+        "median": 2.0,
+        "p75": 4.0,
+        "max": 5.0,
+        "missing": 0,
+        "values": {
+          "1": 18,
+          "2": 16,
+          "3": 14,
+          "4": 12,
+          "5": 6
+        }
+      },
+      "cross_to_c": {
+        "n": 66,
+        "min": 0.0,
+        "p25": 0.0,
+        "median": 0.0,
+        "p75": 0.0,
+        "max": 2.0,
+        "missing": 0,
+        "values": {
+          "0": 52,
+          "1": 12,
+          "2": 2
+        }
+      },
+      "cross_to_c_confirm": {
+        "n": 66,
+        "min": 1.0,
+        "p25": 1.0,
+        "median": 1.0,
+        "p75": 2.0,
+        "max": 3.0,
+        "missing": 0,
+        "values": {
+          "1": 35,
+          "2": 16,
+          "3": 15
+        }
+      },
+      "cross_to_reclaim": {
+        "n": 66,
+        "min": 1.0,
+        "p25": 1.0,
+        "median": 1.0,
+        "p75": 2.0,
+        "max": 3.0,
+        "missing": 0,
+        "values": {
+          "1": 46,
+          "2": 13,
+          "3": 7
+        }
+      },
+      "a_to_c": {
+        "n": 66,
+        "min": 3.0,
+        "p25": 5.0,
+        "median": 6.0,
+        "p75": 7.0,
+        "max": 16.0,
+        "missing": 0
+      },
+      "swing_ratio": {
+        "n": 66,
+        "min": 0.3446,
+        "p25": 0.43435,
+        "median": 0.54175,
+        "p75": 0.830425,
+        "max": 3.2222,
+        "missing": 0
+      },
+      "rebound_atr": {
+        "n": 66,
+        "min": 1.507,
+        "p25": 1.77075,
+        "median": 2.0275,
+        "p75": 2.5805,
+        "max": 6.748,
+        "missing": 0
+      },
+      "prior_atr": {
+        "n": 66,
+        "min": 1.511,
+        "p25": 2.86875,
+        "median": 3.5,
+        "p75": 4.30175,
+        "max": 8.438,
+        "missing": 0
+      },
+      "prior_sessions": {
+        "n": 66,
+        "min": 3.0,
+        "p25": 4.0,
+        "median": 6.0,
+        "p75": 9.0,
+        "max": 25.0,
+        "missing": 0
+      }
+    },
+    "c_not_landmark": {
+      "b_to_cross": {
+        "n": 14,
+        "min": 1.0,
+        "p25": 1.0,
+        "median": 2.0,
+        "p75": 2.0,
+        "max": 4.0,
+        "missing": 0,
+        "values": {
+          "1": 5,
+          "2": 6,
+          "3": 2,
+          "4": 1
+        }
+      },
+      "cross_to_c": {
+        "n": 14,
+        "min": 0.0,
+        "p25": 0.0,
+        "median": 0.0,
+        "p75": 0.0,
+        "max": 2.0,
+        "missing": 0,
+        "values": {
+          "0": 11,
+          "1": 1,
+          "2": 2
+        }
+      },
+      "cross_to_c_confirm": {
+        "n": 0,
+        "missing": 14,
+        "values": {
+          "none": 14
+        }
+      },
+      "cross_to_reclaim": {
+        "n": 14,
+        "min": 1.0,
+        "p25": 1.0,
+        "median": 1.0,
+        "p75": 1.75,
+        "max": 3.0,
+        "missing": 0,
+        "values": {
+          "1": 10,
+          "2": 1,
+          "3": 3
+        }
+      },
+      "a_to_c": {
+        "n": 14,
+        "min": 3.0,
+        "p25": 4.0,
+        "median": 5.0,
+        "p75": 5.0,
+        "max": 8.0,
+        "missing": 0
+      },
+      "swing_ratio": {
+        "n": 14,
+        "min": 0.0143,
+        "p25": 0.132375,
+        "median": 0.23759999999999998,
+        "p75": 0.290425,
+        "max": 0.3125,
+        "missing": 0
+      },
+      "rebound_atr": {
+        "n": 14,
+        "min": 1.504,
+        "p25": 1.5945,
+        "median": 1.7015,
+        "p75": 1.9044999999999999,
+        "max": 3.521,
+        "missing": 0
+      },
+      "prior_atr": {
+        "n": 14,
+        "min": 5.256,
+        "p25": 5.9315,
+        "median": 7.59,
+        "p75": 16.02975,
+        "max": 167.322,
+        "missing": 0
+      },
+      "prior_sessions": {
+        "n": 14,
+        "min": 7.0,
+        "p25": 18.0,
+        "median": 26.5,
+        "p75": 149.25,
+        "max": 1905.0,
+        "missing": 0
+      }
+    },
+    "reclaim_window": {
+      "b_to_cross": {
+        "n": 23,
+        "min": 1.0,
+        "p25": 1.0,
+        "median": 2.0,
+        "p75": 2.0,
+        "max": 5.0,
+        "missing": 0,
+        "values": {
+          "1": 7,
+          "2": 11,
+          "3": 3,
+          "4": 1,
+          "5": 1
+        }
+      },
+      "cross_to_c": {
+        "n": 23,
+        "min": 0.0,
+        "p25": 1.0,
+        "median": 1.0,
+        "p75": 2.0,
+        "max": 2.0,
+        "missing": 0,
+        "values": {
+          "0": 1,
+          "1": 11,
+          "2": 11
+        }
+      },
+      "cross_to_c_confirm": {
+        "n": 23,
+        "min": 2.0,
+        "p25": 2.0,
+        "median": 3.0,
+        "p75": 3.0,
+        "max": 3.0,
+        "missing": 0,
+        "values": {
+          "2": 10,
+          "3": 13
+        }
+      },
+      "cross_to_reclaim": {
+        "n": 0,
+        "missing": 23,
+        "values": {
+          "none": 23
+        }
+      },
+      "a_to_c": {
+        "n": 23,
+        "min": 4.0,
+        "p25": 5.0,
+        "median": 6.0,
+        "p75": 7.0,
+        "max": 10.0,
+        "missing": 0
+      },
+      "swing_ratio": {
+        "n": 23,
+        "min": 0.031,
+        "p25": 0.0881,
+        "median": 0.1515,
+        "p75": 0.192,
+        "max": 0.3148,
+        "missing": 0
+      },
+      "rebound_atr": {
+        "n": 23,
+        "min": 1.515,
+        "p25": 1.6179999999999999,
+        "median": 1.707,
+        "p75": 2.2910000000000004,
+        "max": 3.039,
+        "missing": 0
+      },
+      "prior_atr": {
+        "n": 23,
+        "min": 5.377,
+        "p25": 8.8855,
+        "median": 13.246,
+        "p75": 18.0645,
+        "max": 80.416,
+        "missing": 0
+      },
+      "prior_sessions": {
+        "n": 23,
+        "min": 9.0,
+        "p25": 30.5,
+        "median": 48.0,
+        "p75": 108.0,
+        "max": 345.0,
+        "missing": 0
+      }
+    },
+    "b_reverse_wave/complete_leg": {
+      "b_to_cross": {
+        "n": 30,
+        "min": 1.0,
+        "p25": 2.25,
+        "median": 3.0,
+        "p75": 4.75,
+        "max": 5.0,
+        "missing": 0,
+        "values": {
+          "1": 1,
+          "2": 7,
+          "3": 9,
+          "4": 5,
+          "5": 8
+        }
+      },
+      "cross_to_c": {
+        "n": 30,
+        "min": 0.0,
+        "p25": 0.0,
+        "median": 0.0,
+        "p75": 0.0,
+        "max": 2.0,
+        "missing": 0,
+        "values": {
+          "0": 25,
+          "1": 4,
+          "2": 1
+        }
+      },
+      "cross_to_c_confirm": {
+        "n": 30,
+        "min": 1.0,
+        "p25": 1.0,
+        "median": 1.0,
+        "p75": 2.0,
+        "max": 3.0,
+        "missing": 0,
+        "values": {
+          "1": 16,
+          "2": 10,
+          "3": 4
+        }
+      },
+      "cross_to_reclaim": {
+        "n": 30,
+        "min": 1.0,
+        "p25": 1.0,
+        "median": 1.0,
+        "p75": 2.0,
+        "max": 3.0,
+        "missing": 0,
+        "values": {
+          "1": 21,
+          "2": 5,
+          "3": 4
+        }
+      },
+      "a_to_c": {
+        "n": 30,
+        "min": 5.0,
+        "p25": 8.0,
+        "median": 9.0,
+        "p75": 10.0,
+        "max": 20.0,
+        "missing": 0
+      },
+      "swing_ratio": {
+        "n": 30,
+        "min": 0.0148,
+        "p25": 0.14585,
+        "median": 0.24425000000000002,
+        "p75": 0.2848,
+        "max": 0.3251,
+        "missing": 0
+      },
+      "rebound_atr": {
+        "n": 30,
+        "min": 1.506,
+        "p25": 1.7295,
+        "median": 2.097,
+        "p75": 2.594,
+        "max": 5.116,
+        "missing": 0
+      },
+      "prior_atr": {
+        "n": 30,
+        "min": 5.32,
+        "p25": 7.977,
+        "median": 10.4125,
+        "p75": 17.35725,
+        "max": 124.122,
+        "missing": 0
+      },
+      "prior_sessions": {
+        "n": 30,
+        "min": 5.0,
+        "p25": 21.25,
+        "median": 31.5,
+        "p75": 73.75,
+        "max": 455.0,
+        "missing": 0
+      }
+    },
+    "b_reverse_wave/landmark_only": {
+      "b_to_cross": {
+        "n": 7,
+        "min": 1.0,
+        "p25": 2.0,
+        "median": 3.0,
+        "p75": 4.0,
+        "max": 4.0,
+        "missing": 0,
+        "values": {
+          "1": 1,
+          "2": 2,
+          "3": 1,
+          "4": 3
+        }
+      },
+      "cross_to_c": {
+        "n": 7,
+        "min": 0.0,
+        "p25": 0.0,
+        "median": 0.0,
+        "p75": 0.5,
+        "max": 1.0,
+        "missing": 0,
+        "values": {
+          "0": 5,
+          "1": 2
+        }
+      },
+      "cross_to_c_confirm": {
+        "n": 7,
+        "min": 1.0,
+        "p25": 1.0,
+        "median": 1.0,
+        "p75": 2.0,
+        "max": 3.0,
+        "missing": 0,
+        "values": {
+          "1": 4,
+          "2": 2,
+          "3": 1
+        }
+      },
+      "cross_to_reclaim": {
+        "n": 7,
+        "min": 1.0,
+        "p25": 1.0,
+        "median": 2.0,
+        "p75": 2.5,
+        "max": 3.0,
+        "missing": 0,
+        "values": {
+          "1": 3,
+          "2": 2,
+          "3": 2
+        }
+      },
+      "a_to_c": {
+        "n": 7,
+        "min": 5.0,
+        "p25": 6.5,
+        "median": 8.0,
+        "p75": 11.5,
+        "max": 15.0,
+        "missing": 0
+      },
+      "swing_ratio": {
+        "n": 7,
+        "min": 0.1415,
+        "p25": 0.17095,
+        "median": 0.2,
+        "p75": 0.2097,
+        "max": 0.2857,
+        "missing": 0
+      },
+      "rebound_atr": {
+        "n": 7,
+        "min": 1.621,
+        "p25": 1.8155000000000001,
+        "median": 1.965,
+        "p75": 2.0235000000000003,
+        "max": 2.461,
+        "missing": 0
+      },
+      "prior_atr": {
+        "n": 7,
+        "min": 5.674,
+        "p25": 9.6025,
+        "median": 9.939,
+        "p75": 11.8035,
+        "max": 14.12,
+        "missing": 0
+      },
+      "prior_sessions": {
+        "n": 7,
+        "min": 16.0,
+        "p25": 26.5,
+        "median": 35.0,
+        "p75": 40.0,
+        "max": 49.0,
+        "missing": 0
+      }
+    },
+    "all_near_misses": {
+      "b_to_cross": {
+        "n": 620,
+        "min": 1.0,
+        "p25": 1.0,
+        "median": 2.0,
+        "p75": 3.0,
+        "max": 11.0,
+        "missing": 0,
+        "values": {
+          "1": 219,
+          "2": 167,
+          "3": 111,
+          "4": 74,
+          "5": 42,
+          "6": 4,
+          "9": 1,
+          "10": 1,
+          "11": 1
+        }
+      },
+      "cross_to_c": {
+        "n": 620,
+        "min": 0.0,
+        "p25": 0.0,
+        "median": 0.0,
+        "p75": 1.0,
+        "max": 2.0,
+        "missing": 0,
+        "values": {
+          "0": 426,
+          "1": 147,
+          "2": 47
+        }
+      },
+      "cross_to_c_confirm": {
+        "n": 606,
+        "min": 1.0,
+        "p25": 1.0,
+        "median": 2.0,
+        "p75": 2.0,
+        "max": 3.0,
+        "missing": 14,
+        "values": {
+          "1": 285,
+          "2": 205,
+          "3": 116,
+          "none": 14
+        }
+      },
+      "cross_to_reclaim": {
+        "n": 597,
+        "min": 1.0,
+        "p25": 1.0,
+        "median": 1.0,
+        "p75": 2.0,
+        "max": 3.0,
+        "missing": 23,
+        "values": {
+          "1": 365,
+          "2": 147,
+          "3": 85,
+          "none": 23
+        }
+      },
+      "a_to_c": {
+        "n": 620,
+        "min": 3.0,
+        "p25": 4.0,
+        "median": 6.0,
+        "p75": 7.0,
+        "max": 27.0,
+        "missing": 0
+      },
+      "swing_ratio": {
+        "n": 324,
+        "min": 0.0112,
+        "p25": 0.12782500000000002,
+        "median": 0.2112,
+        "p75": 0.30784999999999996,
+        "max": 3.2222,
+        "missing": 296
+      },
+      "rebound_atr": {
+        "n": 620,
+        "min": 0.3,
+        "p25": 1.3860000000000001,
+        "median": 1.7425000000000002,
+        "p75": 2.162,
+        "max": 7.611,
+        "missing": 0
+      },
+      "prior_atr": {
+        "n": 324,
+        "min": 1.511,
+        "p25": 4.005,
+        "median": 5.8575,
+        "p75": 10.815,
+        "max": 167.322,
+        "missing": 296
+      },
+      "prior_sessions": {
+        "n": 324,
+        "min": 3.0,
+        "p25": 7.0,
+        "median": 14.0,
+        "p75": 37.25,
+        "max": 1905.0,
+        "missing": 296
+      }
+    },
+    "hits": {
+      "b_to_cross": {
+        "n": 62,
+        "min": 1.0,
+        "p25": 2.0,
+        "median": 3.0,
+        "p75": 4.0,
+        "max": 5.0,
+        "missing": 0,
+        "values": {
+          "1": 15,
+          "2": 14,
+          "3": 16,
+          "4": 11,
+          "5": 6
+        }
+      },
+      "cross_to_c": {
+        "n": 62,
+        "min": 0.0,
+        "p25": 0.0,
+        "median": 0.0,
+        "p75": 1.0,
+        "max": 2.0,
+        "missing": 0,
+        "values": {
+          "0": 42,
+          "1": 13,
+          "2": 7
+        }
+      },
+      "cross_to_c_confirm": {
+        "n": 62,
+        "min": 1.0,
+        "p25": 1.0,
+        "median": 2.0,
+        "p75": 2.0,
+        "max": 3.0,
+        "missing": 0,
+        "values": {
+          "1": 28,
+          "2": 21,
+          "3": 13
+        }
+      },
+      "cross_to_reclaim": {
+        "n": 62,
+        "min": 1.0,
+        "p25": 1.0,
+        "median": 1.0,
+        "p75": 2.0,
+        "max": 3.0,
+        "missing": 0,
+        "values": {
+          "1": 39,
+          "2": 10,
+          "3": 13
+        }
+      },
+      "a_to_c": {
+        "n": 62,
+        "min": 3.0,
+        "p25": 5.0,
+        "median": 6.0,
+        "p75": 8.0,
+        "max": 18.0,
+        "missing": 0
+      },
+      "swing_ratio": {
+        "n": 62,
+        "min": 0.0146,
+        "p25": 0.108325,
+        "median": 0.19735,
+        "p75": 0.271175,
+        "max": 0.3243,
+        "missing": 0
+      },
+      "rebound_atr": {
+        "n": 62,
+        "min": 1.504,
+        "p25": 1.6475,
+        "median": 1.8755000000000002,
+        "p75": 2.335,
+        "max": 5.448,
+        "missing": 0
+      },
+      "prior_atr": {
+        "n": 62,
+        "min": 4.659,
+        "p25": 7.5575,
+        "median": 10.8925,
+        "p75": 20.9555,
+        "max": 143.919,
+        "missing": 0
+      },
+      "prior_sessions": {
+        "n": 62,
+        "min": 5.0,
+        "p25": 21.0,
+        "median": 50.0,
+        "p75": 114.25,
+        "max": 1910.0,
+        "missing": 0
+      }
+    }
+  },
+  "by_year": {
+    "2010": 18,
+    "2011": 35,
+    "2012": 31,
+    "2013": 19,
+    "2014": 26,
+    "2015": 24,
+    "2016": 49,
+    "2017": 40,
+    "2018": 28,
+    "2019": 28,
+    "2020": 35,
+    "2021": 44,
+    "2022": 47,
+    "2023": 37,
+    "2024": 47,
+    "2025": 63,
+    "2026": 49
+  },
+  "notes": [
+    "Session counts are bar positions on the common calendar; a near miss never has a missing bar between A and C.",
+    "cross_to_c_confirm and cross_to_reclaim are only looked for within 3 sessions after the cross (the rule's own window); a missing value means 'not within 3', and nothing later was read.",
+    "cooled_per_rule: each rule's own near-miss days, per stock, earliest first, each more than 120 sessions after the last kept one; cooled_one_stream: the same over all near-miss days of a stock, the most recent A standing for a day with several.",
+    "These cooled counts are this diagnostic's own proxy: near-miss days only, no eligibility filter. `totals` and `by_rule` cover 2010-01-04..2026-10-12; `sample_window_only` keeps mission V1's sample window (first session of 2011 to the last t0 whose 120-session window fits) but still has no eligibility filter, so neither can be set beside WP1's event counts.",
+    "no_prior_move records have no prior leg, so they have no swing ratio, prior height or prior length."
+  ]
+}
