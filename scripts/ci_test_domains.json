@@ -643,13 +643,16 @@
                 "research_core/lei_bottom_run_v1.py",
                 "research_core/lei_bottom_io_v1.py",
                 "research_core/lei_bottom_leg_only_v1.py",
+                "research_core/lei_bottom_wp2_v1.py",
                 "tasks/20261223-lei-bottom-patterns/wp1_counts.py",
-                "tasks/20261223-lei-bottom-patterns/d1_counts.py"
+                "tasks/20261223-lei-bottom-patterns/d1_counts.py",
+                "tasks/20261223-lei-bottom-patterns/wp2_run.py"
             ],
             "tests": [
                 "scripts/tests/test_lei_bottom_v1.py",
                 "scripts/tests/test_lei_bottom_counts_v1.py",
-                "scripts/tests/test_lei_bottom_leg_only_v1.py"
+                "scripts/tests/test_lei_bottom_leg_only_v1.py",
+                "scripts/tests/test_lei_bottom_wp2_v1.py"
             ]
         },
         "multi_timeframe_ma": {
@@ -922,6 +925,7 @@
         "scripts/tests/test_lei_bottom_counts_v1.py",
         "scripts/tests/test_lei_bottom_leg_only_v1.py",
         "scripts/tests/test_lei_bottom_v1.py",
+        "scripts/tests/test_lei_bottom_wp2_v1.py",
         "scripts/tests/test_lei_measure_reference.py",
         "scripts/tests/test_live_producer_writers.py",
         "scripts/tests/test_ma_bull_terrain_counts_v1.py",

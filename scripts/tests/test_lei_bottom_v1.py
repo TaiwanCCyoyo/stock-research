@@ -501,13 +501,65 @@ def test_wording_follows_the_whole_share() -> None:
     assert _headline(_item(), NULL, s1=_item(-0.01, 0, 0, -0.03, 0.01, 0.4))["sentences"] == ["底部 2B：已分出勝負的方向偏多；整體先達上線未見優勢"]
 
 
-def test_a_flip_in_a_named_sensitivity_puts_the_suffix_on_the_headline() -> None:
-    keeps = {"S1": {"P1": "helpful", "P2": "no_difference"}, "S5": {"P1": "reverse", "P2": "no_difference"}, "S7": {"P1": "no_difference", "P2": "helpful"}}
-    assert _headline(_item(), NULL, s1=_item(), sensitivities=keeps)["suffix"] == ""
-    lost = _headline(_item(), NULL, s1=_item(), sensitivities={"S9": {"P1": "no_difference", "P2": "no_difference"}})
-    assert lost["flips"] == ["S9:P1"] and lost["sentences"] == ["底部 2B：比較常先漲（換一種固定算法會翻面）"]
-    gained = _headline(NULL, NULL, sensitivities={"S4": {"P1": "no_difference", "P2": "helpful"}})
-    assert gained["flips"] == ["S4:P2"] and gained["suffix"]
+NO_ANSWER = sc.placeholder(["not_comparable"])
+
+
+def _beside(p1: dict[str, Any], p2: dict[str, Any], **items: tuple[dict[str, Any], dict[str, Any]]) -> dict[str, Any]:
+    """The headline with a helpful S2 for P1, and `items` as (P1's, P2's) sensitivity records."""
+    judged = {name: sc.judge({"P1": a, "P2": b}) for name, (a, b) in items.items()}
+    return _headline(p1, p2, s1=_item(), sensitivities=judged)
+
+
+def _kinds(answer: dict[str, Any]) -> list[tuple[str, str | None, str]]:
+    return [(w["comparison"], w["item"], w["kind"]) for w in answer["warnings"]]
+
+
+def test_a_flip_needs_an_answer_on_both_sides() -> None:
+    same = _beside(_item(), NULL, S1=(_item(), NULL), S5=(NULL, NULL), S7=(NULL, _item()))
+    assert same["warnings"] == [] and same["sentences"] == ["底部 2B：比較常先漲"]  # S5 bounds and S7 never reach the headline
+    counts = {side: {"count": 400, "enough": True} for side in ("event", "control")}
+    lost = _beside(_item(minimum=counts), NULL, S9=(_item(0.01, 0, 0, -0.01, 0.03, 0.4, minimum=counts), NULL))
+    assert _kinds(lost) == [("P1", "S9", "flip")] and lost["sentences"] == ["底部 2B：比較常先漲（換一種固定算法會翻面）"]
+    beside = lost["warnings"][0]
+    assert beside["main"] == {"verdict": "helpful", "event": 400, "control": 400, "estimate": 0.05, "low": 0.02, "high": 0.08, "p": 0.001}
+    assert (beside["sensitivity"]["verdict"], beside["sensitivity"]["estimate"]) == ("no_difference", 0.01)  # not a reverse effect
+    gained = _beside(NULL, NULL, S4=(NULL, _item()))
+    assert _kinds(gained) == [("P2", "S4", "flip")] and gained["sentences"] == []  # no sentence to end, still said
+
+
+@pytest.mark.parametrize(
+    ("record", "reasons"),
+    [
+        (NO_ANSWER, ["not_comparable"]),
+        (sc.placeholder(["unknown_over_limit", "not_comparable"]), ["unknown_over_limit", "not_comparable"]),
+        (_item(determinable=False), ["below_minimum"]),
+        (_item(enough_rounds=False), ["too_few_valid_rounds"]),
+        (_item(early=float("nan")), ["no_estimate"]),
+    ],
+)
+@pytest.mark.parametrize("item", sc.SUFFIX_ITEMS)
+def test_a_sensitivity_without_an_answer_is_named_with_its_reason_and_is_no_flip(item: str, record: dict[str, Any], reasons: list[str]) -> None:
+    helpful = _beside(_item(), NULL, **{item: (record, NULL)})
+    assert _kinds(helpful) == [("P1", item, "undeterminable")] and helpful["warnings"][0]["reasons"] == reasons
+    assert helpful["sentences"] == [f"底部 2B：比較常先漲（其中 {item} 判定不了）"] and helpful["shape"] == "supported"
+    assert helpful["warnings"][0]["text"] == f"底部 2B：其中 {item} 判定不了：{'、'.join(sc.REASON_NAMES[r] for r in reasons)}"
+    quiet = _beside(NULL, NULL, **{item: (record, NULL)})
+    assert _kinds(quiet) == [("P1", item, "undeterminable")] and quiet["sentences"] == [] and quiet["shape"] == "not_supported"
+
+
+def test_both_warnings_stay_and_belong_to_their_own_comparison() -> None:
+    both = _beside(_item(), _item(), S8=(_item(), NO_ANSWER), S3=(_item(), NULL))
+    assert _kinds(both) == [("P2", "S3", "flip"), ("P2", "S8", "undeterminable")]
+    assert both["sentences"][0] == "底部 2B：比較常先漲"
+    assert both["sentences"][1].endswith("（換一種固定算法會翻面）（其中 S8 判定不了）")
+
+
+def test_no_sensitivity_stands_in_for_a_main_comparison_without_an_answer() -> None:
+    for main, reason in ((NO_ANSWER, "not_comparable"), (UNSURE, "below_minimum")):
+        answer = _beside(main, NULL, S1=(_item(), NULL), S9=(_item(), NULL), S8=(NO_ANSWER, NULL))
+        assert _kinds(answer) == [("P1", None, "undeterminable")] and answer["warnings"][0]["reasons"] == [reason]
+        assert answer["shape"] == "undetermined" and answer["sentences"] == []
+        assert answer["warnings"][0]["text"].startswith("底部 2B：主比較判定不了：")
 
 
 # --- subgroup differences (V6) ------------------------------------------------------------------------------------------------------

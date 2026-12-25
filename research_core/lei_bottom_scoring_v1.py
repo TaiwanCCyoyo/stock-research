@@ -39,7 +39,7 @@ RANKS = tuple(f"rank_{name}" for name in lei.COVARIATES)
 KINDS = {"up": UP, "down": DOWN, "undecided": UNDECIDED, "unknown": UNKNOWN}
 VERDICTS = ("undeterminable", "helpful", "reverse", "no_difference")
 PRIOR_GROUPS = ((20, "<=20"), (60, "21-60"), (120, "61-120"))
-# Sensitivities whose flip of `helpful` puts the suffix on the headline (V5).
+# Sensitivities whose flip of `helpful`, or lack of an answer, is said beside the headline (V5).
 SUFFIX_ITEMS = ("S1", "S3", "S4", "S8", "S9", "S10", "S11")
 
 _Floats = NDArray[np.float64]
@@ -286,7 +286,7 @@ def unknown_gate(events: pd.DataFrame, pairs: pd.DataFrame) -> dict[str, Any]:
 COMPARABILITY = ("comparable", "limited", "not_comparable")
 
 
-def _reasons(comparability: Sequence[str], unknown_passes: Sequence[bool], condition_passes: bool = True) -> list[str]:
+def closed_reasons(comparability: Sequence[str], unknown_passes: Sequence[bool], condition_passes: bool = True) -> list[str]:
     """Why V2 or V5 closes a comparison; empty when it is open."""
     if set(comparability) - set(COMPARABILITY):
         raise ValueError(comparability)
@@ -300,8 +300,13 @@ def _reasons(comparability: Sequence[str], unknown_passes: Sequence[bool], condi
 
 def _closed(comparability: Sequence[str], unknown_passes: Sequence[bool], condition_passes: bool = True) -> dict[str, Any] | None:
     """The answer of a comparison V2 or V5 closes: no estimate, interval or outcome count, only why; p = 1 keeps its Holm place."""
-    reasons = _reasons(comparability, unknown_passes, condition_passes)
-    return {"determinable": False, "enough_rounds": False, "p": 1.0, "closed": reasons} if reasons else None
+    reasons = closed_reasons(comparability, unknown_passes, condition_passes)
+    return placeholder(reasons) if reasons else None
+
+
+def placeholder(reasons: Sequence[str]) -> dict[str, Any]:
+    """A closed item of a Holm family: it keeps its place with p = 1."""
+    return {"determinable": False, "enough_rounds": False, "p": 1.0, "closed": list(reasons)}
 
 
 def evaluate(
@@ -346,7 +351,7 @@ def describe_only(s: Sample, *, comparability: str, unknown_passes: bool, counts
     V4's minimum as the D1 counts found it. A sample that falls below it once the unknown ones are gone adds that check,
     without how many went up or down: never a share or a difference.
     """
-    reasons = [*_reasons((comparability,), (unknown_passes,)), *([] if counts_enough else ["below_minimum"])]
+    reasons = [*closed_reasons((comparability,), (unknown_passes,)), *([] if counts_enough else ["below_minimum"])]
     if reasons:
         return {"descriptive_only": True, "closed": reasons}
     counts = minimum(s)
@@ -424,27 +429,81 @@ def helpful_sentence(name: str, s2: Mapping[str, Any]) -> str:
     return f"{PATTERN_NAMES[name]}：已分出勝負的方向偏多；{whole}"
 
 
-def headline(
-    main: Mapping[str, Mapping[str, Any]], s2: Mapping[str, Mapping[str, Any]], sensitivities: Mapping[str, Mapping[str, str]] | None = None
-) -> dict[str, Any]:
-    """Overall shape and sentences from the judged P1 and P2 and their judged S2.
+REASON_NAMES = {
+    "unknown_over_limit": "未知超過 10%",
+    "not_comparable": "不可比",
+    "below_minimum": "筆數不足",
+    "too_few_valid_rounds": "區間無法可靠估計",
+    "no_estimate": "估計或前後段算不出來",
+}
 
-    `sensitivities` maps an item name (S1, S3, ...) to its verdict per comparison.
+
+def undeterminable_reasons(item: Mapping[str, Any]) -> list[str]:
+    """Why a judged item has no answer: what closed it, or what its estimate lacked; empty when it has one."""
+    if determinable(item):
+        return []
+    if "closed" in item:
+        return list(item["closed"])
+    checks = (("below_minimum", not item["determinable"]), ("too_few_valid_rounds", not item["enough_rounds"]))
+    return [name for name, bad in checks if bad] or ["no_estimate"]
+
+
+def _numbers(item: Mapping[str, Any]) -> dict[str, Any]:
+    """What V5 prints beside a flip."""
+    counts = {side: item["minimum"][side]["count"] for side in ("event", "control")} if "minimum" in item else {}
+    return {"verdict": item["verdict"], **counts, **{key: item[key] for key in ("estimate", "low", "high", "p")}}
+
+
+def warnings(name: str, main: Mapping[str, Any], own: Mapping[str, Mapping[str, Any]]) -> list[dict[str, Any]]:
+    """V5's two warnings of one main comparison, over its judged `SUFFIX_ITEMS` in `own`.
+
+    A flip needs an answer on both sides, one helpful and the other not; that does not make the effect a reverse one. An
+    item without an answer is named with its reason and is neither a flip nor a "no". A main comparison without
+    an answer gets that one warning, and no sensitivity can stand in for it.
+    """
+
+    def undeterminable(item: str | None, record: Mapping[str, Any]) -> dict[str, Any]:
+        reasons = undeterminable_reasons(record)
+        text = f"{f'其中 {item} ' if item else '主比較'}判定不了：{'、'.join(REASON_NAMES[r] for r in reasons)}"
+        return {"comparison": name, "item": item, "kind": "undeterminable", "reasons": reasons, "text": f"{PATTERN_NAMES[name]}：{text}"}
+
+    if not determinable(main):
+        return [undeterminable(None, main)]
+    out = []
+    for item in (i for i in SUFFIX_ITEMS if i in own):
+        record = own[item]
+        if not determinable(record):
+            out.append(undeterminable(item, record))
+        elif (record["verdict"] == "helpful") != (main["verdict"] == "helpful"):
+            text = f"{PATTERN_NAMES[name]}：換成 {item} 的固定算法會翻面"
+            out.append({"comparison": name, "item": item, "kind": "flip", "text": text, "main": _numbers(main), "sensitivity": _numbers(record)})
+    return out
+
+
+def _suffix(found: Sequence[Mapping[str, Any]]) -> str:
+    silent = [w for w in found if w["kind"] == "undeterminable"]
+    return (FLIP_SUFFIX if any(w["kind"] == "flip" for w in found) else "") + (f"（其中 {'、'.join(w['item'] for w in silent)} 判定不了）" if silent else "")
+
+
+def headline(
+    main: Mapping[str, Mapping[str, Any]], s2: Mapping[str, Mapping[str, Any]], sensitivities: Mapping[str, Mapping[str, Mapping[str, Any]]] | None = None
+) -> dict[str, Any]:
+    """Overall shape, sentences and warnings from the judged P1 and P2 and their judged S2.
+
+    `sensitivities` maps an item name (S1, S3, ...) to its judged record per comparison. The `warnings` belong beside the
+    headline whatever the shape is; a helpful sentence also ends with those of its own comparison.
     """
     if set(main) != {"P1", "P2"} or set(s2) != {"P1", "P2"}:
         raise ValueError("the headline needs P1 and P2, and S2 for both")
     helpful = [n for n in ("P1", "P2") if main[n]["verdict"] == "helpful"]
     negative = all(v["verdict"] == "reverse" or (v["verdict"] == "no_difference" and v["rules_out_benefit"]) for v in main.values())
     shape = "supported" if helpful else "not_supported" if negative else "undetermined"
-    flips = sorted(
-        f"{item}:{name}"
-        for item, verdicts in (sensitivities or {}).items()
-        if item in SUFFIX_ITEMS
-        for name, value in verdicts.items()
-        if (value == "helpful") != (main[name]["verdict"] == "helpful")
-    )
-    suffix = FLIP_SUFFIX if flips else ""
-    return {"shape": shape, "sentences": [helpful_sentence(n, s2[n]) + suffix for n in helpful], "flips": flips, "suffix": suffix}
+    found = {n: warnings(n, main[n], {item: pair[n] for item, pair in (sensitivities or {}).items()}) for n in ("P1", "P2")}
+    return {
+        "shape": shape,
+        "sentences": [helpful_sentence(n, s2[n]) + _suffix(found[n]) for n in helpful],
+        "warnings": [w for own in found.values() for w in own],
+    }
 
 
 # --- sensitivities on the main pairs (V5) -------------------------------------------------------------------------------
