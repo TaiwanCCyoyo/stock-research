@@ -18,6 +18,9 @@
 | V5 條件未知率                | `lei_bottom_outcomes_v1.condition_gates` | 否 |
 | V6 D1 的描述                 | `lei_bottom_scoring_v1.describe_only` | **是** |
 | D1 計數、WP2 開跑前：定義鎖定已合併 | `lei_bottom_run_v1.locked_evidence` | 否 |
+| WP2 的順序與完整清單 | `lei_bottom_wp2_v1`：`combine`、`prior_gates`、`wanted_days`、`pretend` | 否 |
+| WP2 貼標籤、打分、合併 | `lei_bottom_wp2_v1`：`stock_outcomes`、`score_all`、`assemble` | **是** |
+| 第一步已 commit、查證紀錄的內容 | `lei_bottom_run_v1.require_committed`、`independence_link` | 否 |
 | WP1 要報的計數               | `lei_bottom_counts_v1.summarize`                                                                                                             | 否             |
 | 生效條件（WP1 開跑前三件事） | `lei_bottom_run_v1.registration_evidence`                                                                                                    | 否             |
 | V0 第二道門                  | `lei_bottom_run_v1.open_outcomes` 核對合併紀錄、曝光事件、六個檔與 hold 後給 `OutcomePermit`（3.17）；`lei_bottom_outcomes_v1.label_stock` 沒有它就拒絕執行                    | **是**         |
@@ -27,7 +30,7 @@
 | V6 分組差                    | `interaction`、`judge_interactions`                                                                                                          | **是**         |
 | V7 失效與單筆                | `first_failure`、`trade`、`summarize_trades`                                                                                                 | **是**         |
 
-WP1 只能用「否」的函式。WP2 的執行程式和手冊另開 PR，等 WP1 審查合併後再寫。
+WP1 只能用「否」的函式。WP2 的執行程式是 [`wp2_run.py`](../wp2_run.py)，步驟見 [wp2-runbook.md](../wp2-runbook.md)。
 
 從 `ma-bull-terrain.v1`（#212、#215）沿用：有效日 `prepared_valid`、停牌與缺價 `day_status`、`flag_r`、`market_up`、`electronics`、`label_outcome`、`interval_and_p`、`holm`、世代鎖定與續跑。它的邏輯迴歸和均線事件用不到。`ma_bull_terrain_run_v1` 只多了 `holder` 等參數，預設值不變。
 
@@ -40,8 +43,9 @@ WP1 只能用「否」的函式。WP2 的執行程式和手冊另開 PR，等 WP
 | 對照     | `test_controls_are_the_same_day_…`、`test_equal_distances_…`、`test_the_caliper_edge_…`、`test_a_changed_future_…`、`test_same_stock_controls_…` |
 | 估計     | `test_every_number_of_the_hand_example`、`test_no_effect_is_rarely_called_…`、`test_a_bootstrap_round_…`                                        |
 | 未知率   | `test_the_unknown_gate_keeps_the_original_weights_…`、`test_dropping_or_reweighting_…`、`test_repeated_true_days_…` |
-| 頭條     | `test_more_of_the_decided_can_mean_fewer_of_all`（30／10／60 對 40／40／20）、`test_overall_shapes`、`test_wording_follows_…`                   |
+| 頭條     | `test_more_of_the_decided_can_mean_fewer_of_all`（30／10／60 對 40／40／20）、`test_overall_shapes`、`test_wording_follows_…`、`test_a_flip_needs_an_answer_on_both_sides` 起四個（v1.2）                   |
 | 可比     | `test_a_flat_input_…`、`test_comparability_edges`                                                                                              |
+| WP2 執行 | `test_lei_bottom_wp2_v1.py` 全部（清單完整、門檻先於結果、查證紀錄、從 exposure 到結果檔） |
 | D1、條件未知 | `test_lei_bottom_leg_only_v1.py` 全部（v1.1 補上，不在原本的必測清單） |
 | 分組     | `test_the_interaction_tests_…`、`test_eight_differences_share_one_holm_family`                                                                 |
 | 判定     | `test_each_verdict`、`test_an_undeterminable_item_keeps_its_place_in_holm`                                                                     |
@@ -69,6 +73,16 @@ WP1 只能用「否」的函式。WP2 的執行程式和手冊另開 PR，等 WP
 - **3.17 許可只有一個入口，而且自己查。** `open_outcomes` 不靠手冊，也不靠呼叫的人先檢查過什麼。它自己確認：定義鎖定、`wp2_run.py`、WP1 收據、2B 形狀診斷、D1 收據都在 `origin/main`，也在目前的 commit 裡，而且這個分支沒有改過它們和 `research_core`；exposure 已 commit；WP1 和 D1 各三個檔的 SHA-256 等於**合併的收據**所記的；世代還 hold 著。`wp2_run.py` 或 D1 收據還沒合併時，exposure 寫好了也拿不到許可。
 - **3.18 D1 關掉時給什麼。** D1 計數就已低於最低樣本，WP2 不讀它的結果，只寫 `below_minimum`。計數時夠、拿掉未知之後才不夠的，另列最低樣本的檢查，但不列先漲、先跌的筆數，只說有沒有各到 50；四類比例和差距都不給。
 - **3.19 D1 計數核對 WP1 的逐日表**：scratch 存的定義、世代、commit、截止日、母體和產業對照雜湊，全部要等於 WP1 的紀錄。
+- **3.20 WP2 先核對是不是同一份資料。** 每一檔從同一世代重算 ATR14，和 WP1、D1 存的每一個股票日逐值相同才貼標籤，否則停止。
+- **3.21 計數關掉的不貼標籤。** 未知過高、不可比、筆數不足（兩側都看；I 族看四格）、I 族條件未知超過 10%，這四種在貼標籤前就用 WP1、D1 的計數和 `events.parquet` 判定。關掉的配對先從表裡拿掉：不貼標籤、不進第一步，只留 `p = 1` 的占位和全部原因。和主比較共用配對的 I 項（電子、大盤多頭）關掉時，主配對照留。事件列全部保留，因為條件未知率的分母是冷卻後的全部事件。
+    - P1 或 P2 本身有任何一個 `stop_before_wp2` 旗標不是 `false`，或重看計數後有任何一條不過，整個程式在讀價格前就停（V2、V4、V5）。
+    - 照 WP1 的真實計數，會關掉的剛好四項：A3、S8 × P2、頭上有壓力 × P1（不可比，也不足筆數）、大盤多頭 × P1。
+- **3.22 失效與單筆用 P1、P2 配到對照的事件**，和主結果的事件側是同一批。配不到的不進主比較，也不進 V7。
+- **3.23 關掉的主比較也不描述。** P1 或 P2 因未知或不可比關掉時，它的到達天數、後續報酬、失效與單筆都不報，只報第一步的分母與未知率。
+- **3.24 頭條旁的兩種警告**（mission V5，v1.2）。`headline` 的 `warnings` 不管頭條是哪一種都會列：`flip` 附主結果和那一項的判定、筆數、Δ、區間、p；`undeterminable` 附原因（未知超過 10%、不可比、筆數不足、區間無法可靠估計、估計算不出來）。有正面句子時，句尾只加**自己那一種型態**的警告。主比較判定不了時只列那一筆，敏感度不能代替它。
+- **3.25 查證紀錄看內容。** 解鎖另一種型態時，除了連結，還核對紀錄寫的世代、第一步的 SHA-256、超過與沒超過的是哪一個、原因、四個共同來源各查了什麼，而且紀錄要已合併。
+- **3.26 試跑的打分用亂數假結果。** `pretend` 用真的事件與配對、亂數的結果，不讀價格，只用來確認跑得完與估時間。
+- **3.27 試跑沒過，全市場跑不了。** `probe` 每一步都過了才寫 `probe_passed.json`。`first-step` 在讀任何價格之前核對它：世代、六個檔的 SHA-256、審過的執行程式 commit、`research_core` 的內容、20 檔、1 與 4 個 worker 逐值相同、每一項比較都試算過。缺少或不是同一版就停。
 
 ## 4. 一種型態未知超過 10% 時（已定案）
 
@@ -80,4 +94,4 @@ WP1 只能用「否」的函式。WP2 的執行程式和手冊另開 PR，等 WP
 | 查證紀錄經審查同意無關 | 判定不了，p = 1；敏感度也不算     | 照算，Holm 仍是 2 項     |
 | 原因是兩者共同的       | 判定不了                          | 不解鎖，回報             |
 
-程式是 `lei_bottom_outcomes_v1.may_compare(step, name, independence_record)`：`independence_record` 要是本專案 PR 或 issue 的留言連結，沒有就一律不開。A 族與 O20 只看自己的門檻；OMA 用主比較的配對，跟著主比較。WP2 的執行程式必須先問它，再呼叫 `evaluate`。
+程式是 `lei_bottom_outcomes_v1.may_compare(step, name, independence_record)`：`independence_record` 要是本專案 PR 或 issue 的留言連結，沒有就一律不開。A 族與 O20 只看自己的門檻；OMA 用主比較的配對，跟著主比較。WP2 的執行程式先問它，再呼叫 `evaluate`；連結來自 3.25 核對過的紀錄。

@@ -48,6 +48,9 @@ COUNTS_RECEIPTS = {
     WP1_RECORD: ("lei-bottom.v1/wp1-counts (full)", ("events", "status", "pairs")),
     D1_RECORD: ("lei-bottom.v1/d1-leg-only-counts", ("d1_events", "d1_status", "d1_pairs")),
 }
+FIRST_STEP = f"tasks/{TASK_ID}/wp2/first_step.json"  # committed before any difference is computed
+UNKNOWN_REVIEW = f"tasks/{TASK_ID}/wp2-unknown-review.md"  # only when a main comparison is over the unknown limit
+CHECKED = ("source", "generation", "eligibility", "matching")
 REGISTRY = "docs/en/research-registry.json"
 EXPOSURE_ID = "lei-bottom-patterns-wp2-exposure"
 EXPOSURE_WINDOW = {"start": "2011-01-03", "end": "2026-10-12"}
@@ -133,6 +136,48 @@ def recorded_sha256(name: str, generation: str, root: Path = REPO_ROOT) -> dict[
     if missing := [table for table in tables if table not in results]:
         raise SystemExit(f"{name} records no {missing}")
     return {f"{key}.{'parquet' if key in tables else 'json'}": str(row["sha256"]) for key, row in results.items()}
+
+
+def require_committed(name: str, root: Path = REPO_ROOT) -> Path:
+    """A file of this checkout that is part of HEAD exactly as it stands on disk."""
+    if not _git(root, "ls-tree", "HEAD", "--", name):
+        raise SystemExit(f"commit {name} first")
+    if _git(root, "status", "--porcelain", "--", name):
+        raise SystemExit(f"{name} differs from the committed one")
+    return root / name
+
+
+def tree_id(folder: str, root: Path = REPO_ROOT) -> str:
+    """The git tree of `folder` in HEAD: equal exactly when every committed file in it is."""
+    return _git(root, "rev-parse", f"HEAD:{folder}")
+
+
+def independence_link(record: Path, *, generation: str, first_step_sha256: str, stopped: Sequence[str]) -> str:
+    """The review link of the finding that unlocks the comparison that is not over the unknown limit (V5).
+
+    The caller has checked that `record` is merged. Its front matter must be about this very first step, name the
+    comparison that stays closed and the one it unlocks, give the cause, and say for each of the four shared
+    places (`CHECKED`) what was looked at; a link alone unlocks nothing.
+    """
+    text = record.read_text(encoding="utf-8")
+    front = yaml.safe_load(text.split("---", 2)[1]) if text.startswith("---") else None
+    if not isinstance(front, dict):
+        raise SystemExit(f"{record.name}: no front matter")
+    unlocked = sorted({"P1", "P2"} - set(stopped))
+    want = {"generation": generation, "first_step_sha256": first_step_sha256, "over_limit": sorted(stopped), "unaffected": unlocked}
+    if wrong := [key for key, value in want.items() if front.get(key) != value]:
+        raise SystemExit(f"{record.name}: {wrong} are not this first step's")
+    if not unlocked:
+        raise SystemExit(f"{record.name}: both main comparisons are over the limit, so there is nothing to unlock")
+    checked = front.get("checked")
+    if absent := [name for name in CHECKED if not isinstance(checked, dict) or not str(checked.get(name) or "").strip()]:
+        raise SystemExit(f"{record.name}: says nothing on {absent}")
+    if not str(front.get("cause") or "").strip():
+        raise SystemExit(f"{record.name}: no cause")
+    link = str(front.get("review") or "")
+    if not CONFIRMATION_LINK.fullmatch(link):
+        raise SystemExit(f"{record.name}: no link to the review that agreed")
+    return link
 
 
 @dataclass(frozen=True)
