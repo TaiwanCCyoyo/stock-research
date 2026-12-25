@@ -5,7 +5,7 @@ One-off runner (steps in `wp2-runbook.md`; logic in `research_core/lei_bottom_wp
 - `check`: what must be merged and present; reads no price;
 - `exposure`: prints the registry event to commit before anything else, with the SHA-256 of every input;
 - `probe`: 20 stocks labelled with 1 and 4 workers (identical files), and the whole scoring rehearsed on random
-  outcomes. Reports times only;
+  outcomes. Reports times only, and leaves the record that `first-step` asks for;
 - `first-step`: labels every stock-day of the comparisons the counts left open once, and reports denominators and unknown rates only;
 - `compare`: P1 and P2 together with every registered family, from the saved labels. Needs the committed
   `wp2/first_step.json`; when a main comparison is over 10% unknown it also needs the merged `wp2-unknown-review.md`.
@@ -14,7 +14,8 @@ Usage (`--wp1` and `--d1` are the two full output folders):
     PYTHONPATH=. uv run python tasks/20261223-lei-bottom-patterns/wp2_run.py check --wp1 <folder> --d1 <folder>
     PYTHONPATH=. uv run python tasks/20261223-lei-bottom-patterns/wp2_run.py exposure --wp1 <folder> --d1 <folder>
     PYTHONPATH=. uv run python tasks/20261223-lei-bottom-patterns/wp2_run.py probe --wp1 <folder> --d1 <folder> --out <new folder>
-    PYTHONPATH=. uv run python tasks/20261223-lei-bottom-patterns/wp2_run.py first-step --wp1 <folder> --d1 <folder> --out <new folder> --workers N
+    PYTHONPATH=. uv run python tasks/20261223-lei-bottom-patterns/wp2_run.py first-step --wp1 <folder> --d1 <folder> --probe <probe folder> \
+        --out <new folder> --workers N
     PYTHONPATH=. uv run python tasks/20261223-lei-bottom-patterns/wp2_run.py compare --wp1 <folder> --d1 <folder> --first <first-step folder> \
         --out <new folder> --workers N
 """
@@ -55,6 +56,7 @@ CAL = mo.pr17_calendar()
 BENCHMARK = "0050"
 FILES = (".labels.parquet", ".events.parquet")  # both must exist for a stock to count as done
 PROBE_WORKERS = (1, 4)
+PROBE_RECORD = "probe_passed.json"
 PROBE_ROUNDS = (2, 22)  # two sizes, so the time per round is separated from the set-up
 
 Bench = tuple[np.ndarray, np.ndarray]
@@ -101,9 +103,10 @@ def _setup(args: argparse.Namespace) -> Setup:
         wp2.Tables(*(pd.read_parquet(saved[f"{name}.parquet"]) for name in names)),
         wp2.Tables(*(pd.read_parquet(d1[f"d1_{name}.parquet"][0]) for name in names)),
     )
-    prior = wp2.prior_gates(*(json.loads(path.read_text(encoding="utf-8"))["counts"] for path in (saved["summary.json"], d1["summary.json"][0])))
-    if closed := {name: reasons for name in wp2.MAIN if (reasons := wp2.closed_by_counts(prior, name))}:
-        raise SystemExit(f"the counts already closed a main comparison: {closed}; stop and report before any outcome (mission V2)")
+    counts = [json.loads(path.read_text(encoding="utf-8"))["counts"] for path in (saved["summary.json"], d1["summary.json"][0])]
+    prior = wp2.prior_gates(counts[0], counts[1], tables.events)
+    if stops := wp2.main_stops(counts[0], prior):
+        raise SystemExit(f"the counts already stop a main comparison: {stops}; report before any outcome (mission V2, V4, V5)")
     prices = {saved[f"{name}.parquet"]: io.WP1_SHA256[f"{name}.parquet"] for name in names} | dict(d1[f"d1_{name}.parquet"] for name in names)
     industries = json.loads(saved["industries.json"].read_text(encoding="utf-8"))
     return Setup(evidence, code_identity(sources=[SCRIPT]), sorted(mo.pr17_codes()), wp2.open_tables(tables, prior), prior, prices, industries)
@@ -190,6 +193,17 @@ def run_exposure(args: argparse.Namespace) -> dict[str, Any]:
     return exposure_event(_setup(args), datetime.now().date().isoformat())
 
 
+def _probe_identity(s: Setup, permit: study.OutcomePermit) -> dict[str, Any]:
+    """What a probe is valid for: the inputs, the reviewed runner and the exact `research_core` it ran with."""
+    return {
+        "definition": f"{wp2.DEFINITION_ID} (probe)",
+        "generation": io.GENERATION,
+        "inputs_sha256": {path.name: digest for path, digest in s.price_files.items()},
+        "runner_commit": permit.runner_commit,
+        "research_core_tree": study.tree_id("research_core"),
+    }
+
+
 def rehearse(s: Setup) -> dict[str, Any]:
     """The whole scoring on random outcomes: proves that it runs on the real tables and says how long 2,000 rounds take."""
     before = time.perf_counter()
@@ -229,16 +243,42 @@ def run_probe(args: argparse.Namespace) -> dict[str, Any]:
                 assert_frame_equal(
                     pd.read_parquet(run.path / f"workers-{PROBE_WORKERS[0]}" / name), pd.read_parquet(directory / name), check_exact=True, obj=name
                 )
-            tried.append({"workers": workers, "wall_seconds": wall, "extrapolated_full_wall_seconds": wall * len(s.codes) / len(codes)})
+            tried.append({
+                "workers": workers,
+                "identical_to_serial": True,
+                "wall_seconds": wall,
+                "extrapolated_full_wall_seconds": wall * len(s.codes) / len(codes),
+            })
         run.mark("complete")
-    summary = {"prerequisites": s.evidence, "generation": io.GENERATION, "codes": codes, "labels": tried, "scoring": rehearsal, "reports": "times only"}
-    study.write_json(out / "summary.json", summary)
+    passed = {**_probe_identity(s, permit), "codes": codes, "labels": tried, "scoring": rehearsal, "reports": "times only"}
+    study.write_json(out / PROBE_RECORD, passed)  # written last: it exists only when every step above went through
     return {"labels": tried, "scoring_seconds_one_worker": rehearsal["full_seconds_one_worker"], "out": str(out)}
+
+
+def require_probe(s: Setup, permit: study.OutcomePermit, folder: Path) -> str:
+    """SHA-256 of the record of a finished probe on these inputs and this code; reads no price."""
+    path = folder / PROBE_RECORD
+    if not path.is_file():
+        raise SystemExit(f"no {PROBE_RECORD} in {folder}: run the probe first, and go on only when it passes")
+    record = json.loads(path.read_text(encoding="utf-8"))
+    if wrong := [key for key, value in _probe_identity(s, permit).items() if record.get(key) != value]:
+        raise SystemExit(f"{path.name}: {wrong} are not this run's; run the probe again")
+    labels, seconds = record.get("labels", []), record.get("scoring", {}).get("full_seconds", {})
+    if (
+        record.get("codes") != list(representative_codes(s.codes))
+        or [row.get("workers") for row in labels] != list(PROBE_WORKERS)
+        or not all(row.get("identical_to_serial") is True for row in labels)
+        or set(seconds) != set(wp2.JOBS)
+        or not all(isinstance(value, (int, float)) for value in seconds.values())
+    ):
+        raise SystemExit(f"{path.name}: the probe did not finish all its checks")
+    return file_digest(path)
 
 
 def run_first_step(args: argparse.Namespace) -> dict[str, Any]:
     s = _setup(args)
     permit = study.open_outcomes(io.GENERATION, list(s.price_files))
+    probe = require_probe(s, permit, args.probe)  # before any price is read
     out = io.prepare_out(args.out)
     identity = _identity(s, s.codes)
     key = shared_run.identity_key(identity)
@@ -271,6 +311,7 @@ def run_first_step(args: argparse.Namespace) -> dict[str, Any]:
             "definition": wp2.DEFINITION_ID,
             "generation": io.GENERATION,
             "exposure": permit.exposure_id,
+            "probe_sha256": probe,
             "stock_days": wanted,
             "closed_by_counts": closed_by_counts(s),
             "inputs_sha256": {path.name: digest for path, digest in s.price_files.items()},
@@ -347,6 +388,7 @@ def main() -> None:
         if name in ("first-step", "compare"):
             p.add_argument("--workers", type=int, required=True)
         if name == "first-step":
+            p.add_argument("--probe", type=Path, required=True, help="the probe output folder; its record must be about these inputs and this code")
             p.add_argument("--resume-run", default=None, help="a first-step run with the same identity")
         if name == "compare":
             p.add_argument("--first", type=Path, required=True, help="the first-step output folder")

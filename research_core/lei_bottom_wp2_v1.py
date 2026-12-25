@@ -82,24 +82,41 @@ def combine(saved: Tables, leg_only: Tables) -> Tables:
 
 @dataclass(frozen=True)
 class Prior:
-    """What the counts said about one matching or I-family cell: V2's comparability, whether shape and inputs passed V5,
-    and (used for D1 only) whether V4's minimum was reached."""
+    """What the counts said about one matching or I-family cell, before any outcome."""
 
-    comparability: str
-    known: bool
-    enough: bool = True
+    comparability: str  # V2
+    known: bool  # shape and inputs of its comparison are within V5's 10%
+    enough: bool = True  # both sides, and both halves, reach V4's minimum for WP1
+    condition: bool = True  # I family: the condition itself is unknown on at most 10% of the pattern's events
 
 
-def prior_gates(wp1_counts: Mapping[str, Any], d1_counts: Mapping[str, Any]) -> dict[str, Prior]:
-    """The answers WP1 and D1 gave before any outcome, by the names `may_compare` uses."""
+def prior_gates(wp1_counts: Mapping[str, Any], d1_counts: Mapping[str, Any], events: pd.DataFrame) -> dict[str, Prior]:
+    """The answers WP1, D1 and WP1's events gave before any outcome, by the names `may_compare` uses."""
+
+    def enough(record: Mapping[str, Any]) -> bool:
+        return bool(record["event"]["enough"] and record["control"]["enough"])
+
     passed = {name: not wp1_counts["unknown"][name]["over_limit"] for name in wp1.COMPARISONS}
-    out = {m.name: Prior(wp1_counts["matchings"][m.name]["comparability"], passed[m.comparison]) for m in wp1.matchings()}
+    quality = wp1_counts["matchings"]
+    out = {m.name: Prior(quality[m.name]["comparability"], passed[m.comparison], enough(quality[m.name])) for m in wp1.matchings()}
+    conditions = outcomes.condition_gates(events)
     for item in I_FAMILY:
         for value in (1, 0):
-            out[f"{item}={value}"] = Prior(wp1_counts["conditions"][item][str(value)]["comparability"], passed[item.partition(":")[2]])
-    quality = d1_counts["matching"]
-    enough = bool(quality["event"]["enough"] and quality["control"]["enough"])
-    out[LEG_ONLY] = Prior(quality["comparability"], not d1_counts["unknown"]["over_limit"], enough)
+            cell = wp1_counts["conditions"][item][str(value)]
+            out[f"{item}={value}"] = Prior(cell["comparability"], passed[item.partition(":")[2]], enough(cell), bool(conditions[item]["passes"]))
+    d1 = d1_counts["matching"]
+    out[LEG_ONLY] = Prior(d1["comparability"], not d1_counts["unknown"]["over_limit"], enough(d1))
+    return out
+
+
+def main_stops(wp1_counts: Mapping[str, Any], prior: Mapping[str, Prior]) -> dict[str, list[str]]:
+    """Why a main comparison may not go on to WP2: WP1's own stop flags, and the same facts read again. Empty when both are clear."""
+    out = {}
+    for name in MAIN:
+        flags = wp1_counts["stop_before_wp2"][name]
+        reasons = [*(f"stop_before_wp2.{key}" for key, up in flags.items() if up is not False), *closed_by_counts(prior, name)]
+        if reasons or not flags:
+            out[name] = reasons or ["stop_before_wp2 is empty"]
     return out
 
 
@@ -110,8 +127,8 @@ def closed_by_counts(prior: Mapping[str, Prior], name: str) -> list[str]:
         gates = [prior[f"{name}={value}"] for value in (1, 0)]
     else:
         gates = [prior[main if prefix in ("O20", "OMA", "describe") else name]]
-    reasons = sc.closed_reasons([g.comparability for g in gates], [g.known for g in gates])
-    return [*reasons, *(["below_minimum"] if name == LEG_ONLY and not gates[0].enough else [])]
+    reasons = sc.closed_reasons([g.comparability for g in gates], [g.known for g in gates], all(g.condition for g in gates))
+    return [*reasons, *([] if all(g.enough for g in gates) else ["below_minimum"])]
 
 
 def open_matchings(prior: Mapping[str, Prior]) -> tuple[str, ...]:
@@ -306,7 +323,9 @@ def describe_main(x: Inputs, main: str, rounds: int) -> dict[str, Any]:
         return {"closed": ["unknown_over_limit"]}
     events, pairs = _attached(x, main)
     weight = pairs["weight"].to_numpy(dtype=np.float64)
-    out: dict[str, Any] = {"event": _side(events, np.ones(len(events))), "control": _side(pairs, weight)}
+    flow = x.tables.status.loc[x.tables.status["matching"].eq(main), "status"].value_counts()
+    out: dict[str, Any] = {"events_by_matching_status": {str(k): int(v) for k, v in flow.items()}}  # everything below is about the matched ones only
+    out |= {"event": _side(events, np.ones(len(events))), "control": _side(pairs, weight)}
     # OMA apart for closes above and below the quarter line: below it the first day can already count as down
     above = events["sma60_gap"].ge(0)
     out["oma_by_quarter_line"] = {

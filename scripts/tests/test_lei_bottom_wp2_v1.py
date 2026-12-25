@@ -62,13 +62,14 @@ class World:
         self.tables = wp2.combine(self.saved, self.leg_only)
         self.wp1_counts = wp1.summarize(ranked, events, status, pairs, tallies, counts.CAL)
         self.d1_counts = leg_only.summarize(pooled, events, d1_tallies)
-        self.open = {name: wp2.Prior("comparable", True) for name in wp2.prior_gates(self.wp1_counts, self.d1_counts)}
+        self.open = {name: wp2.Prior("comparable", True) for name in wp2.prior_gates(self.wp1_counts, self.d1_counts, events)}
 
     @classmethod
     def balanced(cls, value: Any) -> Any:
-        """The counts with every pair set called comparable: 24 stocks cannot balance five inputs."""
+        """The counts as a full-size study would give them: 24 stocks cannot balance five inputs or reach V4's minimum."""
+        clear = {"comparability": "comparable", "enough": True, "unknown_over_10pct": False, "not_comparable": False, "below_minimum": False}
         if isinstance(value, dict):
-            return {str(k): "comparable" if k == "comparability" else cls.balanced(v) for k, v in value.items()}
+            return {str(k): clear[k] if k in clear else cls.balanced(v) for k, v in value.items()}
         return value
 
 
@@ -157,20 +158,78 @@ def test_failure_and_trade_of_hand_made_bars() -> None:
 
 
 def test_the_counts_close_their_own_comparisons_before_any_outcome(world: World) -> None:
-    wp1_counts = json.loads(json.dumps(world.wp1_counts, default=str))
+    wp1_counts = world.balanced(world.wp1_counts)
     wp1_counts["unknown"]["A3"]["over_limit"] = ["event_shape"]
-    for name in ("P1", "P2", "A3"):
-        wp1_counts["matchings"][name]["comparability"] = "comparable"
     wp1_counts["matchings"]["S8:P2"]["comparability"] = "not_comparable"
+    wp1_counts["matchings"]["A1"]["control"]["enough"] = False
     wp1_counts["conditions"]["resistance:P1"]["1"]["comparability"] = "not_comparable"
-    prior = wp2.prior_gates(wp1_counts, world.d1_counts)
-    assert not prior["A3"].known and prior["A1"].known
-    assert prior["S8:P2"].comparability == "not_comparable" and prior["resistance:P1=1"].comparability == "not_comparable"
-    x = wp2.pretend(world.tables, {**world.open, **{n: prior[n] for n in ("A3", "S8:P2", "resistance:P1=1")}}, counts.N)
-    assert wp2.score(x, "A3", 5)["closed"] == ["unknown_over_limit"]
-    assert wp2.score(x, "S8:P2", 5) == {"determinable": False, "enough_rounds": False, "p": 1.0, "closed": ["not_comparable"]}
-    assert wp2.score(x, "resistance:P1", 5)["closed"] == ["not_comparable"]
-    assert "closed" not in wp2.score(x, "S8:P1", 5)
+    wp1_counts["conditions"]["resistance:P1"]["1"]["event"]["enough"] = False
+    wp1_counts["conditions"]["electronics:P2"]["0"]["event"]["enough"] = False
+    prior = wp2.prior_gates(wp1_counts, world.balanced(world.d1_counts), world.tables.events)
+    x = wp2.pretend(world.tables, prior, counts.N)
+    for name, reasons in {
+        "A3": ["unknown_over_limit"],
+        "S8:P2": ["not_comparable"],
+        "A1": ["below_minimum"],
+        "resistance:P1": ["not_comparable", "below_minimum"],
+        "electronics:P2": ["below_minimum"],
+    }.items():
+        assert wp2.closed_by_counts(prior, name) == reasons
+        assert wp2.score(x, name, 5) == {"determinable": False, "enough_rounds": False, "p": 1.0, "closed": reasons}
+    assert "closed" not in wp2.score(x, "S8:P1", 5) and "closed" not in wp2.score(x, "P2", 5)["main"]
+    assert not {"A3", "S8:P2", "A1", "resistance:P1"} & {*x.tables.pairs["matching"], *x.step["gates"]} and "P2" in set(x.tables.pairs["matching"])
+
+
+def test_the_merged_wp1_counts_let_both_main_comparisons_on_and_close_the_known_items(world: World) -> None:
+    """The real, committed WP1 summary (counts only), with a table that has its numbers of events and unknown conditions."""
+    real = json.loads((REPO / study.WP1_RECORD).with_name("summary.json").read_text(encoding="utf-8"))["counts"]
+    parts = []
+    for main in wp2.MAIN:
+        n = real["matchings"][main]["events_after_cooldown"]
+        columns = {c: np.r_[np.full(k := real["conditions"][f"{c}:{main}"]["unknown"], -1), np.zeros(n - k, dtype=int)] for c in outcomes.CELL_CONDITIONS}
+        parts.append(pd.DataFrame({"comparison": main, "year": 2020, **columns}))
+    prior = wp2.prior_gates(real, world.balanced(world.d1_counts), pd.concat(parts, ignore_index=True))
+    assert wp2.main_stops(real, prior) == {}
+    assert {name: reasons for name in wp2.JOBS if (reasons := wp2.closed_by_counts(prior, name))} == {
+        "A3": ["unknown_over_limit"],
+        "S8:P2": ["not_comparable"],
+        "resistance:P1": ["not_comparable", "below_minimum"],
+        "market_up:P1": ["condition_unknown_over_limit"],
+    }
+
+
+def test_a_main_comparison_stops_on_any_flag_or_side_the_counts_reported(world: World) -> None:
+    def stops(**change: Any) -> dict[str, list[str]]:
+        found = world.balanced(world.wp1_counts)
+        found["stop_before_wp2"]["P2"] |= change.get("flags", {})
+        for side in change.get("small", ()):
+            found["matchings"]["P2"][side]["enough"] = False
+        return wp2.main_stops(found, wp2.prior_gates(found, world.balanced(world.d1_counts), world.tables.events))
+
+    assert stops() == {}
+    for flag in ("unknown_over_10pct", "not_comparable", "below_minimum"):
+        assert stops(flags={flag: True}) == {"P2": [f"stop_before_wp2.{flag}"]}
+    for side in ("event", "control"):  # the flag alone is not trusted either
+        assert stops(small=(side,)) == {"P2": ["below_minimum"]}
+    assert stops(flags={"below_minimum": None}) == {"P2": ["stop_before_wp2.below_minimum"]}
+
+
+def test_an_unknown_condition_closes_its_own_pairs_before_labels_and_keeps_every_event(world: World) -> None:
+    """Over 10% unknown: the item's own controls get no label; the shared main pairs and the raw denominator stay."""
+    events = world.tables.events.copy()
+    own = events.index[events["comparison"].eq("P1")]
+    events.loc[own[: len(own) // 5 + 1], ["support", "market_up"]] = -1
+    tables = world.tables._replace(events=events)
+    prior = wp2.prior_gates(world.balanced(world.wp1_counts), world.balanced(world.d1_counts), events)
+    for item in ("support:P1", "market_up:P1"):
+        assert wp2.closed_by_counts(prior, item) == ["condition_unknown_over_limit"]
+    left = wp2.open_tables(tables, prior)
+    assert "support:P1" in set(tables.pairs["matching"]) and "support:P1" not in set(left.pairs["matching"])
+    assert left.pairs["matching"].eq("P1").sum() == tables.pairs["matching"].eq("P1").sum() > 0
+    pd.testing.assert_frame_equal(left.events, events)
+    x = wp2.pretend(tables, prior, counts.N)
+    assert x.step["conditions"]["support:P1"]["events"] == len(own) and not x.step["conditions"]["support:P1"]["passes"]
+    assert "closed" not in wp2.score(x, "P1", 5)["main"] and wp2.score(x, "market_up:P1", 5)["p"] == 1.0
 
 
 def test_what_the_counts_closed_is_never_labelled(stocks: dict[str, pd.DataFrame], world: World) -> None:
@@ -278,6 +337,11 @@ def test_descriptions_cover_both_sides_and_the_event_side(stocks: dict[str, pd.D
             assert sum(record[name]["raw_shares"].values()) == pytest.approx(1)
             assert set(record[name]["sessions_to_line"]) == {"up", "down"} and set(record[name]["later_return"]) == {"20", "60", "120"}
         assert sum(record["trades"]["all"]["flow"].values()) == record["trades"]["all"]["events"]
+        flow = record["events_by_matching_status"]
+        assert flow["matched"] == record["trades"]["all"]["events"]
+    extra = pd.DataFrame([{"matching": "P1", "event_id": -1, "status": "unmatched", "in_caliper": 2}])
+    more = x._replace(tables=world.tables._replace(status=pd.concat([world.tables.status, extra], ignore_index=True)))
+    assert wp2.score(more, "describe:P1", 5)["events_by_matching_status"]["unmatched"] == 1  # said, though not described
     assert "prior_length_groups" in two_b and "prior_length_groups" not in w
     assert len(two_b["failure"]) == 4 and len(w["failure"]) == 10
     quarter = w["oma_by_quarter_line"]
@@ -418,6 +482,7 @@ def runner(stocks: dict[str, pd.DataFrame], world: World, tmp_path: Path, monkey
         (module.study, "open_outcomes", opened),
         (module.study, "recorded_sha256", lambda record, generation: recorded[record]),
         (module.study, "require_committed", lambda name: root / name),
+        (module.study, "tree_id", lambda folder: f"tree of {folder}"),
         (module.shared_run, "require_held", lambda *_: None),
         (module.shared_run, "code_identity", lambda: {"dirty": False, "commit": "abc"}),
         (module.scoring, "ROUNDS", ROUNDS),
@@ -445,15 +510,15 @@ def test_the_runner_goes_from_exposure_to_first_step_to_comparison(runner: Any, 
     assert (event["id"], event["window"], event["source"]) == (study.EXPOSURE_ID, study.EXPOSURE_WINDOW, study.MISSION)
     t.registry.append(event)
     runner.run_probe(Namespace(**base, out=tmp_path / "probe"))
-    probe = (tmp_path / "probe" / "summary.json").read_text(encoding="utf-8")
+    probe = (tmp_path / "probe" / runner.PROBE_RECORD).read_text(encoding="utf-8")
     assert not [word for word in OUTCOME_WORDS if f'"{word}"' in probe] and set(json.loads(probe)["scoring"]["full_seconds"]) == set(wp2.JOBS)
 
-    answer = runner.run_first_step(Namespace(**base, out=tmp_path / "first", workers=1, resume_run=None))
+    answer = runner.run_first_step(Namespace(**base, probe=tmp_path / "probe", out=tmp_path / "first", workers=1, resume_run=None))
     assert answer["stop"] == []
     text = (tmp_path / "first" / "first_step.json").read_text(encoding="utf-8")
     assert not [word for word in (*OUTCOME_WORDS, "up", "down", "undecided") if f'"{word}"' in text]
     (tmp_path / "scratch" / "first" / "stocks" / f"{counts.CODES[2]}.events.parquet").unlink()
-    runner.run_first_step(Namespace(**base, out=tmp_path / "again", workers=1, resume_run="first"))
+    runner.run_first_step(Namespace(**base, probe=tmp_path / "probe", out=tmp_path / "again", workers=1, resume_run="first"))
     for name in ("labels.parquet", "event_side.parquet", "first_step.json"):
         assert (tmp_path / "again" / name).read_bytes() == (tmp_path / "first" / name).read_bytes()
 
@@ -474,10 +539,54 @@ def test_the_runner_goes_from_exposure_to_first_step_to_comparison(runner: Any, 
         runner.run_compare(Namespace(**{**vars(compare), "out": tmp_path / "other"}))
 
 
-def test_the_runner_stops_when_the_counts_closed_a_main_comparison(runner: Any, world: World, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(runner.wp2, "prior_gates", lambda *_: {**world.open, "P2": wp2.Prior("not_comparable", True)})
-    with pytest.raises(SystemExit, match="closed a main comparison"):
-        runner.run_check(Namespace(wp1=runner.test.saved, d1=runner.test.d1))
+def test_the_runner_reads_no_price_when_a_main_sample_is_too_small(runner: Any, world: World, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    t = runner.test
+    small = world.balanced(world.wp1_counts)
+    small["matchings"]["P2"]["event"]["enough"] = False
+    small["stop_before_wp2"]["P2"]["below_minimum"] = True
+    study.write_json(t.saved / "summary.json", {"counts": small})
+    monkeypatch.setitem(runner.io.WP1_SHA256, "summary.json", runner.file_digest(t.saved / "summary.json"))
+    monkeypatch.setattr(runner.io, "read_basis", lambda *_: pytest.fail("a price was read"))
+    monkeypatch.setattr(runner.study, "open_outcomes", lambda *_: pytest.fail("a permit was asked for"))
+    args = Namespace(wp1=t.saved, d1=t.d1, probe=tmp_path, first=tmp_path, out=tmp_path / "out", workers=1, resume_run=None)
+    for mode in runner.MODES.values():
+        with pytest.raises(SystemExit, match="P2.*below_minimum"):
+            mode(args)
+    assert not (tmp_path / "out").exists()
+
+
+def test_the_first_step_needs_a_finished_probe_of_these_inputs_and_this_code(runner: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    base = {"wp1": runner.test.saved, "d1": runner.test.d1}
+    runner.test.registry.append(runner.run_exposure(Namespace(**base)))
+    probe = tmp_path / "probe"
+    runner.run_probe(Namespace(**base, out=probe))
+    path = probe / runner.PROBE_RECORD
+    good = json.loads(path.read_text(encoding="utf-8"))
+    monkeypatch.setattr(runner.io, "read_basis", lambda *_: pytest.fail("a price was read"))
+
+    def first(folder: Path = probe) -> None:
+        runner.run_first_step(Namespace(**base, probe=folder, out=tmp_path / "first", workers=1, resume_run=None))
+
+    with pytest.raises(SystemExit, match="run the probe first"):
+        first(tmp_path)
+    for key in ("definition", "generation", "inputs_sha256", "runner_commit", "research_core_tree"):
+        path.write_text(json.dumps({**good, key: "another"}), encoding="utf-8")
+        with pytest.raises(SystemExit, match=key):
+            first()
+    row = good["labels"][0]
+    unfinished = (
+        {"codes": good["codes"][:2]},
+        {"labels": []},
+        {"labels": [row, {**row, "workers": 4}]},  # not the worker counts the probe must compare
+        {"labels": [{**row, "identical_to_serial": False}]},
+        {"scoring": {"full_seconds": {k: v for k, v in good["scoring"]["full_seconds"].items() if k != "P2"}}},
+        {"scoring": {"full_seconds": {**good["scoring"]["full_seconds"], "P1": None}}},
+    )
+    for change in unfinished:
+        path.write_text(json.dumps({**good, **change}), encoding="utf-8")
+        with pytest.raises(SystemExit, match="did not finish"):
+            first()
+    assert not (tmp_path / "first").exists()
 
 
 def test_the_runner_waits_for_the_review_when_a_comparison_is_over_the_limit(runner: Any, tmp_path: Path) -> None:
@@ -485,7 +594,8 @@ def test_the_runner_waits_for_the_review_when_a_comparison_is_over_the_limit(run
     base = {"wp1": t.saved, "d1": t.d1}
     t.registry.append(runner.run_exposure(Namespace(**base)))
     first = tmp_path / "first"
-    runner.run_first_step(Namespace(**base, out=first, workers=1, resume_run=None))
+    runner.run_probe(Namespace(**base, out=tmp_path / "probe"))
+    runner.run_first_step(Namespace(**base, probe=tmp_path / "probe", out=first, workers=1, resume_run=None))
     saved = json.loads((first / "first_step.json").read_text(encoding="utf-8"))
     saved["step"]["stop"] = ["P2"]
     saved["step"]["gates"]["P2"] |= {"passes": False, "stop": True}

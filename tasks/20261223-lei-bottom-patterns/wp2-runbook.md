@@ -38,7 +38,7 @@ PYTHONPATH=. uv run pytest -q scripts/tests/test_lei_bottom_wp2_v1.py scripts/te
 PYTHONPATH=. uv run python tasks/20261223-lei-bottom-patterns/wp2_run.py check --wp1 <研究資料根目錄>/tasks/20261223-lei-bottom-patterns/wp1-full --d1 <研究資料根目錄>/tasks/20261223-lei-bottom-patterns/d1-full
 ```
 
-後面每個指令都要帶同樣的 `--wp1`、`--d1`。`check` 不讀價格，只確認上面的前提，並列出六個輸入檔的 SHA-256 和要貼標籤的股票日數。
+後面每個指令都要帶同樣的 `--wp1`、`--d1`。`check` 不讀價格，只確認上面的前提，並列出六個輸入檔的 SHA-256 和要貼標籤的股票日數。P1 或 P2 的計數有任何停止旗標、或筆數不足，這一步就會停。
 
 ## 3. 先登記 exposure（第一個 commit，先於任何結果）
 
@@ -59,19 +59,19 @@ PYTHONPATH=. uv run python tasks/20261223-lei-bottom-patterns/wp2_run.py probe -
 - 先用**亂數假結果**，在真的事件與配對上把全部比較跑一次。這一步不讀價格，用來確認打分程式跑得完，並估 2,000 輪要多久。
 - 再替 20 檔貼標籤，1 個和 4 個 worker 的檔案要逐值相同。
 
-`summary.json` 只有時間，沒有任何漲跌統計。估出來會跨進 18:00 或 20:30 就換時間。
+全部通過才會寫出 `probe_passed.json`，裡面只有輸入身份和時間，沒有任何漲跌統計。第 5 步會核對它；輸入或程式換過就要重跑試跑。估出來會跨進 18:00 或 20:30 就換時間。
 
 **停下來回報，不要進全市場**：`not WP1's inputs`（重算的 ATR14 和 WP1 存的不同，代表讀到的不是同一份資料）、並行結果不同、假結果那一步報錯、任何一檔報錯。
 
 ## 5. 第一步：全市場貼標籤，只看未知率
 
-試跑通過才做：
+試跑通過才做（程式會核對 `probe_passed.json`，缺少或不是同一版就停，不會讀價格）：
 
 ```bash
-PYTHONPATH=. uv run python tasks/20261223-lei-bottom-patterns/wp2_run.py first-step --wp1 <同上> --d1 <同上> --out <研究資料根目錄>/tasks/20261223-lei-bottom-patterns/wp2-first --workers 4
+PYTHONPATH=. uv run python tasks/20261223-lei-bottom-patterns/wp2_run.py first-step --wp1 <同上> --d1 <同上> --probe <第 4 步的資料夾> --out <研究資料根目錄>/tasks/20261223-lei-bottom-patterns/wp2-first --workers 4
 ```
 
-- 比較用到的股票日，一次算好標籤，存檔並記 SHA-256；之後不再重算。計數時就關掉的（`closed_by_counts`，例如 A3、S8 × P2；D1 筆數不足時也在內）**不貼標籤**，結果完全不碰。
+- 比較用到的股票日，一次算好標籤，存檔並記 SHA-256；之後不再重算。計數時就關掉的（`closed_by_counts`：預期是 A3、S8 × P2、頭上有壓力 × P1；D1 筆數不足時也在內）**不貼標籤**，結果完全不碰。
 - 印出來的只有：哪個主比較超過 10%（`stop`）、哪些門檻沒過、哪些條件沒過。`first_step.json` 只有分母、未知率和原因，沒有先漲、先跌、未決的筆數。
 - 中斷後加 `--resume-run <scratch run 名稱>`，`--out` 給新的空資料夾。
 
@@ -135,7 +135,7 @@ PYTHONPATH=. uv run python tasks/20261223-lei-bottom-patterns/wp2_run.py compare
 4. **頭條旁的警告**（`results.headline.warnings`）全部照抄，沒有正面句子時也要放在總結。「翻面」要附兩邊的判定、筆數、Δ、區間、p，並寫明不等於反向效果；「判定不了」要寫原因，不能寫成翻面或不成立。S8 × P2 計數時就不可比，預期會出現在這裡。接著列 S1–S11 每一項的 Δ、區間、判定；S2、S5、S6、S7 讓判定改變時，也在這裡並列。
 5. **A、O、I 三族**：全部列出，關掉的寫 `closed` 的原因。大盤多頭 × P2 要照 mission V5 寫明只能解釋哪些日期。
 6. **D1**：只寫描述，沒有 p、沒有判定。
-7. **描述**：前段長短、到達天數、20／60／120 日報酬、季線上下的 OMA；失效；單筆（事件流、出場、淨報酬、超額、未結算的兩個敏感度）。寫明這是單筆描述，不是策略獲利；失效參考價是研究代理，不是老雷的停損。
+7. **描述**：前段長短、到達天數、20／60／120 日報酬、季線上下的 OMA；失效；單筆（事件流、出場、淨報酬、超額、未結算的兩個敏感度）。寫明這是單筆描述，不是策略獲利；失效與單筆只看**配到對照的事件**，要列出排除的筆數（`events_by_matching_status`），並寫明是有條件的樣本，不是全部訊號的損益；失效參考價是研究代理，不是老雷的停損。
 8. **限制**：mission 列的那些（歷史期間都被看過、產業用現在的分類、停牌認不出來、規模沒有控制、下市與母體不完整）。
 
 有任何具體的資料異常，先在 PR 寫出來問 Jean，不自己排除事件重算。看過結果之後的修改一律是 v2（V9）。

@@ -147,6 +147,11 @@ def require_committed(name: str, root: Path = REPO_ROOT) -> Path:
     return root / name
 
 
+def tree_id(folder: str, root: Path = REPO_ROOT) -> str:
+    """The git tree of `folder` in HEAD: equal exactly when every committed file in it is."""
+    return _git(root, "rev-parse", f"HEAD:{folder}")
+
+
 def independence_link(record: Path, *, generation: str, first_step_sha256: str, stopped: Sequence[str]) -> str:
     """The review link of the finding that unlocks the comparison that is not over the unknown limit (V5).
 
