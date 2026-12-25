@@ -21,12 +21,14 @@ tasks/20261004-feature-discrimination-atlas/publication-v2/** -text
 tasks/20261005-market-context-handoff/market-context-v2/** -text
 tasks/20261005-method-environment-interactions/preregistration/** -text
 tasks/20261010-owner-hhhl-labels/** -text
+tasks/20261223-lei-bottom-patterns/diagnostics/2b-near-misses/** -text
 tasks/20261005-method-environment-interactions/publication-v1/** -text
 tasks/20261005-industry-role-comparison/preregistration/** -text
 tasks/20261005-industry-role-comparison/publication-v1/** -text
 tasks/20261005-industry-role-comparison/publication-v2/** -text
 tasks/20261221-ma-bull-terrain/wp1/** -text
 tasks/20261221-ma-bull-terrain/wp2/** -text
+tasks/20261223-lei-bottom-patterns/wp1/** -text
 # Fixed presentation selections have a byte hash in derived evidence packages.
 tasks/20261004-opportunity-explorer/preview-selections.json text eol=lf
 # Classification receipts bind original source bytes across Windows checkouts.
