@@ -30,6 +30,7 @@ tasks/20261221-ma-bull-terrain/wp1/** -text
 tasks/20261221-ma-bull-terrain/wp2/** -text
 tasks/20261223-lei-bottom-patterns/wp1/** -text
 tasks/20261223-lei-bottom-patterns/d1/** -text
+tasks/20261223-lei-bottom-patterns/d1/** -text
 tasks/20261223-lei-bottom-patterns/wp2/** -text
 # Fixed presentation selections have a byte hash in derived evidence packages.
 tasks/20261004-opportunity-explorer/preview-selections.json text eol=lf
