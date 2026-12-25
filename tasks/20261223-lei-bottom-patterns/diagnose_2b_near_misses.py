@@ -235,7 +235,7 @@ def summarize(
         "generation": generation,
         "price_basis": "reference_factor_adjusted",
         "cutoff": CUTOFF,
-        "code_commit": commit,
+        "code_commit_id": commit,
         "seed": SEED,
         "codes": codes,
         "cooldown_sessions": COOLDOWN,
