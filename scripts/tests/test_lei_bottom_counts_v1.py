@@ -383,7 +383,8 @@ def test_labels_cover_every_pair_once_and_the_first_step_shows_only_unknown_rate
 def _step(**rates: float) -> dict[str, Any]:
     names = ("P1", "P2", "S7:P1", "S7:P2", "A1", "O20:P1", "support:P1=1", "support:P2=1")
     over = {name: rates.get(name.replace(":", "_").replace("=1", ""), 0.03) > 0.10 for name in names}
-    return {"gates": {name: {"passes": not bad, "stop": bad} for name, bad in over.items()}, "stop": [n for n in ("P1", "P2") if over[n]]}
+    conditions = {f"support:{p}": {"passes": True} for p in ("P1", "P2")}
+    return {"gates": {n: {"passes": not bad, "stop": bad} for n, bad in over.items()}, "conditions": conditions, "stop": [n for n in ("P1", "P2") if over[n]]}
 
 
 def test_one_main_comparison_over_the_limit_pauses_all_until_a_reviewed_record() -> None:

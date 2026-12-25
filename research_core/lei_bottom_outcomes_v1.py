@@ -10,6 +10,7 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping, Sequence
 from typing import Any
 
+import numpy as np
 import pandas as pd
 
 from research_core import lei_bottom_scoring_v1 as scoring
@@ -66,15 +67,42 @@ def attach(labels: pd.DataFrame, events: pd.DataFrame, pairs: pd.DataFrame, stat
 
 
 MAIN = ("P1", "P2")
+LEG_ONLY = "D1"  # the descriptive leg-only 2B (V6); it follows P1
 # I family: the condition column and whether it uses the main pairs or its own (`resistance:P1`, ...).
 CELL_CONDITIONS = {"electronics": False, "market_up": False, "resistance": True, "support": True}
+
+
+def condition_gates(events: pd.DataFrame) -> dict[str, Any]:
+    """V5 for the I family: how often the condition itself cannot be judged, per item (`market_up:P1`, ...).
+
+    The denominator is every event of the pattern after the cooldown, before any grouping or exclusion. Over 10%
+    closes that item alone (p = 1, still one of the eight in Holm). Fixed after WP1's unknown counts were seen and
+    before any outcome was read. `events` is WP1's event table; no outcome is used. No event: no rate, nothing passes.
+    """
+    out: dict[str, Any] = {}
+    for condition in CELL_CONDITIONS:
+        for main in MAIN:
+            own = events.loc[events["comparison"].eq(main)]
+            state, year = own[condition].to_numpy(), own["year"].to_numpy()
+            if not np.isin(state, (-1, 0, 1)).all():
+                raise ValueError(f"{condition}: a condition must be 1, 0 or -1")
+            unknown = state == -1
+            rate = float(unknown.sum() / len(own)) if len(own) else float("nan")
+            out[f"{condition}:{main}"] = {
+                "events": len(own),
+                "unknown": int(unknown.sum()),
+                "unknown_rate": rate,
+                "passes": bool(rate <= lei.MAX_UNKNOWN + scoring.EPS),
+                "unknown_by_year": {int(y): int((unknown & (year == y)).sum()) for y in np.unique(year[unknown])},
+            }
+    return out
 
 
 def first_step(labels: pd.DataFrame, events: pd.DataFrame, pairs: pd.DataFrame, status: pd.DataFrame, matchings: Sequence[str]) -> dict[str, Any]:
     """V0 gate 2's only output: unknown rates of every matching, of O20 and of every I-family cell, never how the known ones ended.
 
     `stop` lists the main comparisons over 10%. While it holds a name, `may_compare` closes everything until
-    a reviewed record says the cause does not touch the rest.
+    a reviewed record says the cause does not touch the rest. `conditions` are the I family's own gates.
     """
     gates: dict[str, Any] = {}
     for name in matchings:
@@ -89,7 +117,12 @@ def first_step(labels: pd.DataFrame, events: pd.DataFrame, pairs: pd.DataFrame, 
             for value in (1, 0):
                 cell = kept.loc[kept[condition].eq(value)]
                 gates[f"{item}={value}"] = scoring.unknown_gate(cell, mine.loc[mine["event_id"].isin(cell["event_id"])])
-    return {"definition": DEFINITION_ID, "gates": gates, "stop": [name for name in MAIN if name in gates and gates[name]["stop"]]}
+    return {
+        "definition": DEFINITION_ID,
+        "gates": gates,
+        "conditions": condition_gates(events),
+        "stop": [name for name in MAIN if name in gates and gates[name]["stop"]],
+    }
 
 
 def may_compare(step: Mapping[str, Any], name: str, independence_record: str | None = None) -> bool:
@@ -99,6 +132,8 @@ def may_compare(step: Mapping[str, Any], name: str, independence_record: str | N
       that its cause (source, generation, eligibility, matching) does not touch the rest;
     - the comparison over the limit stays closed whatever the record says, with its S7, S8, S10 and I-family
       items (S1-S6, S9, S11 and OMA use its own pairs, so they ask for its name);
+    - an I-family item whose condition is unknown on over 10% of its pattern's events is closed (`condition_gates`);
+    - the leg-only 2B (D1) follows P1 and its own gate, so it can never stand in for a closed P1;
     - the variants (A family) and O20 follow their own gate only.
     """
     if name not in step["gates"]:
@@ -107,5 +142,9 @@ def may_compare(step: Mapping[str, Any], name: str, independence_record: str | N
         return False
     prefix, _, main = name.partition(":")
     if prefix in ("S7", "S8", "S10", *CELL_CONDITIONS) and not step["gates"][main.partition("=")[0]]["passes"]:
+        return False
+    if prefix in CELL_CONDITIONS and not step["conditions"][name.partition("=")[0]]["passes"]:
+        return False
+    if name == LEG_ONLY and not step["gates"]["P1"]["passes"]:
         return False
     return bool(step["gates"][name]["passes"])

@@ -5,6 +5,7 @@ Mission `tasks/20261223-lei-bottom-patterns/mission.md`, 生效條件, V0 and V1
 - `registration_evidence`: WP1 starts only from a clean checkout that contains the merged registration, with
   the direction draft agreed and both confirmation links present, that contains the merged WP0 program and
   whose branch changed neither `research_core`, the runner nor the registration (so the reviewed code runs).
+- `locked_evidence`: what runs after WP1 (the D1 counts, WP2) also needs the merged definition lock.
 - `open_outcomes`: WP2's labels need an `OutcomePermit`, and only this function gives one: clean checkout,
   the exposure event committed in the registry, WP1's saved files unchanged and the generation still held.
 - `run_jobs`: per-stock jobs in fixed order, serial or a bounded pool.
@@ -34,6 +35,7 @@ HOLD_REASON = "Lei bottom study WP1 and WP2 read this one generation; release af
 MISSION = f"tasks/{TASK_ID}/mission.md"
 DRAFT = f"tasks/{TASK_ID}/direction-draft.md"
 RUNNER = f"tasks/{TASK_ID}/wp1_counts.py"
+LOCK = f"tasks/{TASK_ID}/cards/two-b-definition-lock.md"
 REGISTRY = "docs/en/research-registry.json"
 EXPOSURE_ID = "lei-bottom-patterns-wp2-exposure"
 EXPOSURE_WINDOW = {"start": "2011-01-03", "end": "2026-10-12"}
@@ -90,6 +92,21 @@ def registration_evidence(root: Path = REPO_ROOT, *, fetch: bool = True, merges:
         "program_commit_on_main": program,
         "head": _git(root, "rev-parse", "HEAD"),
     }
+
+
+def locked_evidence(runner: str, root: Path = REPO_ROOT, *, fetch: bool = True, merges: Mapping[int, str] = REGISTRATION_MERGES) -> dict[str, Any]:
+    """`registration_evidence`, plus: the definition lock and `runner` are merged, in HEAD, and unchanged by this branch."""
+    evidence = registration_evidence(root, fetch=fetch, merges=merges)
+    commits = {}
+    for name in (LOCK, runner):
+        if not _git(root, "ls-tree", "origin/main", "--", name):
+            raise SystemExit(f"origin/main has no {name}: its pull request is not merged yet")
+        commits[name] = _git(root, "log", "-1", "--format=%H", "origin/main", "--", name)
+        if not _is_ancestor(root, commits[name]):
+            raise SystemExit(f"HEAD does not contain the merged {name} ({commits[name][:8]}); start from the latest origin/main")
+    if changed := _git(root, "diff", "--name-only", "origin/main...HEAD", "--", LOCK, runner).splitlines():
+        raise SystemExit(f"this branch changed the definition lock or its runner: {changed}")
+    return {**evidence, "definition_lock_commit": commits[LOCK], "runner_commit": commits[runner]}
 
 
 @dataclass(frozen=True)

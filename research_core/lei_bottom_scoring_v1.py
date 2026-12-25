@@ -286,11 +286,21 @@ def unknown_gate(events: pd.DataFrame, pairs: pd.DataFrame) -> dict[str, Any]:
 COMPARABILITY = ("comparable", "limited", "not_comparable")
 
 
-def _closed(comparability: Sequence[str], unknown_passes: Sequence[bool]) -> dict[str, Any] | None:
-    """The answer of a comparison V2 or V5 closes: no estimate, interval or outcome count, only why; p = 1 keeps its Holm place."""
+def _reasons(comparability: Sequence[str], unknown_passes: Sequence[bool], condition_passes: bool = True) -> list[str]:
+    """Why V2 or V5 closes a comparison; empty when it is open."""
     if set(comparability) - set(COMPARABILITY):
         raise ValueError(comparability)
-    reasons = [name for name, bad in (("unknown_over_limit", not all(unknown_passes)), ("not_comparable", "not_comparable" in comparability)) if bad]
+    checks = (
+        ("condition_unknown_over_limit", not condition_passes),
+        ("unknown_over_limit", not all(unknown_passes)),
+        ("not_comparable", "not_comparable" in comparability),
+    )
+    return [name for name, bad in checks if bad]
+
+
+def _closed(comparability: Sequence[str], unknown_passes: Sequence[bool], condition_passes: bool = True) -> dict[str, Any] | None:
+    """The answer of a comparison V2 or V5 closes: no estimate, interval or outcome count, only why; p = 1 keeps its Holm place."""
+    reasons = _reasons(comparability, unknown_passes, condition_passes)
     return {"determinable": False, "enough_rounds": False, "p": 1.0, "closed": reasons} if reasons else None
 
 
@@ -325,6 +335,45 @@ def evaluate(
     }
     if score is not None:
         record["event_share"], record["control_share"] = sides(s, score, *weights(s))
+    return record
+
+
+def describe_only(s: Sample, *, comparability: str, unknown_passes: bool, rounds: int = ROUNDS, seed: int = SEED) -> dict[str, Any]:
+    """D1, the leg-only 2B (V6): the four raw shares, and the difference with its interval on both scores. Nothing to judge.
+
+    There is no p and no verdict on purpose: `judge` and `headline` refuse the record, so it can neither enter a
+    Holm family nor change a main answer. Closed and too small samples say so and show no difference.
+    """
+    reasons = _reasons((comparability,), (unknown_passes,))
+    if reasons:
+        return {"descriptive_only": True, "closed": reasons}
+    counts = minimum(s)
+    record: dict[str, Any] = {
+        "descriptive_only": True,
+        "comparability": comparability,
+        "minimum": counts,
+        "raw_shares": {"event": raw_shares(s.e_kind), "control": raw_shares(s.p_kind, s.p_weight)},
+    }
+    if not _enough(counts):
+        return {**record, "closed": ["below_minimum"]}
+    scores = {"decided": DECIDED, "all_known": ALL_KNOWN}
+
+    def value(score: Score) -> Callable[[_Ints, _Ints], float]:
+        return lambda stock, block: difference(score)(s, *weights(s, stock, block))
+
+    draws = bootstrap(s, {name: value(score) for name, score in scores.items()}, rounds, seed)
+    for name, score in scores.items():
+        interval = mbt.interval_and_p(draws[name], LEVEL)
+        event_share, control_share = sides(s, score, *weights(s))
+        record[name] = {
+            "event_share": event_share,
+            "control_share": control_share,
+            "difference": event_share - control_share,
+            "low": interval.low,
+            "high": interval.high,
+            "valid_rounds": interval.valid,
+            "enough_rounds": interval.enough,
+        }
     return record
 
 
@@ -439,19 +488,28 @@ def main_pair_sensitivities(
 
 
 def interaction(
-    s: Sample, condition: _Bools, *, comparability: Sequence[str], unknown_passes: Sequence[bool], rounds: int = ROUNDS, seed: int = SEED
+    s: Sample,
+    condition: _Bools,
+    *,
+    comparability: Sequence[str],
+    unknown_passes: Sequence[bool],
+    condition_passes: bool,
+    rounds: int = ROUNDS,
+    seed: int = SEED,
 ) -> dict[str, Any]:
     """Difference in differences: the main estimate where the event's condition is 1, minus where it is 0.
 
     `comparability` and `unknown_passes` hold the answers of the two cells (condition 1, then 0), each checked
-    on its own; one closed cell closes the item before anything reads an outcome. The Holm family and the verdict use the p of
+    on its own; one closed cell closes the item before anything reads an outcome. `condition_passes` is the item's
+    answer of `lei_bottom_outcomes_v1.condition_gates`: the condition itself unknown on over 10% of the pattern's
+    events closes the item too. The Holm family and the verdict use the p of
     this difference; the cells' own intervals only describe the cells.
     """
     if len(condition) != len(s.e_kind):
         raise ValueError("one condition per event")
     if len(comparability) != 2 or len(unknown_passes) != 2:
         raise ValueError("comparability and unknown_passes need one answer per cell")
-    closed = _closed(comparability, unknown_passes)
+    closed = _closed(comparability, unknown_passes, condition_passes)
     if closed is not None:
         return closed
     estimator = difference(DECIDED)
