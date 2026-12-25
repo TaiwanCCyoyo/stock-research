@@ -366,11 +366,11 @@ def test_one_closed_cell_closes_an_interaction_before_any_outcome(comparability:
     s = sc.Sample.build(*_tables(HAND))
     for name in ("weights", "bootstrap", "minimum", "difference"):
         monkeypatch.setattr(sc, name, _untouched)
-    item = sc.interaction(s, np.array([True, False, True]), comparability=comparability, unknown_passes=passes)
+    item = sc.interaction(s, np.array([True, False, True]), comparability=comparability, unknown_passes=passes, condition_passes=True)
     assert item["p"] == 1.0 and not item["determinable"] and set(item) == {"determinable", "enough_rounds", "p", "closed"}
     assert sc.judge_interactions({"I1": item})["I1"]["verdict"] == "undeterminable"
     with pytest.raises(ValueError, match="one answer per cell"):
-        sc.interaction(s, np.array([True, False, True]), comparability=("comparable",), unknown_passes=(True,))
+        sc.interaction(s, np.array([True, False, True]), comparability=("comparable",), unknown_passes=(True,), condition_passes=True)
 
 
 def test_unknown_controls_only_reweigh_their_own_group() -> None:
@@ -519,12 +519,14 @@ def test_the_interaction_tests_the_difference_in_differences() -> None:
     events["t0"] = np.arange(len(events))
     pairs = pd.concat([on[1], off[1].assign(event_id=off[1]["event_id"] + 1500, code="X" + off[1]["code"])], ignore_index=True)
     s = sc.Sample.build(events, pairs)
-    item = sc.interaction(s, np.arange(3000) < 1500, comparability=("comparable", "limited"), unknown_passes=(True, True), rounds=200)
+    item = sc.interaction(s, np.arange(3000) < 1500, comparability=("comparable", "limited"), unknown_passes=(True, True), condition_passes=True, rounds=200)
     assert item["estimate"] == pytest.approx(item["cells"]["on"]["estimate"] - item["cells"]["off"]["estimate"])
     assert item["estimate"] == pytest.approx(0.15, abs=0.05) and item["determinable"]
     judged = sc.judge_interactions({"I1": item, **{f"I{k}": UNSURE for k in range(2, 9)}})
     assert judged["I1"]["verdict"] == "better" and judged["I1"]["confirmation_candidate"]
-    mirrored = sc.interaction(s, np.arange(3000) >= 1500, comparability=("comparable", "limited"), unknown_passes=(True, True), rounds=200)
+    mirrored = sc.interaction(
+        s, np.arange(3000) >= 1500, comparability=("comparable", "limited"), unknown_passes=(True, True), condition_passes=True, rounds=200
+    )
     assert mirrored["estimate"] == pytest.approx(-item["estimate"])
     assert sc.judge_interactions({"I1": mirrored})["I1"]["verdict"] == "worse"
 

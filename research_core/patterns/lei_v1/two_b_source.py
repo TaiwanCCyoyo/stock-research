@@ -61,6 +61,10 @@ unknown while it could still change the answer:
   The bar right after a missing one has no visible bar before it, so it can still be C. A and the prior
   move use the landmarks as rule K2 finds them after a restart; an A that a missing bar itself hides is not reported.
 When several A's give one column and day, a true one wins over an unknown one, then the most recent A.
+
+`scan_leg_only` is a separate sensitivity (`2BS_{side}_main_leg`, card `two-b-definition-lock.md` of the Lei bottom
+study), never a column of `scan`: the main version with one change, B is a reverse structure only once a complete
+leg from A was confirmed before the cross. A lone landmark (`landmark_only`) no longer rejects it.
 """
 
 from __future__ import annotations
@@ -100,6 +104,14 @@ def subtype_ids(side: str) -> tuple[str, ...]:
 
 def pattern_id(side: str) -> str:
     return f"LEI_2B_SOURCE_{side.upper()}"
+
+
+def leg_subtype_id(side: str) -> str:
+    return f"{subtype_id(side, 'main')}_leg"
+
+
+def leg_pattern_id(side: str) -> str:
+    return f"LEI_2B_SOURCE_LEG_{side.upper()}"
 
 
 @dataclass(frozen=True)
@@ -224,6 +236,10 @@ class _Side:
         self.other = sorted(other, key=lambda s: s.start)
         self.other_starts = np.array([s.start for s in self.other], dtype=np.int64)
         self.maybe = sorted([*self._restarts(), *((c.x, c.cancelled_at) for c in structures.cancelled if c.side == side and c.reason == "missing_bar")])
+
+    def names(self, version: str) -> tuple[str, str]:
+        """(pattern id, column) of one version."""
+        return pattern_id(self.side), subtype_id(self.side, version)
 
     def _restarts(self) -> Iterator[tuple[int, int]]:
         """(bar, day) of a possible own landmark on the first bar after a missing one: its entry step was not seen."""
@@ -351,8 +367,25 @@ class _Side:
         b_price, c_price = float(str(d["b_price"])), float(str(d["c_price"]))
         # same roles as in `two_b`, on C's own extreme: pivot = A, support = the low edge of the pattern, lower = C
         support = c_price if self.side == "bottom" else b_price
-        name = subtype_id(self.side, version)
-        return DetectorEvent(pattern_id(self.side), name, case.turn.day, case.a.start, case.a.level, support, c_price, details)
+        pattern, name = self.names(version)
+        return DetectorEvent(pattern, name, case.turn.day, case.a.start, case.a.level, support, c_price, details)
+
+
+class _LegOnlySide(_Side):
+    """The main version where only a complete leg from A, confirmed before the cross, is a reverse structure at B."""
+
+    def names(self, version: str) -> tuple[str, str]:
+        if version != "main":
+            raise ValueError("the leg-only sensitivity has the main version only")
+        return leg_pattern_id(self.side), leg_subtype_id(self.side)
+
+    def _reverse_seen(self, a: Structure) -> int:
+        """Confirmation day of the first complete leg from A (or the end of the data).
+
+        As with the landmarks, a day before the first missing bar is final; a later one may be the work of
+        bars nobody saw, and the callers then answer unknown.
+        """
+        return next((leg.known_at for leg in self.legs.out_of(a) if leg.separate), len(self.valid))
 
 
 def _side(bars: Bars, side: str, structures: StructureSet | None, legs: Legs | None) -> _Side:
@@ -361,19 +394,29 @@ def _side(bars: Bars, side: str, structures: StructureSet | None, legs: Legs | N
 
 
 def scan(bars: Bars, side: str = "bottom", structures: StructureSet | None = None, legs: Legs | None = None) -> DetectorScan:
-    view = _side(bars, side, structures, legs)
-    ids = subtype_ids(side)
+    return _scan(_side(bars, side, structures, legs), CROSS_VERSIONS, ("near",))
+
+
+def scan_leg_only(bars: Bars, side: str = "bottom", structures: StructureSet | None = None, legs: Legs | None = None) -> DetectorScan:
+    """One column, `2BS_{side}_main_leg`; every rule, day and missing-bar answer but B's reverse structure is the main version's."""
+    ss = find_structures(bars) if structures is None else structures
+    return _scan(_LegOnlySide(bars, side, ss, legs or Legs(bars, ss)), ("main",), ())
+
+
+def _scan(view: _Side, cross_versions: tuple[str, ...], near_versions: tuple[str, ...]) -> DetectorScan:
+    names = [view.names(version) for version in (*cross_versions, *near_versions)]
+    pattern, ids = names[0][0], tuple(name for _, name in names)
     best: dict[tuple[str, int], tuple[str, _Case]] = {}
     unknown: dict[tuple[str, int], str] = {}
     noted: set[tuple[int, str, int]] = set()  # (A, column, last missing day of a run already written)
     for case in view.cases():
         if case.turn.status in ("failed", "pending"):
             continue
-        for version in ("near",) if case.near else CROSS_VERSIONS:
+        for version in near_versions if case.near else cross_versions:
             answer = case.verdict(version)
             if answer is False:
                 continue
-            key = (subtype_id(side, version), case.turn.day)
+            key = (view.names(version)[1], case.turn.day)
             if answer:
                 if key not in best or best[key][1].a.z < case.a.z:
                     best[key] = (version, case)
@@ -388,7 +431,7 @@ def scan(bars: Bars, side: str = "bottom", structures: StructureSet | None = Non
                 unknown.setdefault(key, GAP_AFTER_C if not view.valid[day] else GAP_BEFORE_C)
             else:
                 unknown.setdefault(key, case.unknown_reason())
-    states = np.zeros((len(bars), len(ids)), dtype=np.int8)
+    states = np.zeros((len(view.valid), len(ids)), dtype=np.int8)
     events = []
     for (sid, day), (version, case) in best.items():
         states[day, ids.index(sid)] = 1
@@ -398,7 +441,7 @@ def scan(bars: Bars, side: str = "bottom", structures: StructureSet | None = Non
         if states[day, ids.index(sid)] == 0:
             states[day, ids.index(sid)] = -1
             reasons.append((sid, day, reason))
-    return finish_scan(pattern_id(side), ids, states, events, reasons)
+    return finish_scan(pattern, ids, states, events, reasons)
 
 
 def near_misses(bars: Bars, side: str = "bottom", structures: StructureSet | None = None, legs: Legs | None = None) -> list[NearMiss]:

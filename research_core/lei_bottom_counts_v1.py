@@ -110,8 +110,12 @@ def _state(scan: DetectorScan, name: str) -> _States:
 
 
 def _details(comparison: str, day: int, found: Mapping[tuple[str, int], DetectorEvent]) -> dict[str, Any]:
-    """Prices and lengths V6 and V7 need later, all known at t0. W uses LW's record when both columns hold."""
     names = ("LW", "LW_lower_second") if comparison == "P2" else (("2BS_bottom_main" if comparison == "P1" else VARIANTS[comparison]),)
+    return event_details(names, day, found)
+
+
+def event_details(names: Sequence[str], day: int, found: Mapping[tuple[str, int], DetectorEvent]) -> dict[str, Any]:
+    """Prices and lengths V6 and V7 need later, all known at t0. W uses LW's record when both columns hold."""
     hits = [found[(n, day)] for n in names if (n, day) in found]
     event = hits[0]
     d = dict(event.details)
@@ -300,8 +304,12 @@ def add_ranks(panel: pd.DataFrame) -> pd.DataFrame:
     return out
 
 
-def match(ranked: pd.DataFrame, events: pd.DataFrame, wanted: Sequence[Matching] | None = None) -> tuple[pd.DataFrame, pd.DataFrame]:
+def match(
+    ranked: pd.DataFrame, events: pd.DataFrame, wanted: Sequence[Matching] | None = None, variants: Sequence[str] = tuple(VARIANTS)
+) -> tuple[pd.DataFrame, pd.DataFrame]:
     """(status of every event in every matching, pairs). `ranked` comes from `add_ranks`; reads nothing after a control's own day.
+
+    A comparison named in `variants` also needs a proven 0 in its own column on the control's day.
 
     status: atr, matching_input, condition_unknown (that condition cannot be judged at t0), unmatched or matched.
     """
@@ -313,7 +321,7 @@ def match(ranked: pd.DataFrame, events: pd.DataFrame, wanted: Sequence[Matching]
     atr_ok = ranked["atr_ok"].to_numpy(dtype=bool)
     none = known & (ranked["B"].to_numpy() == 0) & (ranked["W"].to_numpy() == 0)
     quiet = ranked["quiet"].to_numpy(dtype=bool)
-    columns = {name: ranked[name].to_numpy() for name in ("electronics", *CONDITIONS, *VARIANTS)}
+    columns = {name: ranked[name].to_numpy() for name in ("electronics", *CONDITIONS, *variants)}
     by_stock = np.lexsort((t, codes))
     stock_starts = np.searchsorted(codes[by_stock], np.arange(len(code_values) + 1))
     code_number = {str(c): i for i, c in enumerate(code_values)}
@@ -343,7 +351,7 @@ def match(ranked: pd.DataFrame, events: pd.DataFrame, wanted: Sequence[Matching]
                     pool = np.arange(np.searchsorted(t, t0), np.searchsorted(t, t0, side="right"))
                     ties = (codes[pool], t[pool])
                 allowed = none[pool] & (columns["electronics"][pool] == columns["electronics"][row])
-                if m.comparison in VARIANTS:
+                if m.comparison in variants:
                     allowed &= columns[m.comparison][pool] == 0
                 if m.kind == "quiet":
                     allowed &= quiet[pool]
@@ -372,11 +380,11 @@ def match(ranked: pd.DataFrame, events: pd.DataFrame, wanted: Sequence[Matching]
     return table, pd.concat([pairs, kept], axis=1)
 
 
-def number_events(events: pd.DataFrame, ranked: pd.DataFrame) -> pd.DataFrame:
-    """Events in a fixed order with `event_id`, and the row's own ranks, ATR0 and conditions."""
-    order = {name: i for i, name in enumerate(COMPARISONS)}
+def number_events(events: pd.DataFrame, ranked: pd.DataFrame, comparisons: Sequence[str] = COMPARISONS, first_id: int = 0) -> pd.DataFrame:
+    """Events in a fixed order with `event_id` (from `first_id` on), and the row's own ranks, ATR0 and conditions."""
+    order = {name: i for i, name in enumerate(comparisons)}
     out = events.assign(_order=[order[str(name)] for name in events["comparison"]]).sort_values(["_order", "t0", "code"], kind="stable").drop(columns="_order")
-    out.insert(0, "event_id", np.arange(len(out), dtype=np.int64))
+    out.insert(0, "event_id", first_id + np.arange(len(out), dtype=np.int64))
     own = ranked.loc[:, ["code", "t", "atr0", *RANKS, "rank_ret5", *SHARED_CONDITIONS, *CONDITIONS, *DESCRIBED]].assign(t0=ranked["t"]).drop(columns="t")
     merged = out.merge(own, on=["code", "t0"], how="left", validate="many_to_one")
     if len(merged) != len(events) or bool(merged["electronics"].isna().to_numpy().any()):
@@ -391,7 +399,7 @@ def _rate(part: float, whole: float) -> float:
     return part / whole if whole else math.nan
 
 
-def unknown_rates(ranked: pd.DataFrame, status: pd.DataFrame) -> dict[str, Any]:
+def unknown_rates(ranked: pd.DataFrame, status: pd.DataFrame, comparisons: Sequence[str] = COMPARISONS) -> dict[str, Any]:
     """V5's shape and input gates per comparison.
 
     - shape, before the cooldown: event side unknown / (unknown + true days), control side unknown / eligible days;
@@ -403,7 +411,7 @@ def unknown_rates(ranked: pd.DataFrame, status: pd.DataFrame) -> dict[str, Any]:
     b, w = ranked["B"].to_numpy(), ranked["W"].to_numpy()
     known, years = ranked["known"].to_numpy(dtype=bool), ranked["year"].to_numpy()
     out: dict[str, Any] = {}
-    for name in COMPARISONS:
+    for name in comparisons:
         state = ranked[MAIN.get(name, name)].to_numpy()
         true, unknown = state == 1, state == -1
         any_unknown = (b == -1) | (w == -1) | unknown

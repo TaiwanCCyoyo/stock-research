@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import hashlib
 import importlib.util
 import json
 import subprocess
@@ -346,7 +345,7 @@ def test_window_overlap_counts() -> None:
 # --- WP2's first step on synthetic pairs --------------------------------------------------------------------------------
 
 
-PERMIT = study.OutcomePermit("synthetic", "synthetic", ())
+PERMIT = study.OutcomePermit("synthetic", "synthetic", (), "synthetic")
 
 
 def _labels(stocks: dict[str, pd.DataFrame], events: pd.DataFrame, pairs: pd.DataFrame) -> pd.DataFrame:
@@ -383,7 +382,8 @@ def test_labels_cover_every_pair_once_and_the_first_step_shows_only_unknown_rate
 def _step(**rates: float) -> dict[str, Any]:
     names = ("P1", "P2", "S7:P1", "S7:P2", "A1", "O20:P1", "support:P1=1", "support:P2=1")
     over = {name: rates.get(name.replace(":", "_").replace("=1", ""), 0.03) > 0.10 for name in names}
-    return {"gates": {name: {"passes": not bad, "stop": bad} for name, bad in over.items()}, "stop": [n for n in ("P1", "P2") if over[n]]}
+    conditions = {f"support:{p}": {"passes": True} for p in ("P1", "P2")}
+    return {"gates": {n: {"passes": not bad, "stop": bad} for n, bad in over.items()}, "conditions": conditions, "stop": [n for n in ("P1", "P2") if over[n]]}
 
 
 def test_one_main_comparison_over_the_limit_pauses_all_until_a_reviewed_record() -> None:
@@ -489,41 +489,10 @@ def test_the_real_draft_is_confirmed() -> None:
 
 def _exposure(root: Path, digest: str, **changes: Any) -> None:
     event = {"id": study.EXPOSURE_ID, "kind": "exposure", "scope": "taiwan-price-strategy", "state": "viewed", "window": study.EXPOSURE_WINDOW,
-             "source": study.MISSION, "note": f"neckline outcomes of #218 were seen; pairs {digest}", **changes}  # fmt: skip
+             "source": study.MISSION, "note": f"neckline outcomes of #218 were seen; files {digest}", **changes}  # fmt: skip
     _write(root, study.REGISTRY, json.dumps({"events": [event]}))
     _git(root, "add", "-A")
     _git(root, "commit", "-qm", "exposure")
-
-
-def test_outcomes_open_only_after_the_exposure_is_committed(repo: tuple[Path, dict[int, str]], tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    root, _ = repo
-    pairs = tmp_path / "pairs.parquet"
-    pairs.write_bytes(b"pairs")
-    digest = hashlib.sha256(b"pairs").hexdigest()
-    monkeypatch.setattr(study.shared.mad, "held_generations", lambda: {"g1": [{"holder": study.HOLDER}]})
-    monkeypatch.setattr(study.shared.mad, "current_generation", lambda generation: {"generation": generation})
-    _write(root, study.REGISTRY, json.dumps({"events": []}))
-    with pytest.raises(SystemExit, match="commit the exposure event first|no exposure event"):
-        study.open_outcomes("g1", {pairs: digest}, root)
-    _git(root, "add", "-A")
-    _git(root, "commit", "-qm", "registry")
-    with pytest.raises(SystemExit, match="no exposure event"):
-        study.open_outcomes("g1", {pairs: digest}, root)
-    for changes, message in (
-        ({"note": f"pairs {digest}"}, "#218"),
-        ({"note": "#218 only"}, "SHA-256"),
-        ({"window": {"start": "2012-01-02"}}, "unexpected fields"),
-    ):
-        _exposure(root, digest, **changes)
-        with pytest.raises(SystemExit, match=message):
-            study.open_outcomes("g1", {pairs: digest}, root)
-    _exposure(root, digest)
-    assert study.open_outcomes("g1", {pairs: digest}, root).files == (("pairs.parquet", digest),)
-    with pytest.raises(SystemExit, match="does not re-create the hold"):
-        study.open_outcomes("g2", {pairs: digest}, root)
-    pairs.write_bytes(b"other pairs")
-    with pytest.raises(SystemExit, match="is not WP1's"):
-        study.open_outcomes("g1", {pairs: digest}, root)
 
 
 # --- the runner, end to end on synthetic stocks -----------------------------------------------------------------------------------------

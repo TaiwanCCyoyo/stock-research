@@ -2,6 +2,7 @@
 
 - 卡片版本：v1（2026-12-23）。這是 [mission](../mission.md) 的 WP0：把 V1–V7 寫成程式。**規則以 mission 為準**；這張卡只寫對應表，和 mission 沒寫、程式碰到才要決定的細節（第 3 節）。
 - 測試只用合成資料，沒有讀任何市場價格、事件數或漲跌。
+- 2026-12-26 補上 mission v1.1 的 D1 與條件未知門檻（3.15、3.16），見[定義鎖定](two-b-definition-lock.md)。當時看過 WP1 的筆數與未知率，沒有讀任何漲跌。
 - 第 3 節都是代理預設：WP2 讀結果前可以經審查修改，之後一律不改。
 - 撰寫者：Coda 研究老雷底部型態的分身。
 
@@ -13,9 +14,13 @@
 | V2 配對變數、同日排名、對照  | `covariates`、`percentile_ranks`、`proven_none`、`choose_controls`；全部股票一起配 `lei_bottom_counts_v1.add_ranks`、`match`                 | 否             |
 | V2 可比                      | `standardized_differences`、`comparability`                                                                                                  | 否             |
 | V6 I 族條件                  | `condition_support`；頭上有壓力、電子、大盤沿用 `ma_bull_terrain_v1`                                                                         | 否             |
+| V6 D1 的狀態、事件、配對與筆數 | `two_b_source.scan_leg_only`、`lei_bottom_leg_only_v1` | 否 |
+| V5 條件未知率                | `lei_bottom_outcomes_v1.condition_gates` | 否 |
+| V6 D1 的描述                 | `lei_bottom_scoring_v1.describe_only` | **是** |
+| D1 計數、WP2 開跑前：定義鎖定已合併 | `lei_bottom_run_v1.locked_evidence` | 否 |
 | WP1 要報的計數               | `lei_bottom_counts_v1.summarize`                                                                                                             | 否             |
 | 生效條件（WP1 開跑前三件事） | `lei_bottom_run_v1.registration_evidence`                                                                                                    | 否             |
-| V0 第二道門                  | `lei_bottom_run_v1.open_outcomes` 核對曝光事件後給 `OutcomePermit`；`lei_bottom_outcomes_v1.label_stock` 沒有它就拒絕執行                    | **是**         |
+| V0 第二道門                  | `lei_bottom_run_v1.open_outcomes` 核對合併紀錄、曝光事件、六個檔與 hold 後給 `OutcomePermit`（3.17）；`lei_bottom_outcomes_v1.label_stock` 沒有它就拒絕執行                    | **是**         |
 | V0 第一步只出未知率          | `lei_bottom_outcomes_v1.first_step`、`may_compare`、`lei_bottom_scoring_v1.unknown_gate` | **是**         |
 | V3 主結果                    | `lei_bottom_v1.race`                                                                                                                         | **是**         |
 | V3、V4、V5 估計與判定        | `lei_bottom_scoring_v1`：`Sample`、`weights`、`raw_shares`、`evaluate`、`judge`、`headline`、`main_pair_sensitivities`、`adjusted_difference` | **是**         |
@@ -37,9 +42,10 @@ WP1 只能用「否」的函式。WP2 的執行程式和手冊另開 PR，等 WP
 | 未知率   | `test_the_unknown_gate_keeps_the_original_weights_…`、`test_dropping_or_reweighting_…`、`test_repeated_true_days_…` |
 | 頭條     | `test_more_of_the_decided_can_mean_fewer_of_all`（30／10／60 對 40／40／20）、`test_overall_shapes`、`test_wording_follows_…`                   |
 | 可比     | `test_a_flat_input_…`、`test_comparability_edges`                                                                                              |
+| D1、條件未知 | `test_lei_bottom_leg_only_v1.py` 全部（v1.1 補上，不在原本的必測清單） |
 | 分組     | `test_the_interaction_tests_…`、`test_eight_differences_share_one_holm_family`                                                                 |
 | 判定     | `test_each_verdict`、`test_an_undeterminable_item_keeps_its_place_in_holm`                                                                     |
-| 執行順序 | `test_wp1_starts_only_with_…`、`test_outcomes_open_only_after_the_exposure_is_committed`、`test_labels_stay_closed_without_a_permit`、`test_a_closed_comparison_computes_nothing_…`、`test_one_main_comparison_over_the_limit_…` |
+| 執行順序 | `test_wp1_starts_only_with_…`、`test_lei_bottom_leg_only_v1.py::test_a_committed_exposure_opens_nothing_before_the_last_merge`、`test_labels_stay_closed_without_a_permit`、`test_a_closed_comparison_computes_nothing_…`、`test_one_main_comparison_over_the_limit_…` |
 
 ## 3. 程式才碰到的細節（代理預設）
 
@@ -58,6 +64,11 @@ WP1 只能用「否」的函式。WP2 的執行程式和手冊另開 PR，等 WP
 - **3.12 關掉的比較什麼都不算。** 未知超過 10% 或不可比的項目，在讀任何結果之前就回一筆占位：`p = 1`、`closed` 寫原因，沒有估計、區間，也沒有先漲與先跌的筆數。主比較關掉時，S1–S6、S9、S11 一起關；I 族任一格關掉，那一項就關掉。
 - **3.13 0 筆也出報表。** 某一種比較一筆事件都沒有時，照樣列出 0、`not_comparable`、筆數不足；沒有分母的比例記空值，不算通過，也不算「超過 10%」。
 - **3.14 續跑**：一檔要兩個檔（`<code>.parquet`、`<code>.events.parquet`）都在，而且完成紀錄帶著同一個身份，才算做完。檔案先寫暫存檔再改名，所以存在就是完整的；不另記中間檔的 SHA-256（專案規則是只雜湊最終結果）。
+- **3.15 D1 用 WP1 存好的逐日表。** 只重掃 2B；掃出來的主版本要和逐日表的 `B` 每一天都相同，P1 重配的結果也要和 WP1 的 `pairs.parquet` 逐值相同，否則停止。D1 的事件編號接在 WP1 之後，兩份表可以一起讀。
+- **3.16 條件未知率讀 WP1 的 `events.parquet`。** 分母是該型態的全部列，包括後來因配對變數未知或配不到而排除的；`interaction` 要傳入這一項的答案，漏傳會直接報錯。關閉原因寫 `condition_unknown_over_limit`。
+- **3.17 許可只有一個入口，而且自己查。** `open_outcomes` 不靠手冊，也不靠呼叫的人先檢查過什麼。它自己確認：定義鎖定、`wp2_run.py`、WP1 收據、2B 形狀診斷、D1 收據都在 `origin/main`，也在目前的 commit 裡，而且這個分支沒有改過它們和 `research_core`；exposure 已 commit；WP1 和 D1 各三個檔的 SHA-256 等於**合併的收據**所記的；世代還 hold 著。`wp2_run.py` 或 D1 收據還沒合併時，exposure 寫好了也拿不到許可。
+- **3.18 D1 關掉時給什麼。** D1 計數就已低於最低樣本，WP2 不讀它的結果，只寫 `below_minimum`。計數時夠、拿掉未知之後才不夠的，另列最低樣本的檢查，但不列先漲、先跌的筆數，只說有沒有各到 50；四類比例和差距都不給。
+- **3.19 D1 計數核對 WP1 的逐日表**：scratch 存的定義、世代、commit、截止日、母體和產業對照雜湊，全部要等於 WP1 的紀錄。
 
 ## 4. 一種型態未知超過 10% 時（已定案）
 
