@@ -628,9 +628,13 @@
         "volume_by_price": {
             "paths": [
                 "research_core/volume_by_price_v1.py",
+                "research_core/patterns/volume_zone_v1.py",
                 "scripts/check_volume_by_price.py"
             ],
-            "tests": ["scripts/tests/test_volume_by_price_v1.py"],
+            "tests": [
+                "scripts/tests/test_volume_by_price_v1.py",
+                "scripts/tests/test_volume_zone_v1.py"
+            ],
             "consumers": ["volume_terrain", "ma_bull_terrain"]
         },
         "volume_terrain": {
@@ -1173,6 +1177,7 @@
         "scripts/tests/test_verify_published_artifacts.py",
         "scripts/tests/test_volume_by_price_v1.py",
         "scripts/tests/test_volume_terrain_v1.py",
+        "scripts/tests/test_volume_zone_v1.py",
         "scripts/tests/test_windows_viewer_launcher.py",
         "scripts/tests/test_worktree_inventory.py",
         "tests/test_backtest_capital_mode_comparison.py",
