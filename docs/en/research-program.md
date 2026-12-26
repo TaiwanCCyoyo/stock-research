@@ -10,15 +10,15 @@
 
 **已經有答案的三題**（都是看過的歷史，只能描述）：
 
-| 研究                                                                      | 答案                                                                                                       |
-| ------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| [分價量地形](../../tasks/20261218-volume-terrain/report.md)               | 依登記是「成立」，但改善很小：四項只有「往上穿過價帶之後」猜得準一點，猜錯程度少 0.29%；其他三項看不出差別 |
-| [均線多頭排列 × 支撐壓力](../../tasks/20261221-ma-bull-terrain/report.md) | 頭條不成立：突破壓力那組 +3.0 個百分點但沒過多重比較校正，站在支撐上那組 −4.0                              |
-| [老雷底部 2B 與 W 底](../../tasks/20261223-lei-bottom-patterns/report.md) | 頭條不成立：比同日條件相近的股票 −0.75 與 −2.21 個百分點；2B 離「分不出來」只差 0.03，不能說已證明沒用     |
+| 研究                                                                      | 答案                                                                                                                                                 |
+| ------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [分價量地形](../../tasks/20261218-volume-terrain/report.md)               | 依登記是「成立」，但改善很小：四項只有「往上穿過價帶之後」猜得準一點，猜錯程度少 0.29%；其他三項看不出差別                                           |
+| [均線多頭排列 × 支撐壓力](../../tasks/20261221-ma-bull-terrain/report.md) | 頭條不成立：突破壓力那組 +3.0 個百分點但沒過多重比較校正，站在支撐上那組 −4.0，但範圍很寬，看不出差別                                                |
+| [老雷底部 2B 與 W 底](../../tasks/20261223-lei-bottom-patterns/report.md) | 頭條不成立：比同日條件相近的股票 −0.75 與 −2.21 個百分點。2B 離「分不出來」只差 0.03 個百分點，不能說已證明沒用；W 底偏負，但沒到事前訂的 3 個百分點 |
 
-**下一題：** 型態成立之後，再加上支撐壓力的資訊，能不能判斷得更準。上面第三題已部分回答 W 底與 2B 站在舊支撐上的情況，LS／LP 還沒有答案（[均線研究的 Q1](../../tasks/20261221-ma-bull-terrain/report.md#待解問題的狀態)）。先寫[方向草稿](direction-drafts.md)，方向與登記合併前不讀市場結果。
+**下一題（方向已定，預先登記還沒開始）：** 季線往上時出現底部路標（LP）之後，支撐壓力能不能幫忙分出哪些會先漲、哪些會先跌。範圍、比較方式和限制以[方向草稿](../../tasks/20261226-lp-support-resistance/direction-draft.md)為準；登記合併前不讀市場結果。
 
-**下一題會用到的：** 型態 `research_core/patterns/lei_v1/`、支撐壓力帶 `volume_by_price_v1`、同日對照與先漲先跌 `lei_bottom_v1`、共用還原日價 `adjusted-daily-v1`、先計數再看結果的共用步驟 [`study_steps_v1`](artifact-integrity.md#steps-of-one-study-count-first-read-outcomes-later)；規則見[擁有者的精確度標準](research-owner-contract.md#precision-where-the-judgment-is-made--2026-12-20)與[雜湊標準](artifact-integrity.md)。其餘模組多半屬於已結案研究，用到再查[索引](#reusable-research-artifacts)。
+**下一題會用到的：** 型態 `research_core/patterns/lei_v1/`、支撐壓力帶 `volume_by_price_v1`、先漲或先跌的結果規則 `lei_bottom_v1`（比較對象照方向草稿，不沿用舊的同日配對）、共用還原日價 `adjusted-daily-v1`、先計數再看結果的共用步驟 [`study_steps_v1`](artifact-integrity.md#steps-of-one-study-count-first-read-outcomes-later)；規則見[擁有者的精確度標準](research-owner-contract.md#precision-where-the-judgment-is-made--2026-12-20)與[雜湊標準](artifact-integrity.md)。其餘模組多半屬於已結案研究，用到再查[索引](#reusable-research-artifacts)。
 
 **暫緩：** #185、#187、#188。
 
@@ -230,7 +230,7 @@ Owner 2026-10-13已定沿用handoff清單、不新增另一套「低過低」；
 | `study-card.v2` | [研究卡片契約](study-presentation.md#study-cards-v2)、[JSON Schema](../../tasks/20261024-data-homes-and-scratch/study-card-v2.schema.json) | 各 dated task 的 `study.json`；`research_core.study_cards` 核對原文、報告與執行進度，`GET /studies` 讀取。預設隱藏工程卡片；示範模式只用虛構資料，舊登錄與打包檔保留。 |
 | `pattern-scan-live-input-execution.v2` | [live-input execution and capacity contract](../../tasks/20261013-pattern-scan/execution-live-v2.md) | `scripts.pattern_scan_live` / `research_core.pattern_scan_run_v2` separate fingerprinted producer reads from numerical work over derived prices; normal Git-identity workers, historical-result reads, complete capacity gate and representative full Q1-Q6 resource measurements. Full-market results remain pending. |
 | `pattern-scan-aggregate-transport.v1` | [aggregate reading-copy 契約](../../tasks/20261013-pattern-scan/data-contract.md) | `research_core.pattern_scan_transport_v1.export_aggregates`／`read_aggregate` 保存明示 aggregate allowlist 的全部 Parquet 列，使用既有 480 KiB binary chunks；核對實際解碼 buffer 的 bytes/SHA/rows。逐筆與共享輸入不交付；合成驗證通過，正式 full-period 彙總待執行完成。 |
-| `pattern-scan-execution.v1` / `research-data-file-bundle.v1` | [執行、資料身份與續跑契約](../../tasks/20261013-pattern-scan/execution-contract.md) | `scripts.pattern_scan`／`research_core.pattern_scan_run_v1` 提供固定輸入的 fresh-source runner、12 detectors、Q1–Q6 完整表接線與 bounded aggregation；`research_core.research_data_file_bundle_v1` 以 verified physical files 與 no-replace 發布唯一 shared payload。合成測試與正式市場 completion 分開記錄。 |
+| `pattern-scan-execution.v1` / `research-data-file-bundle.v1` | [執行、資料身份與續跑契約](../../tasks/20261013-pattern-scan/execution-contract.md)、[程式誰還在用](../../tasks/20261013-pattern-scan/code-dependencies.md) | `scripts.pattern_scan`／`research_core.pattern_scan_run_v1` 提供固定輸入的 fresh-source runner、12 detectors、Q1–Q6 完整表接線與 bounded aggregation；`research_core.research_data_file_bundle_v1` 以 verified physical files 與 no-replace 發布唯一 shared payload。合成測試與正式市場 completion 分開記錄。 |
 | `study-presentation.v1` | [研究收尾與歷程登錄](study-presentation.md) | `research_core.study_presentation` 讀取各 task 的 `presentation.json`，驗證 current report 的 SHA 與逐字摘要，追加 private studio 歷程投影；不更新舊帳戶快照或推論正式 outcome。 |
 | `pattern-scan-event-outcomes.v1` | [base／event投影與shared consumer契約](../../tasks/20261013-pattern-scan/data-contract.md) | `research_core.pattern_scan_event_outcomes_v1.apply_event_overlay`以event_id/horizon隔離同日不同型態的品質／資格，引用固定base-label版本；42個合成cases，沒有真實overlay／市場結果。 |
 | `pattern-scan-cohorts.v1` | [subtype／union接線契約](../../tasks/20261013-pattern-scan/data-contract.md) | `research_core.pattern_scan_cohorts_v1.build_pattern_cohorts` 以單股單pattern raw候選形成獨立subtype及union母體，保留後續確認子型；19個純合成案例，沒有新detector／市場結果。 |
