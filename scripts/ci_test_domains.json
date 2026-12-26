@@ -11,7 +11,9 @@
         "pyproject.toml",
         "uv.lock",
         "*requirements*",
-        "*lock*",
+        "*.lock",
+        "*-lock.json",
+        "*-lock.yaml",
         "*package.json",
         "*conftest.py",
         "research_core/__init__.py",
@@ -21,6 +23,8 @@
         "research_core/derived_*",
         "research_core/*ledger*",
         "research_core/cache*",
+        "research_core/feature_block_store_v1.py",
+        "scripts/feature_blocks.py",
         "research_core/bounded_parquet.py",
         "research_core/jobs.py",
         "research_core/windows_process_job.py",
@@ -603,6 +607,17 @@
                 "scripts/tests/test_pattern_stops_events_v1.py",
                 "scripts/tests/test_pattern_stops_grades_v1.py",
                 "scripts/tests/test_pattern_stops_inference_v1.py"
+            ]
+        },
+        "research_registry": {
+            "paths": [
+                "docs/en/research-registry.json",
+                "scripts/research_evidence.py"
+            ],
+            "tests": [
+                "scripts/tests/test_research_evidence.py",
+                "scripts/tests/test_ma_bull_terrain_run_v1.py",
+                "scripts/tests/test_industry_role_runner.py"
             ]
         },
         "volume_by_price": {

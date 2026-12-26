@@ -588,6 +588,31 @@ def test_feature_block_store_preserves_full_safety_fallback() -> None:
     assert set(manifest["domains"]["research_data"]["tests"]) <= set(plan["python_tests"])
 
 
+def test_an_exposure_event_checks_the_registry_without_the_full_suite() -> None:
+    """Each study commits one before reading an outcome; the readers and the real file are checked, not every test."""
+    plan = ci_scope.make_plan([("M", "docs/en/research-registry.json")])
+    assert not plan["full"] and not plan["frontend"]
+    assert plan["domains"] == ["research_registry"]
+    assert {"scripts/tests/test_research_evidence.py", "scripts/tests/test_ma_bull_terrain_run_v1.py"} <= set(plan["python_tests"])
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "tasks/20991231-new-study/cards/two-b-definition-lock.md",
+        "tasks/20991231-new-study/wave_clock.py",
+        "tasks/20991231-new-study/block-trades.md",
+    ],
+)
+def test_a_name_that_only_contains_lock_is_not_a_lockfile(path: str) -> None:
+    assert not ci_scope.make_plan([("A", path)])["full"]
+
+
+@pytest.mark.parametrize("path", ["uv.lock", "tools/package-lock.json", "tools/pnpm-lock.yaml", "scripts/feature_blocks.py"])
+def test_lockfiles_and_the_feature_block_entry_keep_the_full_suite(path: str) -> None:
+    assert ci_scope.make_plan([("M", path)])["full"]
+
+
 def test_feature_block_domain_routes_new_execution_contracts() -> None:
     plan = ci_scope.make_plan([("A", "research_core/stock_feature_pool_v1.py")])
     assert not plan["full"]
