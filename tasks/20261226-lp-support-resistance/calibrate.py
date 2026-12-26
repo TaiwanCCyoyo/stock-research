@@ -48,10 +48,11 @@ SCENARIOS: dict[str, dict[str, float | bool]] = {
     "2 useless, stocks move together": {"shock": 0.6},
     "3 useless, right in some years and wrong in others": {"shock": 0.3, "tilt": 0.35},
     "3b the same, stronger": {"shock": 0.3, "tilt": 0.6},
-    "4 useless, nearly every score the same": {"ties": True},
+    "4 useless, nearly every event in the same cells": {"ties": True},
     "5 as 3, near the smallest allowed sample": {"shock": 0.3, "tilt": 0.35, "keep": 0.28},
     "6 truly 3 points better": {"shock": 0.3, "tilt": 0.35, "effect": 0.175},
     "6b truly 5 points better": {"shock": 0.3, "tilt": 0.35, "effect": 0.28},
+    "4b useless, most scores exactly equal": {"ties": True, "still": 0.7},  # last, so that no other scenario's seeds moved
 }
 
 
@@ -63,7 +64,7 @@ def _score(cells: np.ndarray) -> np.ndarray:
 
 
 def history(
-    seed: int, *, stocks: int = 1_900, shock: float = 0.0, tilt: float = 0.0, effect: float = 0.0, ties: bool = False, keep: float = 1.0
+    seed: int, *, stocks: int = 1_900, shock: float = 0.0, tilt: float = 0.0, effect: float = 0.0, ties: bool = False, still: float = 0.0, keep: float = 1.0
 ) -> pd.DataFrame:
     """One invented history in the model's own columns, plus `lasting`: the chance of up first averaged over the passing shocks."""
     rng = np.random.default_rng(seed)
@@ -81,10 +82,12 @@ def history(
     path = np.concatenate([np.zeros((3, 1)), np.cumsum(steps, axis=1)], axis=1)
     after = (path[:, t0 + HORIZON + 1] - path[:, t0 + 1]) / math.sqrt(HORIZON)
     z = rng.standard_normal((n, 7))
+    quiet = rng.random(n) < still if still else np.zeros(n, dtype=bool)  # events that share every baseline input
+    z[quiet] = 0.0
     ret60 = z[:, 1]
     ret20, dd120 = 0.6 * ret60 + 0.8 * z[:, 0], 0.6 * ret60 + 0.8 * z[:, 2]
     past_market = (path[2, t0 + 1] - path[2, t0 - 59]) / math.sqrt(60)
-    base = (ret20, ret60, dd120, z[:, 3], z[:, 4], 0.7 * ret60 + 0.71 * z[:, 5], np.exp(0.4 * z[:, 6]), past_market)
+    base = (ret20, ret60, dd120, z[:, 3], z[:, 4], 0.7 * ret60 + 0.71 * z[:, 5], np.exp(0.4 * z[:, 6]), np.where(quiet, 0.0, past_market))
     e = rng.standard_normal((n, 6))
     # price_up follows the past returns with correlation 0.8, price_down 0.56; the volume ruler repeats 0.45 of the price ruler
     own = (0.8 * (ret60 + dd120) / math.sqrt(3.2) + 0.6 * e[:, 0], 0.56 * ret60 + 0.83 * e[:, 1], e[:, 2])
