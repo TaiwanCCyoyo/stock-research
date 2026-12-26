@@ -44,7 +44,7 @@ PYTHONPATH=. uv run python tasks/20261226-lp-support-resistance/counts.py probe 
 PYTHONPATH=. uv run python tasks/20261226-lp-support-resistance/counts.py full --generation <世代> --run-id lp-<YYYYMMDD> --out <研究資料根目錄>/tasks/20261226-lp-support-resistance/counts-lp-<YYYYMMDD> --workers <試跑最快的數>
 ```
 
-- 中斷了就用**同一行指令**再跑，做完的股票不重算。換了世代或 commit 要用新的 `--run-id` 和新資料夾。
+- 中斷了就用**同一行指令**再跑，做完的股票不重算。換了世代或 commit 要用新的 `--run-id` 和新資料夾；唯一的例外是第 5.1 節。
 - `--out` 裡會有：
 
     | 檔案              | 內容                                           | 放進 PR？                    |
@@ -101,7 +101,7 @@ PYTHONPATH=. uv run python tasks/20261226-lp-support-resistance/counts.py full -
 }
 ```
 
-合併後從最新 `origin/main` 用**同一個 `--run-id`、同一個世代**、新的 `--out` 資料夾重跑第 3 步。任何一欄對不上，兩把都還是停。世代已經清掉就不能沿用，要重數、重查。
+合併後從最新 `origin/main` 用**同一個 `--run-id`、同一個世代**、新的 `--out` 資料夾重跑第 3 步。之後只用新的這份計數，停下的那份留著當紀錄，兩份不混用。任何一欄對不上，兩把都還是停。世代已經清掉就不能沿用，要重數、重查。
 
 ## 6. 哪裡壞了怎麼辦
 

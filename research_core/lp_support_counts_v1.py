@@ -32,6 +32,7 @@ from research_core.momentum_only_v1 import calendar_years
 from research_core.pattern_scan_inputs_v1 import daily_qualification
 from research_core.patterns.lei_v1 import entry_rows
 from research_core.patterns.lei_v1.structure import find_structures
+from research_core.study_steps_v1 import SAME
 
 RULERS = tuple(model.RULERS)
 EVENT_COLUMNS = (
@@ -168,6 +169,8 @@ def cause_problem(cause: Mapping[str, Any] | None, identity: Mapping[str, Any], 
     """
     if cause is None:
         return "its cause is not reviewed yet"
+    if missing := [key for key in SAME if not identity.get(key)]:
+        return f"this count does not say its {missing}, so no finding can be matched to it"
     want = {**identity, "ruler": ruler, "events": share["events"], "unknown": share["unknown"]}
     if differs := sorted(key for key, value in want.items() if cause.get(key) != value):
         return f"the reviewed cause is about something else: {differs} differ"

@@ -265,6 +265,15 @@ def test_a_finding_about_anything_else_opens_no_ruler(change: dict[str, Any]) ->
     assert "price" in closed and closed["price"].startswith("volume is over the limit: the reviewed cause")
 
 
+@pytest.mark.parametrize("identity", [None, {}, {"task": STUDY.task}, {**IDENTITY, "run_id": ""}])
+def test_a_count_that_does_not_say_what_it_is_opens_no_ruler(identity: dict[str, Any] | None) -> None:
+    pool = _lose(_pool(), "volume_unknown", 0.11)
+    bare = {key: value for key, value in _cause(pool).items() if key not in IDENTITY}
+    for cause in (bare, _cause(pool), {**bare, **(identity or {})}):
+        planned, closed = counts.plan(pool, cause, identity)
+        assert set(closed) == set(model.RULERS) and planned.empty
+
+
 def test_the_unknown_share_keeps_unknown_events_in_the_denominator() -> None:
     assert counts.unknown_shares(_lose(_pool(1000), "price_unknown", 0.10))["price"]["passes"]
     assert not counts.unknown_shares(_lose(_pool(1000), "price_unknown", 0.101))["price"]["passes"]

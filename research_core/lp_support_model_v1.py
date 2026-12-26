@@ -473,11 +473,21 @@ def compare(
     main = judge(now, picks, {r: added for r in picks}, shut, rounds=rounds, seed=seed)
     reached = np.where(kind == UNKNOWN, np.nan, (kind == UP).astype(np.float64))
     second = reached - again.loc[scored, "p_base"].to_numpy(dtype=np.float64)
-    helped = any(main[r].verdict == "helpful" for r in RULERS)  # only then does a sentence depend on it
-    up_or_not = judge(now, picks, {r: second for r in picks}, shut, rounds=rounds, seed=seed) if helped else {}
+    # only a helpful ruler's sentence depends on this reading; None says that it was not worked out
+    helped = any(main[r].verdict == "helpful" for r in RULERS)
+    up_or_not = judge(now, picks, {r: second for r in picks}, shut, rounds=rounds, seed=seed) if helped else None
     month = now["month"].to_numpy(dtype=np.int64)
     raw = {r: gap(month, picks[r], direction) if r in picks else math.nan for r in RULERS}
-    return {"unknown": unknown, "stopped": [], "fits": fits, "lists": lists, "main": main, "raw": raw, "up_or_not": up_or_not, **headline(main, raw, up_or_not)}
+    return {
+        "unknown": unknown,
+        "stopped": [],
+        "fits": fits,
+        "lists": lists,
+        "main": main,
+        "raw": raw,
+        "up_or_not": up_or_not,
+        **headline(main, raw, up_or_not or {}),
+    }
 
 
 def refit_draws(

@@ -682,6 +682,7 @@
                 "research_core/lp_support_model_v1.py",
                 "research_core/lp_support_counts_v1.py",
                 "research_core/lp_support_study_v1.py",
+                "research_core/lp_support_calibration_v1.py",
                 "tasks/20261226-lp-support-resistance/counts.py",
                 "tasks/20261226-lp-support-resistance/calibrate.py"
             ],

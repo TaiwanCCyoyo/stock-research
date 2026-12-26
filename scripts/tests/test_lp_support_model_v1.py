@@ -1,40 +1,24 @@
 """The LP study's yearly forward lists, gaps, gates and verdicts: hand examples and invented histories, no market data.
 
 Each counterexample the direction draft lists before registration has its test here or in `test_lp_support_v1.py`;
-the repeated histories that measure error rates are in the task's `calibrate.py` and `calibration.md`.
+the invented histories are `lp_support_calibration_v1`, and the error rates over many of them are in the task's
+`calibration.md`.
 """
 
 from __future__ import annotations
 
-import importlib.util
 import math
-import sys
-from pathlib import Path
-from types import ModuleType
 from typing import Any
 
 import numpy as np
 import pandas as pd
 import pytest
 
+from research_core import lp_support_calibration_v1 as calibrate
 from research_core import lp_support_model_v1 as model
 from research_core.lei_bottom_v1 import DOWN, HORIZON, UNDECIDED, UNKNOWN, UP
 from research_core.ma_bull_terrain_v1 import Draws
 
-REPO = Path(__file__).resolve().parents[2]
-
-
-def _calibrate() -> ModuleType:
-    path = REPO / "tasks" / "20261226-lp-support-resistance" / "calibrate.py"
-    spec = importlib.util.spec_from_file_location("lp_support_calibrate", path)
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
-    return module
-
-
-calibrate = _calibrate()
 FIRST = calibrate.FIRST_SESSION
 
 
@@ -168,6 +152,17 @@ def test_every_resampling_round_is_the_literal_gap_with_that_rounds_weights(even
         weight = stock_times[i][stock] * year_times[i][year]
         assert draws["a"][i] == pytest.approx(model.gap(frame["month"], pick, y, weight))
         assert draws["b"][i] == pytest.approx(model.gap(frame["month"], ~pick, y, weight))
+
+
+def test_keys_that_share_their_values_draw_what_they_draw_alone(events: pd.DataFrame, lists: pd.DataFrame) -> None:
+    scored = events["year"].ge(2014).to_numpy()
+    now, p, q = events.loc[scored], *(lists.loc[scored, f"pick_{r}"].to_numpy(dtype=bool) for r in model.RULERS)
+    y = (now["kind"] == UP).to_numpy(dtype=float)
+    other = np.where(now["kind"].eq(UNDECIDED), np.nan, y)
+    together = model.gap_draws(now, {"a": p, "b": q, "c": p}, {"a": y, "b": y, "c": other}, rounds=20)
+    for key, pick, value in (("a", p, y), ("b", q, y.copy()), ("c", p, other)):
+        np.testing.assert_array_equal(together[key], model.gap_draws(now, {key: pick}, {key: value}, rounds=20)[key])
+    assert not np.array_equal(together["a"], together["c"])
 
 
 # --- gates ------------------------------------------------------------------------------------------------------------------
@@ -319,3 +314,28 @@ def test_the_range_is_widened_around_the_estimate_for_the_few_years() -> None:
     plain, wide = model.ranged(0.02, draws, 1.0), model.ranged(0.02, draws)
     assert (wide.high - 0.02) / (plain.high - 0.02) == pytest.approx(1.19) and (0.02 - wide.low) / (0.02 - plain.low) == pytest.approx(1.19)
     assert wide.p > plain.p
+
+
+# --- counting over many invented histories -----------------------------------------------------------------------------
+
+
+def _row(verdict: str = "uncertain", **change: Any) -> dict[str, Any]:
+    one = {"verdict": verdict, "gap": 0.02, "low": -0.01, "high": 0.05, "p": 0.2, "true": 0.0}
+    return {"scored": 9_000, "stopped": "", "rejected": False, "headline": "undetermined", **{r: dict(one) for r in model.RULERS}, **change}
+
+
+def test_a_history_without_a_test_stays_in_the_total_but_not_under_holm() -> None:
+    rows = [_row(), _row("undeterminable"), _row(rejected=True, price={**_row()["price"], "verdict": "excluded", "true": 0.032, "high": 0.029})]
+    rows += [{"scored": 5_000, "stopped": "minimum counts"}]
+    found = calibrate.summarize(rows)
+    assert found["holm_rejects"] == {"of": 2, "rate": 0.5, "histories_without_a_test": 2}
+    assert found["stopped"] == {"minimum counts": 1} and sum(found["headlines"].values()) == 1
+    price = found["rulers"]["price"]
+    assert price["undeterminable_or_stopped"] == 0.5 and price["excluded"] == 0.25 and price["judged"]["of"] == 2
+    assert price["judged"]["range_ends_below_the_lists_true_gap"] == 0.5
+    assert price["excluded_when_the_list_is_worth_3_to_4_points"] == {"of": 1, "rate": 1.0}
+
+
+def test_an_invented_history_under_the_minimum_counts_is_never_compared(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(model, "compare", lambda *_, **__: pytest.fail("the counts stop it"))
+    assert calibrate.one_history((1, {"stocks": 200}, 10))["stopped"] == "minimum counts"
