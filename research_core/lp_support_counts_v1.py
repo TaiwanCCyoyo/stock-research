@@ -10,6 +10,7 @@ from __future__ import annotations
 import dataclasses
 import math
 import re
+from collections import Counter
 from collections.abc import Mapping, Sequence
 from typing import Any, cast
 
@@ -187,7 +188,7 @@ def _tables(sample: pd.DataFrame) -> dict[str, Any]:
     """Cells of both rulers, how often each stands on support, and how often the two give the same answer."""
     out: dict[str, Any] = {}
     for ruler, (up, down, on) in model.RULERS.items():
-        share = float(sample[on].mean()) if len(sample) else math.nan
+        share = _share(int(np.count_nonzero(sample[on].to_numpy() == 1)), len(sample))
         out[ruler] = {
             **{key: np.bincount(sample[c].to_numpy(), minlength=model.FIVE).tolist() for key, c in (("up", up), ("down", down))},
             "on_share": share,
@@ -195,13 +196,15 @@ def _tables(sample: pd.DataFrame) -> dict[str, Any]:
         }
     pairs = zip(*(model.RULERS[r] for r in RULERS), strict=True)
     out["same_answer"] = {
-        key: float(sample[a].eq(sample[b]).mean()) if len(sample) else math.nan for key, (a, b) in zip(("up", "down", "on"), pairs, strict=True)
+        key: _share(int(np.count_nonzero(sample[a].to_numpy() == sample[b].to_numpy())), len(sample))
+        for key, (a, b) in zip(("up", "down", "on"), pairs, strict=True)
     }
     return out
 
 
-def by_year(events: pd.DataFrame) -> dict[int, int]:
-    return {int(cast(int, y)): int(n) for y, n in events.groupby("year").size().items()}
+def _tally(frame: pd.DataFrame, column: str) -> dict[Any, int]:
+    """How many rows hold each value, smallest value first."""
+    return dict(sorted(Counter(frame[column].tolist()).items()))
 
 
 def summarize(events: pd.DataFrame, tallies: Mapping[str, Mapping[str, Any]], calendar: pd.DatetimeIndex, review: str | None = None) -> dict[str, Any]:
@@ -227,18 +230,18 @@ def summarize(events: pd.DataFrame, tallies: Mapping[str, Mapping[str, Any]], ca
             "stocks_last_valid_before_cutoff": sum(0 <= f < period.last for f in final),
             **{k: sum(int(t[k]) for t in tallies.values()) for k in next(iter(tallies.values()), {}) if k != "last_valid"},
         },
-        "events": {"after_cooldown": len(events), "stocks": int(events["code"].nunique()), "by_year": by_year(events)},
+        "events": {"after_cooldown": len(events), "stocks": len(set(events["code"])), "by_year": _tally(events, "year")},
         "baseline_inputs_unknown": lost,
         "unknown": unknown_shares(events),
-        "unknown_reasons": {r: {str(k): int(v) for k, v in fixed[f"{r}_unknown"].value_counts().items() if k} for r in RULERS},
-        "unknown_by_year": {r: by_year(cast(pd.DataFrame, fixed.loc[~known[r]])) for r in RULERS},
+        "unknown_reasons": {r: _tally(cast(pd.DataFrame, fixed.loc[~known[r]]), f"{r}_unknown") for r in RULERS},
+        "unknown_by_year": {r: _tally(cast(pd.DataFrame, fixed.loc[~known[r]]), "year") for r in RULERS},
         "unknown_in_both": int((~known["price"] & ~known["volume"]).sum()),
-        "common": {"events": len(common), "scored": len(scored), "scored_stocks": int(scored["code"].nunique()), "by_year": by_year(common)},
-        "own_sample_scored": {r: int(sample_of(events, (r,))["year"].ge(model.FIRST_SCORED).sum()) for r in RULERS},
+        "common": {"events": len(common), "scored": len(scored), "scored_stocks": len(set(scored["code"])), "by_year": _tally(common, "year")},
+        "own_sample_scored": {r: int(np.count_nonzero(sample_of(events, (r,))["year"].to_numpy() >= model.FIRST_SCORED)) for r in RULERS},
         "training_events": {y: int((common["t0"].to_numpy() + lei.HORIZON < start).sum()) for y, start in first.items()},
         "size_problems": model.size_problems(common),
         "cells": _tables(common),
-        "groups": {name: {int(cast(int, k)): int(v) for k, v in common[name].value_counts().items()} for name in ("electronics", "market_up")},
+        "groups": {name: _tally(common, name) for name in ("electronics", "market_up")},
         "review": review,
         "closed": closed,
     }

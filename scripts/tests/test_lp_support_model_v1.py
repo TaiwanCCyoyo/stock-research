@@ -199,7 +199,12 @@ def test_a_closed_ruler_is_never_estimated_and_still_counts_in_holm(events: pd.D
     now, pick = events.loc[scored], lists["pick_price"].to_numpy(dtype=bool)[scored]
     y = (now["kind"] == UP).to_numpy(dtype=float)
     seen: list[list[float]] = []
-    monkeypatch.setattr(model, "holm", lambda p: seen.append(list(p)) or [False, False])
+
+    def holm(p: list[float]) -> list[bool]:
+        seen.append(list(p))
+        return [False, False]
+
+    monkeypatch.setattr(model, "holm", holm)
     main = model.judge(now, {"price": pick}, {"price": y}, {"volume": ("unknown over the limit",)}, rounds=50)
     assert seen[0][1] == 1.0 and len(seen[0]) == 2
     closed = main["volume"]

@@ -62,11 +62,14 @@ class Job(NamedTuple):
     directory: str | None  # None keeps the result in memory (probe)
 
 
+Result = tuple[str, pd.DataFrame, dict[str, Any], dict[str, Any]]  # code, events, tally, measurement
+
+
 # --- reads ---------------------------------------------------------------------------------------------
 
 
 def _read(code: str, basis: str, generation: str) -> tuple[pd.DataFrame, dict[str, Any]]:
-    rows, record = read_adjusted_daily(basis, codes=[code], generation=generation, as_of=pd.Timestamp(CUTOFF), calendar=CAL)
+    rows, record = read_adjusted_daily(basis, codes=[code], generation=generation, as_of=CUTOFF, calendar=CAL)
     return rows.drop(columns="Code").set_index("Date").reindex(CAL), record
 
 
@@ -98,7 +101,7 @@ def read_industries() -> dict[str, str | None]:
 # --- one stock -------------------------------------------------------------------------------------------
 
 
-def stock_job(job: Job) -> tuple[str, pd.DataFrame, dict[str, Any], dict[str, Any]]:
+def stock_job(job: Job) -> Result:
     """(code, events, tally, measurement); with a directory also `<code>.json` and then `<code>.parquet`, whose presence means done."""
     started = resource_sample()
     reference, _ = _read(job.code, REFERENCE, job.generation)
@@ -116,9 +119,9 @@ def stock_job(job: Job) -> tuple[str, pd.DataFrame, dict[str, Any], dict[str, An
     return job.code, events, tally, measurement
 
 
-def _run(jobs: Sequence[Job], workers: int) -> list[tuple[str, pd.DataFrame, dict[str, Any], dict[str, Any]]]:
+def _run(jobs: Sequence[Job], workers: int) -> list[Result]:
     """Results in job order; looks at the producer before every chunk of stocks."""
-    results = []
+    results: list[Result] = []
     started = time.perf_counter()
     pool = ProcessPoolExecutor(max_workers=workers) if workers > 1 else None
     try:
@@ -133,7 +136,7 @@ def _run(jobs: Sequence[Job], workers: int) -> list[tuple[str, pd.DataFrame, dic
     return results
 
 
-def _peak(results: Sequence[tuple[Any, ...]]) -> int | None:
+def _peak(results: Sequence[Result]) -> int | None:
     native = [r[3].get("native") for r in results]
     return max((int(n["peak_working_set_process_lifetime_bytes"]) for n in native if n), default=None)
 
@@ -159,7 +162,7 @@ def run_probe(generation: str) -> dict[str, Any]:
     industries = read_industries()
     jobs = [Job(code, generation, industries.get(code), market, None) for code in codes]
     tried: list[dict[str, Any]] = []
-    serial: list[tuple[str, pd.DataFrame, dict[str, Any], dict[str, Any]]] = []
+    serial: list[Result] = []
     for workers in WORKER_COUNTS:
         started = time.perf_counter()
         results = _run(jobs, workers)
