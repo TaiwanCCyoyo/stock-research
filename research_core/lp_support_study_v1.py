@@ -32,7 +32,7 @@ STUDY = Study(
         f"tasks/{TASK_ID}/counts.py",
     ),
     labelling=("research_core/lei_bottom_v1.py",),
-    programs=(),  # the comparison's runner, once it is written,
+    programs=(),  # the comparison's runner, once it is written
     comparisons=tuple(model.RULERS),
     window={"start": "2011-01-03", "end": CUTOFF},
     cutoff=CUTOFF,
