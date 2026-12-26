@@ -1,0 +1,1185 @@
+<!doctype html>
+<html lang="zh-Hant">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>老雷的底部 2B 與 W 底：收尾報告</title>
+        <script type="application/ld+json">
+            {
+                "@context": "https://schema.org",
+                "@type": "Report",
+                "identifier": "20261223-lei-bottom-patterns",
+                "name": "老雷的底部 2B 與 W 底：收尾報告",
+                "dateCreated": "2026-12-26",
+                "citation": "../research-lineage.md",
+                "isBasedOn": [
+                    {
+                        "@type": "CreativeWork",
+                        "identifier": "20261105-pattern-stops-high-multiples",
+                        "name": "pattern-stops-high-multiples（老雷 v0.3 公式頁）",
+                        "description": "方法來源：底部 2B 與 W 底的 v0.3 偵測器、1,942 檔母體、合格日與日曆",
+                        "url": "https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261105-pattern-stops-high-multiples/cards/lei-source-v0.3.md"
+                    },
+                    {
+                        "@type": "CreativeWork",
+                        "identifier": "20261221-ma-bull-terrain",
+                        "name": "ma-bull-terrain",
+                        "description": "方法來源：4 個 ATR 與 120 日的結果尺度、重抽與 Holm、分組與單筆進出規則",
+                        "url": "https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261221-ma-bull-terrain/report.md"
+                    }
+                ]
+            }
+        </script>
+        <style>
+            body {
+                font-family:
+                    system-ui,
+                    -apple-system,
+                    "Noto Sans TC",
+                    sans-serif;
+                line-height: 1.6;
+                max-width: 960px;
+                margin: 0 auto;
+                padding: 1rem 1.25rem 3rem;
+                color: #1f2328;
+                background: #fff;
+            }
+            h1 {
+                font-size: 1.6rem;
+            }
+            h2 {
+                font-size: 1.25rem;
+                border-bottom: 1px solid #d0d7de;
+                padding-bottom: 0.25rem;
+                margin-top: 2rem;
+            }
+            h3 {
+                font-size: 1.05rem;
+            }
+            table {
+                border-collapse: collapse;
+                display: block;
+                overflow-x: auto;
+                font-size: 0.9rem;
+            }
+            th,
+            td {
+                border: 1px solid #d0d7de;
+                padding: 0.3rem 0.5rem;
+            }
+            th {
+                background: #f6f8fa;
+            }
+            blockquote {
+                margin: 0;
+                padding: 0.5rem 1rem;
+                border-left: 4px solid #0969da;
+                background: #f6f8fa;
+            }
+            code {
+                font-size: 0.85em;
+                background: #f6f8fa;
+                padding: 0 0.2rem;
+            }
+            pre {
+                overflow-x: auto;
+                background: #f6f8fa;
+                padding: 0.5rem;
+            }
+            .source {
+                font-size: 0.85rem;
+                color: #59636e;
+            }
+            @media (prefers-color-scheme: dark) {
+                body {
+                    color: #e6edf3;
+                    background: #0d1117;
+                }
+                th,
+                blockquote,
+                code,
+                pre {
+                    background: #161b22;
+                }
+                th,
+                td {
+                    border-color: #30363d;
+                }
+                .source {
+                    color: #9198a1;
+                }
+            }
+        </style>
+    </head>
+    <body>
+        <main>
+            <h1 id="老雷的底部-2b-與-w-底收尾報告">
+                老雷的底部 2B 與 W 底：收尾報告
+            </h1>
+            <p>
+                擁有者原話目的：我傾向先把它影片說得照做，我們確定她影片方法有用
+            </p>
+            <p>
+                狀態：<strong>研究完成。</strong> WP2 結果已由 Jean
+                審過並合併（<a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/pull/226"
+                    >#226</a
+                >，<code>25f421a3</code>）。本報告只整理已保存的紀錄，沒有重跑市場、沒有讀新資料、沒有改門檻，也沒有回改任何保存結果。
+            </p>
+            <p>
+                規則與紀錄：<a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261223-lei-bottom-patterns/direction-draft.md"
+                    >方向草稿</a
+                >（<code>stage: agreed</code>）、<a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261223-lei-bottom-patterns/mission.md"
+                    >mission</a
+                >（v1.2）、<a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261223-lei-bottom-patterns/cards/two-b-definition-lock.md"
+                    >2B 定義鎖定</a
+                >、<a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261223-lei-bottom-patterns/wp1.md"
+                    >WP1 計數</a
+                >、<a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261223-lei-bottom-patterns/d1.md"
+                    >D1 計數</a
+                >、<a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261223-lei-bottom-patterns/wp2.md"
+                    >WP2 結果</a
+                >、<a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261223-lei-bottom-patterns/research-lineage.md"
+                    >研究脈絡</a
+                >、<a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261223-lei-bottom-patterns/cards/lei-bottom.md"
+                    >定義卡</a
+                >、<a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261223-lei-bottom-patterns/web-report/index.html"
+                    >web report</a
+                >。
+            </p>
+            <h2 id="30-秒回顧">30 秒回顧</h2>
+            <ul>
+                <li>
+                    <strong>在問什麼：</strong> 老雷說底部 2B 和 W
+                    底是「轉折的路標」。看到路標之後，股價是不是比同一天、條件相近、但沒有訊號的股票更常先漲？
+                </li>
+                <li>
+                    <strong>用到的詞：</strong>
+                    <ul>
+                        <li>
+                            <strong>底部 2B</strong>：跌一大段到低點
+                            A，小反彈，又跌破 A 到 C，很快收回 A 之上。
+                        </li>
+                        <li>
+                            <strong>W 底</strong
+                            >：兩個底，中間有完整的反彈，收盤突破中間的高點才算。第二底可以比較低。
+                        </li>
+                        <li>
+                            <strong>ATR</strong>：這檔股票最近 14
+                            天平均一天的波動。
+                        </li>
+                        <li>
+                            <strong>先漲占比</strong>：訊號後 120
+                            個交易日內，收盤先漲 4 個 ATR 或先跌 4 個 ATR
+                            的股票裡，先漲的占多少。兩邊都沒到的叫「未決」，另外報。
+                        </li>
+                        <li>
+                            <strong>差距</strong
+                            >：有訊號的先漲占比，減掉對照股票的先漲占比，單位是百分點。
+                        </li>
+                        <li>
+                            <strong>排除 3 個百分點的好處</strong>：差距的 97.5%
+                            區間上限低於 +3。3
+                            個百分點是看結果前就寫死的「值得用」門檻。
+                        </li>
+                    </ul>
+                </li>
+                <li>
+                    <strong>結論：</strong>
+                    依原登記，頭條是「<strong>不成立</strong>」。底部 2B
+                    的差距是 −0.75 個百分點，W 底是 −2.21
+                    個百分點，兩種都沒有看到比對照更常先漲。
+                </li>
+                <li>
+                    <strong>這個結論有兩個地方要小心：</strong>
+                    <ul>
+                        <li>
+                            <strong>底部 2B 離門檻很近。</strong> 區間上限是
+                            +2.9656，離 +3 只差 0.0344
+                            個百分點；四種固定的敏感度也不能排除 3
+                            個百分點的好處。所以不能說「已經證明底部 2B 沒用」。
+                        </li>
+                        <li>
+                            <strong>W 底偏負，但不能說確定比較差。</strong>
+                            主比較的 −2.21 是顯著偏負，但沒有到事前寫死的 3
+                            個百分點實質門檻；改看已知結果中實際到上線的比例（S2），就沒有通過檢定。這不是證明它無效，也不是證明照做會虧損。
+                        </li>
+                    </ul>
+                </li>
+                <li>
+                    <strong>下一步決定：</strong>
+                    沒有確認候選，不開新資料確認，也不做帳戶回測。詳見<a
+                        href="#%E6%8E%A5%E4%B8%8B%E4%BE%86"
+                        >接下來</a
+                    >。
+                </li>
+            </ul>
+            <h2 id="頭條">頭條</h2>
+            <blockquote>
+                <p>
+                    不成立：底部 2B 和 W
+                    底都判定得出來，而且每一種不是反而較差，就是已排除 3
+                    個百分點以上的好處（差 −0.75 與 −2.21 個百分點）。
+                </p>
+            </blockquote>
+            <p>
+                這句話照<a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261223-lei-bottom-patterns/direction-draft.md"
+                    >方向草稿 ②</a
+                >「不成立」那一條填，只填
+                ▢。兩種型態的判定都是「看不出差別」，而且區間上限都低於
+                +3；沒有一種被判成「反過來」。W 底的差距顯著偏負，但沒到 3
+                個百分點，所以仍歸在「看不出差別」。
+            </p>
+            <p>
+                <strong>登記好的警告（程式輸出，照抄）：</strong> W 底：其中 S8
+                判定不了：不可比。S8 要求對照股票在前 20 日也沒有任何訊號，W
+                底照這樣配出來的股票不夠像，計數時就知道不會有答案。它不是「不成立」的證據。
+            </p>
+            <h3 id="底部-2b-離分不出來只有-00344-個百分點">
+                底部 2B 離「分不出來」只有 0.0344 個百分點
+            </h3>
+            <p>
+                登記的規則要兩種型態的區間上限都低於 +3，才是「不成立」。底部 2B
+                的上限是 +2.9656；如果到
+                +3，頭條就會是「分不出來」。固定敏感度裡，有四項的上限超過 3：
+            </p>
+            <table>
+                <thead>
+                    <tr>
+                        <th>底部 2B 的做法</th>
+                        <th style="text-align: right">差距</th>
+                        <th style="text-align: right">97.5% 區間</th>
+                        <th>能不能排除 3 個百分點的好處</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><strong>主結果</strong></td>
+                        <td style="text-align: right">−0.75</td>
+                        <td style="text-align: right">[−4.44, +2.97]</td>
+                        <td>能，但只差 0.0344</td>
+                    </tr>
+                    <tr>
+                        <td>S4 只留 120 日都看得到收盤的</td>
+                        <td style="text-align: right">−0.72</td>
+                        <td style="text-align: right">[−4.53, +3.14]</td>
+                        <td>不能</td>
+                    </tr>
+                    <tr>
+                        <td>S6 判斷不了的都往有利算（界線）</td>
+                        <td style="text-align: right">+0.87</td>
+                        <td style="text-align: right">[−2.89, +4.65]</td>
+                        <td>不能</td>
+                    </tr>
+                    <tr>
+                        <td>S7 對照改用同一檔股票的其他日期</td>
+                        <td style="text-align: right">−3.00</td>
+                        <td style="text-align: right">[−10.92, +5.44]</td>
+                        <td>不能</td>
+                    </tr>
+                    <tr>
+                        <td>S9 配對後再加迴歸調整</td>
+                        <td style="text-align: right">−0.71</td>
+                        <td style="text-align: right">[−4.34, +3.03]</td>
+                        <td>不能</td>
+                    </tr>
+                </tbody>
+            </table>
+            <p>
+                其他七項（S1、S2、S3、S5、S8、S10、S11）都能排除。沒有任何一項把底部
+                2B
+                變成「有幫助」。頭條照登記以主結果為準，沒有為此換種子、加輪數或改門檻。
+            </p>
+            <h3 id="w-底偏負但不是確定比較差">W 底偏負，但不是確定比較差</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>W 底的做法</th>
+                        <th style="text-align: right">差距</th>
+                        <th style="text-align: right">97.5% 區間</th>
+                        <th style="text-align: right">p</th>
+                        <th>通過 Holm</th>
+                        <th style="text-align: right">事件／對照筆數</th>
+                        <th>判定</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><strong>主結果</strong>（只算分出勝負的）</td>
+                        <td style="text-align: right">−2.21</td>
+                        <td style="text-align: right">[−3.81, −0.46]</td>
+                        <td style="text-align: right">0.0055</td>
+                        <td>是</td>
+                        <td style="text-align: right">27,571／125,159</td>
+                        <td>看不出差別</td>
+                    </tr>
+                    <tr>
+                        <td>S2 未決也放進分母</td>
+                        <td style="text-align: right">−1.02</td>
+                        <td style="text-align: right">[−2.45, +0.55]</td>
+                        <td style="text-align: right">0.1074</td>
+                        <td>否</td>
+                        <td style="text-align: right">27,571／125,159</td>
+                        <td>看不出差別</td>
+                    </tr>
+                    <tr>
+                        <td>S5 判斷不了的都往不利算（界線）</td>
+                        <td style="text-align: right">−3.72</td>
+                        <td style="text-align: right">[−5.36, −1.95]</td>
+                        <td style="text-align: right">0.0005</td>
+                        <td>是</td>
+                        <td style="text-align: right">27,919／128,883</td>
+                        <td>反過來</td>
+                    </tr>
+                </tbody>
+            </table>
+            <ul>
+                <li>
+                    主結果通過了多重比較校正，方向是比對照差，但沒有到事前寫死的
+                    3 個百分點，所以判定不是「反過來」。
+                </li>
+                <li>
+                    S2
+                    看的是已知結果中實際到上線的比例（分母有未決、沒有未知），沒有確認比對照低。
+                </li>
+                <li>
+                    S5 把判斷不了的 W
+                    底全算先跌、對照全算先漲，是最不利的界線，不是估計。它只說明那些判斷不了的事件有多重要。
+                </li>
+            </ul>
+            <h2 id="頭條發布確認">頭條發布確認</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>項目</th>
+                        <th>內容</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>形狀</td>
+                        <td>
+                            「不成立」，已同意的假頭條之一；不是第四種形狀，沒有
+                            amendment
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>結果證據</td>
+                        <td>
+                            <a
+                                href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261223-lei-bottom-patterns/wp2.md#2-%E4%B8%BB%E7%B5%90%E6%9E%9C"
+                                >wp2.md 主結果</a
+                            >；<code>wp2/summary.json</code> 的
+                            <code>results.headline</code>（SHA-256
+                            <code
+                                >04844d17ac5e4fd312a3978435d90e87a689744323d7ebe0d84f9c9a2ed567ef</code
+                            >）；Jean 在 #226 的<a
+                                href="https://github.com/TaiwanCCyoyo/stock-research/pull/226#issuecomment-8078374448"
+                                >審查</a
+                            >與<a
+                                href="https://github.com/TaiwanCCyoyo/stock-research/pull/226#issuecomment-8079613806"
+                                >CI 補充</a
+                            >
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>假頭條確認</td>
+                        <td>
+                            Jean 依分工審查並接受的寫法（<a
+                                href="https://github.com/TaiwanCCyoyo/stock-research/pull/219#issuecomment-7960597190"
+                                >#219 初審</a
+                            >，草稿 <code>fake_headline_approved</code>）
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>判定規則來源</td>
+                        <td>
+                            <a
+                                href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261223-lei-bottom-patterns/mission.md"
+                                >mission V4「整體」</a
+                            >：兩項都判定得了，而且每一項不是「反過來」，就是「看不出差別」且區間上限
+                            &lt; +3
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>頭條旁的並列</td>
+                        <td>
+                            mission V5：S8 × W 底的警告照抄；唯一讓判定改變的 S5
+                            × W 底已並列；底部 2B 的臨界與四項不能排除的敏感度依
+                            Jean 的審查意見寫明
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+            <h2 id="主比較">主比較</h2>
+            <p>
+                期間 2010-01-04..2026-10-12，2010 年只當暖身，事件從 2011
+                年起算（共用資料 <code>adjusted-daily-v1</code>，世代
+                <code>2026-12-24-20261224T123046Z</code>）。每筆訊號配同一天最多
+                5 檔、至少 3 檔股票：前 20、60
+                日漲跌、離高點多遠、波動、成交額的排名都相近，同為電子股或同為非電子股，而且當天沒有這兩種訊號。
+            </p>
+            <p>
+                先看兩側的四種結果。這張表的分母是<strong>配到對照的全部訊號</strong>，未知的還沒有拿掉，用的是固定的原始配對權重：每筆訊號算
+                1，它的 K 檔對照各算 1/K，所以對照那一列不是每檔等權。
+            </p>
+            <table>
+                <thead>
+                    <tr>
+                        <th></th>
+                        <th style="text-align: right">原始權重合計</th>
+                        <th style="text-align: right">先漲</th>
+                        <th style="text-align: right">先跌</th>
+                        <th style="text-align: right">未決</th>
+                        <th style="text-align: right">未知</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>底部 2B</td>
+                        <td style="text-align: right">3,031</td>
+                        <td style="text-align: right">50.0%</td>
+                        <td style="text-align: right">38.4%</td>
+                        <td style="text-align: right">9.6%</td>
+                        <td style="text-align: right">2.0%</td>
+                    </tr>
+                    <tr>
+                        <td>它的對照</td>
+                        <td style="text-align: right">3,031</td>
+                        <td style="text-align: right">51.2%</td>
+                        <td style="text-align: right">37.6%</td>
+                        <td style="text-align: right">9.8%</td>
+                        <td style="text-align: right">1.5%</td>
+                    </tr>
+                    <tr>
+                        <td>W 底</td>
+                        <td style="text-align: right">27,919</td>
+                        <td style="text-align: right">53.2%</td>
+                        <td style="text-align: right">40.7%</td>
+                        <td style="text-align: right">4.9%</td>
+                        <td style="text-align: right">1.2%</td>
+                    </tr>
+                    <tr>
+                        <td>它的對照</td>
+                        <td style="text-align: right">27,919</td>
+                        <td style="text-align: right">53.9%</td>
+                        <td style="text-align: right">37.7%</td>
+                        <td style="text-align: right">6.7%</td>
+                        <td style="text-align: right">1.8%</td>
+                    </tr>
+                </tbody>
+            </table>
+            <p>
+                差距用的是<strong>可比組</strong>，分母不同：訊號自己未知，整組拿掉；某檔對照未知，只拿掉那檔，其餘對照的權重重新分成合計
+                1；對照全部未知，整組拿掉。「先漲占比」的分母只有分出勝負的；S2
+                的分母是全部已知結果，包括未決，不包括未知。
+            </p>
+            <table>
+                <thead>
+                    <tr>
+                        <th></th>
+                        <th style="text-align: right">可比組筆數</th>
+                        <th style="text-align: right">檔數</th>
+                        <th style="text-align: right">先漲占比</th>
+                        <th style="text-align: right">
+                            S2：已知結果中實際到上線的比例
+                        </th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>底部 2B</td>
+                        <td style="text-align: right">2,970</td>
+                        <td style="text-align: right">1,380</td>
+                        <td style="text-align: right">56.6%</td>
+                        <td style="text-align: right">51.1%</td>
+                    </tr>
+                    <tr>
+                        <td>它的對照</td>
+                        <td style="text-align: right">14,006</td>
+                        <td style="text-align: right">1,732</td>
+                        <td style="text-align: right">57.4%</td>
+                        <td style="text-align: right">51.7%</td>
+                    </tr>
+                    <tr>
+                        <td>W 底</td>
+                        <td style="text-align: right">27,571</td>
+                        <td style="text-align: right">1,832</td>
+                        <td style="text-align: right">56.6%</td>
+                        <td style="text-align: right">53.8%</td>
+                    </tr>
+                    <tr>
+                        <td>它的對照</td>
+                        <td style="text-align: right">125,159</td>
+                        <td style="text-align: right">1,848</td>
+                        <td style="text-align: right">58.9%</td>
+                        <td style="text-align: right">54.9%</td>
+                    </tr>
+                </tbody>
+            </table>
+            <p>
+                筆數是不重複的股票日；對照的兩個比例用上面重新分配後的權重算，不是拿筆數直接除。
+            </p>
+            <table>
+                <thead>
+                    <tr>
+                        <th>項目</th>
+                        <th style="text-align: right">差距</th>
+                        <th style="text-align: right">97.5% 區間</th>
+                        <th style="text-align: right">p</th>
+                        <th>通過 Holm</th>
+                        <th style="text-align: right">2011–2017</th>
+                        <th style="text-align: right">2018 以後</th>
+                        <th>判定</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>底部 2B</td>
+                        <td style="text-align: right">−0.75</td>
+                        <td style="text-align: right">[−4.44, +2.97]</td>
+                        <td style="text-align: right">0.6332</td>
+                        <td>否</td>
+                        <td style="text-align: right">−0.76</td>
+                        <td style="text-align: right">−0.75</td>
+                        <td><strong>看不出差別</strong>；排除 ≥ 3</td>
+                    </tr>
+                    <tr>
+                        <td>它的 S2</td>
+                        <td style="text-align: right">−0.61</td>
+                        <td style="text-align: right">[−4.45, +2.92]</td>
+                        <td style="text-align: right">0.6962</td>
+                        <td>否</td>
+                        <td style="text-align: right">−0.52</td>
+                        <td style="text-align: right">−0.67</td>
+                        <td>看不出差別；排除 ≥ 3</td>
+                    </tr>
+                    <tr>
+                        <td>W 底</td>
+                        <td style="text-align: right">−2.21</td>
+                        <td style="text-align: right">[−3.81, −0.46]</td>
+                        <td style="text-align: right">0.0055</td>
+                        <td>是</td>
+                        <td style="text-align: right">−1.72</td>
+                        <td style="text-align: right">−2.54</td>
+                        <td><strong>看不出差別</strong>；排除 ≥ 3</td>
+                    </tr>
+                    <tr>
+                        <td>它的 S2</td>
+                        <td style="text-align: right">−1.02</td>
+                        <td style="text-align: right">[−2.45, +0.55]</td>
+                        <td style="text-align: right">0.1074</td>
+                        <td>否</td>
+                        <td style="text-align: right">−0.59</td>
+                        <td style="text-align: right">−1.31</td>
+                        <td>看不出差別；排除 ≥ 3</td>
+                    </tr>
+                </tbody>
+            </table>
+            <ul>
+                <li>
+                    「看不出差別」是登記的判定名稱，意思是沒有到「有幫助」或「反過來」的全部條件，不是「差距等於零」。W
+                    底的主比較就是顯著偏負，只是沒到 3 個百分點的實質門檻。
+                </li>
+                <li>
+                    兩種型態、兩側都達到最低樣本，結果未知率也都低於 10%
+                    的門檻，所以可以判定。
+                </li>
+                <li>
+                    底部 2B 配得比較像（<code>comparable</code>）；W 底是
+                    <code>limited</code>，近 20 日漲跌仍有一點差（標準化差
+                    0.128）。再加迴歸調整（S9）後，W 底是 −1.92 [−3.59,
+                    −0.13]，判定相同。
+                </li>
+                <li>
+                    11 項敏感度的完整表在
+                    <a
+                        href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261223-lei-bottom-patterns/wp2.md#3-%E6%95%8F%E6%84%9F%E5%BA%A6"
+                        >wp2.md 第 3 節</a
+                    >。
+                </li>
+            </ul>
+            <h2 id="次要結果">次要結果</h2>
+            <p>以下都只報，不進頭條，也不能補成確認候選。</p>
+            <h3 id="八種變形">八種變形</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>變形</th>
+                        <th style="text-align: right">差距</th>
+                        <th style="text-align: right">97.5% 區間</th>
+                        <th>通過 Holm</th>
+                        <th>判定</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>A1 2B，反彈要更小（≤ 前段的 1/5）</td>
+                        <td style="text-align: right">−0.93</td>
+                        <td style="text-align: right">[−6.41, +4.33]</td>
+                        <td>否</td>
+                        <td>看不出差別；資料不夠分辨</td>
+                    </tr>
+                    <tr>
+                        <td>A2 2B，完成得更快（≤ 前段日數的 1/3）</td>
+                        <td style="text-align: right">−0.76</td>
+                        <td style="text-align: right">[−4.91, +3.32]</td>
+                        <td>否</td>
+                        <td>看不出差別；資料不夠分辨</td>
+                    </tr>
+                    <tr>
+                        <td>A3 2B，前段要越跌越快</td>
+                        <td style="text-align: right">—</td>
+                        <td style="text-align: right">—</td>
+                        <td>—</td>
+                        <td>判定不了（形狀未知超過 10%）</td>
+                    </tr>
+                    <tr>
+                        <td>A4 接近前低但沒有跌破</td>
+                        <td style="text-align: right">−1.16</td>
+                        <td style="text-align: right">[−4.49, +1.88]</td>
+                        <td>否</td>
+                        <td>看不出差別；排除 ≥ 3</td>
+                    </tr>
+                    <tr>
+                        <td>A5 專案舊版 2B（沒有前段條件）</td>
+                        <td style="text-align: right">+0.21</td>
+                        <td style="text-align: right">[−1.33, +1.81]</td>
+                        <td>否</td>
+                        <td>看不出差別；排除 ≥ 3</td>
+                    </tr>
+                    <tr>
+                        <td>A6 同 A5，C 也要是路標</td>
+                        <td style="text-align: right">+0.48</td>
+                        <td style="text-align: right">[−1.00, +1.98]</td>
+                        <td>否</td>
+                        <td>看不出差別；排除 ≥ 3</td>
+                    </tr>
+                    <tr>
+                        <td>A7 W 底，第二底不低於第一底</td>
+                        <td style="text-align: right">−2.25</td>
+                        <td style="text-align: right">[−4.00, −0.47]</td>
+                        <td>是</td>
+                        <td>看不出差別；排除 ≥ 3</td>
+                    </tr>
+                    <tr>
+                        <td>A8 W 底，第二底較低</td>
+                        <td style="text-align: right">−2.87</td>
+                        <td style="text-align: right">[−4.87, −0.83]</td>
+                        <td>是</td>
+                        <td>看不出差別；排除 ≥ 3</td>
+                    </tr>
+                </tbody>
+            </table>
+            <p>
+                沒有一種 2B 變形通過校正。兩種 W 底和合併後一樣偏負，都沒到 3
+                個百分點。
+            </p>
+            <h3 id="在哪些情況比較有用">在哪些情況比較有用</h3>
+            <p>「差中差」是條件成立時的差距，減掉條件不成立時的差距。</p>
+            <table>
+                <thead>
+                    <tr>
+                        <th>條件</th>
+                        <th style="text-align: right">差中差</th>
+                        <th style="text-align: right">97.5% 區間</th>
+                        <th>判定</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>電子股 × 底部 2B</td>
+                        <td style="text-align: right">−0.70</td>
+                        <td style="text-align: right">[−8.43, +7.11]</td>
+                        <td>看不出差別</td>
+                    </tr>
+                    <tr>
+                        <td>電子股 × W 底</td>
+                        <td style="text-align: right">+0.64</td>
+                        <td style="text-align: right">[−1.71, +3.08]</td>
+                        <td>看不出差別</td>
+                    </tr>
+                    <tr>
+                        <td>大盤多頭 × 底部 2B</td>
+                        <td style="text-align: right">—</td>
+                        <td style="text-align: right">—</td>
+                        <td>判定不了（條件未知超過 10%）</td>
+                    </tr>
+                    <tr>
+                        <td>大盤多頭 × W 底</td>
+                        <td style="text-align: right">+0.38</td>
+                        <td style="text-align: right">[−2.70, +3.90]</td>
+                        <td>看不出差別</td>
+                    </tr>
+                    <tr>
+                        <td>頭上有壓力 × 底部 2B</td>
+                        <td style="text-align: right">—</td>
+                        <td style="text-align: right">—</td>
+                        <td>判定不了（不可比、筆數不足）</td>
+                    </tr>
+                    <tr>
+                        <td>頭上有壓力 × W 底</td>
+                        <td style="text-align: right">−1.18</td>
+                        <td style="text-align: right">[−3.67, +1.34]</td>
+                        <td>看不出差別</td>
+                    </tr>
+                    <tr>
+                        <td>站在舊支撐上 × 底部 2B</td>
+                        <td style="text-align: right">+1.18</td>
+                        <td style="text-align: right">[−8.98, +12.83]</td>
+                        <td>看不出差別</td>
+                    </tr>
+                    <tr>
+                        <td>站在舊支撐上 × W 底</td>
+                        <td style="text-align: right">+0.58</td>
+                        <td style="text-align: right">[−2.03, +3.30]</td>
+                        <td>看不出差別</td>
+                    </tr>
+                </tbody>
+            </table>
+            <ul>
+                <li>
+                    判定得了的六項都沒通過校正，所以沒有找到「只在某種情況才有用」的證據。
+                </li>
+                <li>
+                    大盤多頭 × W 底有 1,961 筆（6.84%）判定不了，全部集中在
+                    2025-06-11 到 2026-04-14，因為 0050 在 2025 年 6
+                    月分割前後有 5 天沒有官方報價。這一項只能解釋其他日期。
+                </li>
+            </ul>
+            <h3 id="換一把尺">換一把尺</h3>
+            <ul>
+                <li>
+                    <strong>窗口縮成 20 日</strong>：底部 2B −1.33 [−8.29,
+                    +5.29]，資料不夠分辨；W 底 −2.35 [−4.61,
+                    −0.04]，沒通過校正。
+                </li>
+                <li>
+                    <strong>失敗線改成季線</strong>（先漲 4 個
+                    ATR，還是先收在最近 60 日平均之下）：底部 2B
+                    判定不了，因為先漲的不到 50 筆；W 底是「有幫助」，+4.78
+                    [+3.44, +6.05]。
+                </li>
+            </ul>
+            <p>
+                <strong>季線失敗線 × W 底的 +4.78 只是附屬發現。</strong>
+                它和主結果用的是不同的尺，不能推翻頭條，依 mission V8
+                也不是確認候選。W 底事件在訊號日平均比季線高 2.44 個 ATR，對照高
+                2.01
+                個；離季線比較遠，本來就比較不容易先跌破。這可能是原因之一，但<strong>這裡沒有驗證</strong>。要追，就留待日後當成獨立的問題另外登記。
+            </p>
+            <h3 id="另一種讀法的底部-2bd1只描述">
+                另一種讀法的底部 2B（D1，只描述）
+            </h3>
+            <p>
+                D1 只放寬一條排除規則。冷卻後 3,286 筆，其中 3,035
+                筆和主版本是同一檔同一天。差距 −0.48，97.5% 區間 [−4.15,
+                +2.96]。它沒有 p、沒有判定，也不影響主版本的結論。
+            </p>
+            <h3 id="型態失效與單筆交易">型態失效與單筆交易</h3>
+            <p>
+                這一段只看配到對照的訊號，是單筆描述，不是策略績效，也不是全部訊號的損益。
+            </p>
+            <table>
+                <thead>
+                    <tr>
+                        <th>型態</th>
+                        <th style="text-align: right">20 日內收盤失效</th>
+                        <th style="text-align: right">120 日內收盤失效</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>底部 2B：收盤跌破 C 的最低價</td>
+                        <td style="text-align: right">42.6%</td>
+                        <td style="text-align: right">72.8%</td>
+                    </tr>
+                    <tr>
+                        <td>W 底：收盤跌破第二底的最低價</td>
+                        <td style="text-align: right">14.9%</td>
+                        <td style="text-align: right">49.8%</td>
+                    </tr>
+                </tbody>
+            </table>
+            <p>
+                這些參考價是研究代理，<strong>不是老雷指定的停損</strong>。對照股票沒有這些價位，所以不能和對照比。
+            </p>
+            <table>
+                <thead>
+                    <tr>
+                        <th>單筆，已扣成本</th>
+                        <th style="text-align: right">底部 2B</th>
+                        <th style="text-align: right">W 底</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>結算筆數</td>
+                        <td style="text-align: right">3,023</td>
+                        <td style="text-align: right">27,778</td>
+                    </tr>
+                    <tr>
+                        <td>淨報酬 平均／中位（%）</td>
+                        <td style="text-align: right">+0.98／−3.38</td>
+                        <td style="text-align: right">+0.83／+3.87</td>
+                    </tr>
+                    <tr>
+                        <td>對 0050 超額 平均（%）</td>
+                        <td style="text-align: right">−1.48</td>
+                        <td style="text-align: right">−1.98</td>
+                    </tr>
+                    <tr>
+                        <td>平均超額的 97.5% 區間</td>
+                        <td style="text-align: right">[−3.18, +0.03]</td>
+                        <td style="text-align: right">[−3.62, −0.45]</td>
+                    </tr>
+                    <tr>
+                        <td>超額 &gt; 0 的比例</td>
+                        <td style="text-align: right">36.7%</td>
+                        <td style="text-align: right">49.5%</td>
+                    </tr>
+                </tbody>
+            </table>
+            <ul>
+                <li>
+                    兩種型態的平均淨報酬都是正的，但平均比同一段期間的 0050
+                    少。超額是個股淨報酬減掉 0050 的毛報酬，0050
+                    沒扣成本，對型態這一邊比較嚴。
+                </li>
+                <li>
+                    成本是手續費買賣各 0.1425%、證交稅 0.3%、滑價每邊
+                    0.1%。沒有處理資金、張數和同時持有。
+                </li>
+                <li>
+                    較大滑價、成交額 ≥ NT$30m 的子集、事件流與其他失效版本見
+                    <a
+                        href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261223-lei-bottom-patterns/wp2.md#8-%E6%8F%8F%E8%BF%B0"
+                        >wp2.md 第 8 節</a
+                    >。
+                </li>
+            </ul>
+            <h2 id="限制">限制</h2>
+            <ul>
+                <li>
+                    <strong>只描述歷史。</strong> 2010-01-04..2026-10-12
+                    的價格全部被前作看過，沒有保留驗證段。登記之前，#218
+                    的例圖也已畫到部分 W 底、M 頂判斷日之後最多 20 日，並印出 20
+                    檔的頸線失效筆數，所以頸線失效只當次要描述。
+                </li>
+                <li>
+                    <strong>底部 2B 的排除很勉強</strong>，見<a
+                        href="#%E5%BA%95%E9%83%A8-2b-%E9%9B%A2%E5%88%86%E4%B8%8D%E5%87%BA%E4%BE%86%E5%8F%AA%E6%9C%89-00344-%E5%80%8B%E7%99%BE%E5%88%86%E9%BB%9E"
+                        >上面</a
+                    >。2B 的區間仍很寬。
+                </li>
+                <li>
+                    <strong>只代表 v0.3 這組可計算的版本</strong
+                    >，不代表老雷看盤時的判斷。4 個 ATR、120 日、3
+                    個百分點都是研究選的，不是老雷指定的。
+                </li>
+                <li>
+                    <strong
+                        >小於 3
+                        個百分點的效果不符合事前寫死的實質判準，但不代表所有小差異都無法估計。</strong
+                    >
+                    W 底的 −2.21 就小於 3 個百分點，仍通過多重比較校正；只是 S2
+                    不支持它確定比較差。
+                </li>
+                <li>
+                    W 底的配對是
+                    <code>limited</code
+                    >。規模沒有可靠的歷史資料，只用成交額代替；產業用現在的分類。
+                </li>
+                <li>停牌認不出來，全部算成缺價。</li>
+                <li>
+                    母體的下市股覆蓋不完整（<a
+                        href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/docs/en/research-stock-membership-evidence.md"
+                        >母體成員證據</a
+                    >）：有 34 檔最後有效日早於
+                    2026-10-12。主比較的事件和對照沒有一筆因資料提早結束而未知，但這不能證明存活偏差已消除。
+                </li>
+                <li>相鄰年份的 120 日窗口仍有重疊。</li>
+                <li>
+                    <strong>沒有從逐筆標籤獨立重算。</strong> Jean
+                    的審查核對了檔案的 SHA-256、試跑的 1／4 worker
+                    輸出一致、執行順序、彙總數字的算術與
+                    Holm，並說明這不是逐筆重算，也不是獨立驗證重抽區間。
+                </li>
+            </ul>
+            <h2 id="承諾-vs-交付">承諾 vs 交付</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>承諾</th>
+                        <th>實際交付</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>
+                            底部 2B 與 W
+                            底各自判定，有沒有比同日條件相近的股票更常先漲
+                        </td>
+                        <td>
+                            <a href="#%E4%B8%BB%E6%AF%94%E8%BC%83">主比較</a
+                            >：兩種都判定得了，都是看不出差別；頭條「不成立」，底部
+                            2B 的臨界與 W 底的 S2 並列在<a
+                                href="#%E9%A0%AD%E6%A2%9D"
+                                >頭條</a
+                            >
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>固定敏感度全部並列，翻面就寫在頭條旁</td>
+                        <td>
+                            11 項全部在
+                            <a
+                                href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261223-lei-bottom-patterns/wp2.md#3-%E6%95%8F%E6%84%9F%E5%BA%A6"
+                                >wp2.md 第 3 節</a
+                            >；沒有翻面；判定改變的 S5 × W 底、判定不了的 S8 × W
+                            底、底部 2B 不能排除 3 個百分點的 S4、S6、S7、S9
+                            都寫在<a href="#%E9%A0%AD%E6%A2%9D">頭條</a>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>八種變形各自的差距</td>
+                        <td>
+                            <a href="#%E5%85%AB%E7%A8%AE%E8%AE%8A%E5%BD%A2"
+                                >八種變形</a
+                            >：交付七種；A3 未交付：形狀未知超過
+                            10%，計數時就關閉，沒有差距
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>電子、大盤、壓力、支撐四個條件的差中差</td>
+                        <td>
+                            <a
+                                href="#%E5%9C%A8%E5%93%AA%E4%BA%9B%E6%83%85%E6%B3%81%E6%AF%94%E8%BC%83%E6%9C%89%E7%94%A8"
+                                >在哪些情況比較有用</a
+                            >：八項交付六項，都沒通過校正；大盤多頭 × 底部
+                            2B、頭上有壓力 × 底部 2B 未交付，計數時就判定不了
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>型態失效比例與扣成本的單筆描述</td>
+                        <td>
+                            <a
+                                href="#%E5%9E%8B%E6%85%8B%E5%A4%B1%E6%95%88%E8%88%87%E5%96%AE%E7%AD%86%E4%BA%A4%E6%98%93"
+                                >型態失效與單筆交易</a
+                            >，完整版本在
+                            <a
+                                href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261223-lei-bottom-patterns/wp2.md#8-%E6%8F%8F%E8%BF%B0"
+                                >wp2.md 第 8 節</a
+                            >
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+            <h2 id="待解問題的狀態">待解問題的狀態</h2>
+            <p>方向草稿已凍結，狀態只寫在這裡。</p>
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>狀態</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>Q1</td>
+                        <td>
+                            已關閉（沒有候選）：P1、P2
+                            都不是「有幫助」，分組也沒有一項通過校正，所以沒有東西要在新資料上確認。
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>Q2</td>
+                        <td>
+                            仍開放：M 頂與頂部 2B 只報了筆數（<a
+                                href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261223-lei-bottom-patterns/wp1.md"
+                                >WP1 第 8 節</a
+                            >），沒有讀它們的事後漲跌；要做就另開方向。
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>Q3</td>
+                        <td>仍開放：專案還是沒有可靠的歷史股本或市值。</td>
+                    </tr>
+                    <tr>
+                        <td>Q4</td>
+                        <td>
+                            仍開放：還沒有找到老雷原片指定停損或出場的時間點，失效參考價維持叫研究代理。
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>20261221-ma-bull-terrain#Q1</td>
+                        <td>
+                            部分回答：W
+                            底依「頭上有壓力」「站在舊支撐上」分組、底部 2B
+                            依「站在舊支撐上」分組，都看不出差別；底部 2B ×
+                            頭上有壓力判定不了。LS/LP 不在本作，仍開放。
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>20261221-ma-bull-terrain#Q4</td>
+                        <td>
+                            仍開放：本作只數到 34 檔提早結束、主比較兩側 0
+                            筆因此未知，不能證明存活偏差已消除。
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>新增，未排入</td>
+                        <td>
+                            用季線當失敗線時 W
+                            底為什麼比較好，是型態的作用，還是只因為離季線比較遠？這是看過結果之後才提出的問題，要另外預先登記，不能用這段歷史判「有幫助」。
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+            <h2 id="資料與產物在哪裡">資料與產物在哪裡</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>內容</th>
+                        <th>位置</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>計數、D1、WP2 的彙總與收據</td>
+                        <td>
+                            本任務的 <code>wp1/</code>、<code>d1/</code>、<code
+                                >wp2/</code
+                            >
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>事件、配對與逐日表</td>
+                        <td>
+                            研究資料根目錄
+                            <code>tasks/20261223-lei-bottom-patterns/</code> 的
+                            <code>wp1-full/</code
+                            >、<code>d1-full/</code>；SHA-256 在各自的
+                            <code>run_receipt.json</code>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>
+                            逐筆結果 <code>labels.parquet</code>、<code
+                                >event_side.parquet</code
+                            >
+                        </td>
+                        <td>
+                            同一處的 <code>wp2-first/</code>；SHA-256 在
+                            <a
+                                href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261223-lei-bottom-patterns/wp2.md#1-%E5%9F%B7%E8%A1%8C%E8%BA%AB%E4%BB%BD"
+                                >wp2.md 第 1 節</a
+                            >
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>結果暴露紀錄</td>
+                        <td>
+                            <a
+                                href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/docs/en/research-registry.json"
+                                >research-registry.json</a
+                            >
+                            的 <code>lei-bottom-patterns-wp2-exposure</code>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>共用資料</td>
+                        <td>
+                            <code>adjusted-daily-v1</code>，取得方式見<a
+                                href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/docs/en/research-derived-data.md"
+                                >資料契約</a
+                            >
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>執行紀錄（scratch）</td>
+                        <td>
+                            研究資料根目錄
+                            <code>scratch/20261223-lei-bottom-patterns/</code>
+                            的六筆，全部保留，沒有標成可清理
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+            <p>
+                研究資料根目錄是 <code>STOCK_RESEARCH_SHARED_ROOT</code>。<code
+                    >wp2.md</code
+                >
+                引用的 <code>200a9291</code>、<code>33183580</code> 是 #226
+                裡的提交；squash 合併後不在 <code>main</code> 的歷史上，要從
+                <a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/pull/226/commits"
+                    >#226 的提交紀錄</a
+                >看。
+            </p>
+            <h2 id="接下來">接下來</h2>
+            <ul>
+                <li>
+                    照事前判準寫「不成立」，不因底部 2B 離門檻很近就改判，也不開
+                    v2 去調門檻、種子或輪數。
+                </li>
+                <li>
+                    不把這兩種路標單獨當買點。這是「沒有看到比同類股票更好」，不是「看到就該避開」。
+                </li>
+                <li>不開新資料確認登記，不做停損與帳戶回測。</li>
+                <li>
+                    季線失敗線 × W 底留待日後當獨立問題，見<a
+                        href="#%E5%BE%85%E8%A7%A3%E5%95%8F%E9%A1%8C%E7%9A%84%E7%8B%80%E6%85%8B"
+                        >待解問題</a
+                    >。
+                </li>
+                <li>#185、#187、#188 維持暫緩，本研究不依賴它們。</li>
+                <li>
+                    共用資料世代 <code>2026-12-24-20261224T123046Z</code> 的
+                    hold（holder
+                    <code>lei-bottom-patterns</code>）在本收尾審過、合併後才
+                    release。
+                </li>
+            </ul>
+            <h2 id="讀了什麼">讀了什麼</h2>
+            <p>
+                本報告只整理已保存的紀錄：<a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261223-lei-bottom-patterns/wp1.md"
+                    >wp1.md</a
+                >、<a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261223-lei-bottom-patterns/d1.md"
+                    >d1.md</a
+                >、<a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261223-lei-bottom-patterns/wp2.md"
+                    >wp2.md</a
+                >、<code>wp2/summary.json</code>、<code>d1/summary.json</code>
+                與 #226 的審查留言。沒有讀價格，沒有打開逐筆結果檔，也沒有讀
+                2026-10-12 以後的資料。
+            </p>
+            <p class="source">
+                本頁由
+                <a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261223-lei-bottom-patterns/build_web_report.py"
+                    >build_web_report.py</a
+                >
+                從
+                <a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261223-lei-bottom-patterns/report.md"
+                    >report.md</a
+                >
+                產生，內容以 report.md 為準；連到其他檔案的連結開啟 GitHub 上
+                main 的版本。
+            </p>
+        </main>
+    </body>
+</html>
