@@ -42,6 +42,36 @@ Studies sealed before these decisions keep their own hashes, manifests and
 verification. Do not remove, re-pin or weaken them, and do not copy their pattern into
 new work.
 
+### Steps of one study (count first, read outcomes later)
+
+A study that counts before it reads outcomes runs through `research_core/study_steps_v1.py`
+and a runbook from [the template](templates/study-runbook.md). What protects the comparison
+is the order and that every step is about the same study; neither needs a file hash:
+
+| Guard                                         | How                                                                                                   |
+| --------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Registration and reviewed programs come first | Merged, contained in `HEAD` and unchanged by the branch, by Git                                       |
+| Counts before outcomes                        | Labels need a permit, given only for comparisons a finished count left open                           |
+| Exposure before outcomes                      | The registry event is committed; its note names the generation and the rules, no digests              |
+| Unknown rate before any difference            | Worked out per side from the very rows that would be scored; over the registered limit stops scoring  |
+| Same study, run, generation and cutoff        | Each step's `step.json`, compared field by field                                                      |
+| Tables are whole                              | Row count and unique key; the study's own checks (pairs, denominators, serial equals parallel) remain |
+
+A missing, partial or mismatched step is **run again**; it does not end the study. A hold only
+serves unfinished work that still reads a generation on another day, and is released at the
+closeout. If a generation is gone before the labels are finished, count again on the current
+one: never mix generations, and never treat an exposure that was recorded as unseen. Once a
+difference has been computed, a rerun that could change it is an amendment, not a redo.
+
+A review or a session that wants a digest between steps states which concrete error it would
+catch that the table above does not, and its measured cost, before it is added.
+
+The three December 2026 studies (`ma_bull_terrain_run_v1`, `lei_bottom_run_v1`,
+`lei_bottom_io_v1`, their runners, and volume-terrain's `phase2_wp.py`) bound later steps to
+SHA-256 pins of earlier ones, and two of them stopped when a hold was gone. That was stricter
+than this section. They stay unchanged as the record of finished studies; do not import or
+copy them into a new study.
+
 ## 1. What a hash is for
 
 | Risk                            | Does a hash help?                                               | What actually decides it                                                                                           |
@@ -144,4 +174,5 @@ Cold-disk hashing time was not measured. Re-measure before relying on these.
 2. No intermediate file is hashed, manifested or re-verified.
 3. Result files are formatted before the receipt is written.
 4. A generation still read over several days is held, and released when the study ends.
+   Steps that count first and read outcomes later use `study_steps_v1`.
 5. Phase timings are recorded; unknowns are marked as unknown.
