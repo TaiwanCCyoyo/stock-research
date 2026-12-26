@@ -1,5 +1,27 @@
 # 研究總覽與跨 session 交接
 
+<a id="current"></a>
+
+## 現在的主線（2026-12-26）
+
+新的 session 從這裡開始。這一節只留現況，換題或結案時直接改寫；往下各節是歷史紀錄與查找用的索引。
+
+**要回答的問題（擁有者 2026-12-21 原話）：**「確定網路上策略到底有沒有用，或者有用在哪，或是是不是修一下就有用」。最後要能真的拿來投資。支撐壓力是用來判斷型態可不可信的**條件**，不是單獨的買賣訊號：「我比較想要的是靠支撐壓力去幫你們判斷形態有沒有成立」。
+
+**已經有答案的三題**（都是看過的歷史，只能描述）：
+
+| 研究                                                                      | 答案                                                                                                       |
+| ------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| [分價量地形](../../tasks/20261218-volume-terrain/report.md)               | 依登記是「成立」，但改善很小：四項只有「往上穿過價帶之後」猜得準一點，猜錯程度少 0.29%；其他三項看不出差別 |
+| [均線多頭排列 × 支撐壓力](../../tasks/20261221-ma-bull-terrain/report.md) | 頭條不成立：突破壓力那組 +3.0 個百分點但沒過多重比較校正，站在支撐上那組 −4.0                              |
+| [老雷底部 2B 與 W 底](../../tasks/20261223-lei-bottom-patterns/report.md) | 頭條不成立：比同日條件相近的股票 −0.75 與 −2.21 個百分點；2B 離「分不出來」只差 0.03，不能說已證明沒用     |
+
+**下一題：** 型態成立之後，再加上支撐壓力的資訊，能不能判斷得更準。上面第三題已部分回答 W 底與 2B 站在舊支撐上的情況，LS／LP 還沒有答案（[均線研究的 Q1](../../tasks/20261221-ma-bull-terrain/report.md#待解問題的狀態)）。先寫[方向草稿](direction-drafts.md)，方向與登記合併前不讀市場結果。
+
+**下一題會用到的：** 型態 `research_core/patterns/lei_v1/`、支撐壓力帶 `volume_by_price_v1`、同日對照與先漲先跌 `lei_bottom_v1`、共用還原日價 `adjusted-daily-v1`、先計數再看結果的共用步驟 [`study_steps_v1`](artifact-integrity.md#steps-of-one-study-count-first-read-outcomes-later)；規則見[擁有者的精確度標準](research-owner-contract.md#precision-where-the-judgment-is-made--2026-12-20)與[雜湊標準](artifact-integrity.md)。其餘模組多半屬於已結案研究，用到再查[索引](#reusable-research-artifacts)。
+
+**暫緩：** #185、#187、#188。
+
 ## 強勢條件研究的承接脈絡
 
 [型態與條件研究（PR17）](../../tasks/20261013-pattern-scan/mission.md) →
@@ -23,9 +45,11 @@ Navigation UX: [research → dataset → stock contract and acceptance matrix](r
 > its complete original input package; readers fail closed and do not download or
 > recompute missing data. See [the bootstrap availability record](bootstrap-stock-research.md#public-export-availability).
 
-更新：2026-10-05。這是工作入口與索引，不是回測結果、預註冊鎖或第二份暴露紀錄。
+這是工作入口與索引，不是回測結果、預註冊鎖或第二份暴露紀錄。
 
-## 一分鐘接續
+## 2026-10 至 11 月的接續紀錄
+
+以下是當時的現況，保留不改；現在的方向見[最上面](#current)。
 
 - **2026-11-02 工程接續：** [長期研究工程與 UX 接點](decision-records/2026-11-02-long-term-research-engineering.md) 對齊 E1 純記憶體整合、報告閱讀與 #137 互動討論的待定接口；[路線圖](research-roadmap.md) 保留方法、資料、運算、本人接受與產品使用各自的 gate。報告呈現等待不阻止獨立工程，也不放行新市場研究。
 - **2026-10-27 長期路線圖：** [research-roadmap.md](research-roadmap.md) 把現況整理成走到「每天收盤後的明日操作卡」的工作包（營運修復、選股訊號補完、買進區間／停損／停利／張數量測、200 萬帳戶回測、前瞻與產品），含依賴、重用資產與 owner 待決事項。下方 10-05 的條目保留為當時紀錄。
