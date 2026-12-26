@@ -1,6 +1,8 @@
 # Handoff逐項盤點：2026-10-13
 
-2026-10-24 最新交接：Q2–Q6 只有 B1、H1 完成，其餘 10 個家族未完成；見 [Q2–Q6 交接](handoff-q2-q6-v5.md)。
+2026-12-26 補記：12 個家族的 Q1–Q6 已於 2026-10-31 全部完成並交付，見[完整交付](final-delivery.md)。以下是較早的盤點，保留為歷史。
+
+2026-10-24 交接：當時 Q2–Q6 只有 B1、H1 完成，其餘 10 個家族未完成；見 [Q2–Q6 交接](handoff-q2-q6-v5.md)。
 
 2026-10-19 接續政策：先讀 [shared-price continuation v4 的最新政策](execution-shared-v4.md#current-continuation-policy-owner-update-2026-10-19)。
 PR #34 合併前不執行 `update`；Q2–Q6 沿用原衍生表，完成後執行
