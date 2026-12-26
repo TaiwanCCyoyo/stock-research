@@ -1,0 +1,414 @@
+{
+    "1 useless, tied to past returns": {
+        "world": {},
+        "first_seed": 7000000,
+        "histories": 1000,
+        "median_scored_events": 24636,
+        "below_minimum_counts": 0.0,
+        "any_helpful": 0.0,
+        "any_helpful_plus_simulation_error": 0.0,
+        "holm_rejects": 0.0,
+        "headlines": {
+            "full": 0.0,
+            "direction_only": 0.0,
+            "increment_only": 0.0,
+            "not_supported": 0.865,
+            "undetermined": 0.135
+        },
+        "rulers": {
+            "price": {
+                "helpful": 0.0,
+                "excluded": 0.891,
+                "uncertain": 0.109,
+                "undeterminable": 0.0,
+                "mean_gap": 0.00317,
+                "mean_true_gap": 0.00305,
+                "range_ends_below_the_lists_true_gap": 0.0,
+                "range_starts_above_the_lists_true_gap": 0.0,
+                "spread_of_gap": 0.00484,
+                "median_half_range": 0.02035
+            },
+            "volume": {
+                "helpful": 0.0,
+                "excluded": 0.969,
+                "uncertain": 0.031,
+                "undeterminable": 0.0,
+                "mean_gap": 0.0001,
+                "mean_true_gap": 0.0001,
+                "range_ends_below_the_lists_true_gap": 0.0,
+                "range_starts_above_the_lists_true_gap": 0.0,
+                "spread_of_gap": 0.00455,
+                "median_half_range": 0.02051
+            }
+        }
+    },
+    "2 useless, stocks move together": {
+        "world": {
+            "shock": 0.6
+        },
+        "first_seed": 7100000,
+        "histories": 1000,
+        "median_scored_events": 24627,
+        "below_minimum_counts": 0.0,
+        "any_helpful": 0.0,
+        "any_helpful_plus_simulation_error": 0.0,
+        "holm_rejects": 0.001,
+        "headlines": {
+            "full": 0.0,
+            "direction_only": 0.0,
+            "increment_only": 0.0,
+            "not_supported": 0.935,
+            "undetermined": 0.065
+        },
+        "rulers": {
+            "price": {
+                "helpful": 0.0,
+                "excluded": 0.944,
+                "uncertain": 0.056,
+                "undeterminable": 0.0,
+                "mean_gap": 0.00255,
+                "mean_true_gap": 0.00272,
+                "range_ends_below_the_lists_true_gap": 0.0,
+                "range_starts_above_the_lists_true_gap": 0.0,
+                "spread_of_gap": 0.00471,
+                "median_half_range": 0.01968
+            },
+            "volume": {
+                "helpful": 0.0,
+                "excluded": 0.99,
+                "uncertain": 0.01,
+                "undeterminable": 0.0,
+                "mean_gap": 0.0001,
+                "mean_true_gap": 0.00011,
+                "range_ends_below_the_lists_true_gap": 0.0,
+                "range_starts_above_the_lists_true_gap": 0.0,
+                "spread_of_gap": 0.00441,
+                "median_half_range": 0.01978
+            }
+        }
+    },
+    "3 useless, right in some years and wrong in others": {
+        "world": {
+            "shock": 0.3,
+            "tilt": 0.35
+        },
+        "first_seed": 7200000,
+        "histories": 1000,
+        "median_scored_events": 24615,
+        "below_minimum_counts": 0.0,
+        "any_helpful": 0.005,
+        "any_helpful_plus_simulation_error": 0.0087,
+        "holm_rejects": 0.007,
+        "headlines": {
+            "full": 0.005,
+            "direction_only": 0.0,
+            "increment_only": 0.0,
+            "not_supported": 0.418,
+            "undetermined": 0.577
+        },
+        "rulers": {
+            "price": {
+                "helpful": 0.003,
+                "excluded": 0.544,
+                "uncertain": 0.453,
+                "undeterminable": 0.0,
+                "mean_gap": 0.00177,
+                "mean_true_gap": 0.00205,
+                "range_ends_below_the_lists_true_gap": 0.0,
+                "range_starts_above_the_lists_true_gap": 0.003,
+                "spread_of_gap": 0.01016,
+                "median_half_range": 0.02838
+            },
+            "volume": {
+                "helpful": 0.002,
+                "excluded": 0.526,
+                "uncertain": 0.472,
+                "undeterminable": 0.0,
+                "mean_gap": 6e-5,
+                "mean_true_gap": -0.00013,
+                "range_ends_below_the_lists_true_gap": 0.001,
+                "range_starts_above_the_lists_true_gap": 0.005,
+                "spread_of_gap": 0.01078,
+                "median_half_range": 0.03019
+            }
+        }
+    },
+    "3b the same, stronger": {
+        "world": {
+            "shock": 0.3,
+            "tilt": 0.6
+        },
+        "first_seed": 7300000,
+        "histories": 1000,
+        "median_scored_events": 24621,
+        "below_minimum_counts": 0.0,
+        "any_helpful": 0.014,
+        "any_helpful_plus_simulation_error": 0.0201,
+        "holm_rejects": 0.028,
+        "headlines": {
+            "full": 0.013,
+            "direction_only": 0.001,
+            "increment_only": 0.0,
+            "not_supported": 0.247,
+            "undetermined": 0.739
+        },
+        "rulers": {
+            "price": {
+                "helpful": 0.013,
+                "excluded": 0.32,
+                "uncertain": 0.667,
+                "undeterminable": 0.0,
+                "mean_gap": 0.00186,
+                "mean_true_gap": 0.00158,
+                "range_ends_below_the_lists_true_gap": 0.009,
+                "range_starts_above_the_lists_true_gap": 0.014,
+                "spread_of_gap": 0.01732,
+                "median_half_range": 0.04132
+            },
+            "volume": {
+                "helpful": 0.013,
+                "excluded": 0.334,
+                "uncertain": 0.653,
+                "undeterminable": 0.0,
+                "mean_gap": 0.00019,
+                "mean_true_gap": -0.00034,
+                "range_ends_below_the_lists_true_gap": 0.007,
+                "range_starts_above_the_lists_true_gap": 0.013,
+                "spread_of_gap": 0.01861,
+                "median_half_range": 0.0447
+            }
+        }
+    },
+    "4 useless, nearly every event in the same cells": {
+        "world": {
+            "ties": true
+        },
+        "first_seed": 7400000,
+        "histories": 1000,
+        "median_scored_events": 24633,
+        "below_minimum_counts": 0.0,
+        "any_helpful": 0.0,
+        "any_helpful_plus_simulation_error": 0.0,
+        "holm_rejects": 0.002,
+        "headlines": {
+            "full": 0.0,
+            "direction_only": 0.0,
+            "increment_only": 0.0,
+            "not_supported": 0.713,
+            "undetermined": 0.287
+        },
+        "rulers": {
+            "price": {
+                "helpful": 0.0,
+                "excluded": 0.749,
+                "uncertain": 0.251,
+                "undeterminable": 0.0,
+                "mean_gap": 0.00575,
+                "mean_true_gap": 0.00569,
+                "range_ends_below_the_lists_true_gap": 0.0,
+                "range_starts_above_the_lists_true_gap": 0.0,
+                "spread_of_gap": 0.00498,
+                "median_half_range": 0.02053
+            },
+            "volume": {
+                "helpful": 0.0,
+                "excluded": 0.946,
+                "uncertain": 0.054,
+                "undeterminable": 0.0,
+                "mean_gap": 0.00046,
+                "mean_true_gap": 0.0004,
+                "range_ends_below_the_lists_true_gap": 0.0,
+                "range_starts_above_the_lists_true_gap": 0.0,
+                "spread_of_gap": 0.00511,
+                "median_half_range": 0.02052
+            }
+        }
+    },
+    "4b useless, most scores exactly equal": {
+        "world": {
+            "ties": true,
+            "still": 0.7
+        },
+        "first_seed": 7800000,
+        "histories": 1000,
+        "median_scored_events": 24633,
+        "below_minimum_counts": 0.0,
+        "any_helpful": 0.003,
+        "any_helpful_plus_simulation_error": 0.0058,
+        "holm_rejects": 0.004,
+        "headlines": {
+            "full": 0.002,
+            "direction_only": 0.001,
+            "increment_only": 0.0,
+            "not_supported": 0.0,
+            "undetermined": 0.997
+        },
+        "rulers": {
+            "price": {
+                "helpful": 0.0,
+                "excluded": 0.0,
+                "uncertain": 0.007,
+                "undeterminable": 0.993,
+                "mean_gap": 0.02364,
+                "mean_true_gap": 0.02744,
+                "range_ends_below_the_lists_true_gap": 0.0,
+                "range_starts_above_the_lists_true_gap": 0.0,
+                "spread_of_gap": 0.00517,
+                "median_half_range": 0.03688
+            },
+            "volume": {
+                "helpful": 0.003,
+                "excluded": 0.046,
+                "uncertain": 0.749,
+                "undeterminable": 0.202,
+                "mean_gap": 0.01133,
+                "mean_true_gap": 0.01204,
+                "range_ends_below_the_lists_true_gap": 0.0,
+                "range_starts_above_the_lists_true_gap": 0.0,
+                "spread_of_gap": 0.0081,
+                "median_half_range": 0.03275
+            }
+        }
+    },
+    "5 as 3, near the smallest allowed sample": {
+        "world": {
+            "shock": 0.3,
+            "tilt": 0.35,
+            "keep": 0.28
+        },
+        "first_seed": 7500000,
+        "histories": 1000,
+        "median_scored_events": 6896,
+        "below_minimum_counts": 0.033,
+        "any_helpful": 0.001,
+        "any_helpful_plus_simulation_error": 0.0026,
+        "holm_rejects": 0.001,
+        "headlines": {
+            "full": 0.001,
+            "direction_only": 0.0,
+            "increment_only": 0.0,
+            "not_supported": 0.052,
+            "undetermined": 0.947
+        },
+        "rulers": {
+            "price": {
+                "helpful": 0.0,
+                "excluded": 0.134,
+                "uncertain": 0.866,
+                "undeterminable": 0.0,
+                "mean_gap": 0.00204,
+                "mean_true_gap": 0.00124,
+                "range_ends_below_the_lists_true_gap": 0.0,
+                "range_starts_above_the_lists_true_gap": 0.001,
+                "spread_of_gap": 0.01167,
+                "median_half_range": 0.04071
+            },
+            "volume": {
+                "helpful": 0.001,
+                "excluded": 0.204,
+                "uncertain": 0.795,
+                "undeterminable": 0.0,
+                "mean_gap": 6e-5,
+                "mean_true_gap": -0.00019,
+                "range_ends_below_the_lists_true_gap": 0.0,
+                "range_starts_above_the_lists_true_gap": 0.002,
+                "spread_of_gap": 0.01194,
+                "median_half_range": 0.04121
+            }
+        }
+    },
+    "6 truly 3 points better": {
+        "world": {
+            "shock": 0.3,
+            "tilt": 0.35,
+            "effect": 0.175
+        },
+        "first_seed": 7600000,
+        "histories": 1000,
+        "median_scored_events": 24620,
+        "below_minimum_counts": 0.0,
+        "any_helpful": 0.412,
+        "any_helpful_plus_simulation_error": 0.4376,
+        "holm_rejects": 0.463,
+        "headlines": {
+            "full": 0.394,
+            "direction_only": 0.018,
+            "increment_only": 0.0,
+            "not_supported": 0.015,
+            "undetermined": 0.573
+        },
+        "rulers": {
+            "price": {
+                "helpful": 0.342,
+                "excluded": 0.021,
+                "uncertain": 0.637,
+                "undeterminable": 0.0,
+                "mean_gap": 0.02941,
+                "mean_true_gap": 0.02954,
+                "range_ends_below_the_lists_true_gap": 0.002,
+                "range_starts_above_the_lists_true_gap": 0.003,
+                "spread_of_gap": 0.01418,
+                "median_half_range": 0.03399
+            },
+            "volume": {
+                "helpful": 0.37,
+                "excluded": 0.019,
+                "uncertain": 0.611,
+                "undeterminable": 0.0,
+                "mean_gap": 0.0311,
+                "mean_true_gap": 0.03113,
+                "range_ends_below_the_lists_true_gap": 0.006,
+                "range_starts_above_the_lists_true_gap": 0.005,
+                "spread_of_gap": 0.01546,
+                "median_half_range": 0.03549
+            }
+        }
+    },
+    "6b truly 5 points better": {
+        "world": {
+            "shock": 0.3,
+            "tilt": 0.35,
+            "effect": 0.28
+        },
+        "first_seed": 7700000,
+        "histories": 1000,
+        "median_scored_events": 24620,
+        "below_minimum_counts": 0.0,
+        "any_helpful": 0.861,
+        "any_helpful_plus_simulation_error": 0.879,
+        "holm_rejects": 0.892,
+        "headlines": {
+            "full": 0.844,
+            "direction_only": 0.017,
+            "increment_only": 0.0,
+            "not_supported": 0.0,
+            "undetermined": 0.139
+        },
+        "rulers": {
+            "price": {
+                "helpful": 0.829,
+                "excluded": 0.0,
+                "uncertain": 0.171,
+                "undeterminable": 0.0,
+                "mean_gap": 0.05145,
+                "mean_true_gap": 0.05221,
+                "range_ends_below_the_lists_true_gap": 0.01,
+                "range_starts_above_the_lists_true_gap": 0.006,
+                "spread_of_gap": 0.01429,
+                "median_half_range": 0.03471
+            },
+            "volume": {
+                "helpful": 0.832,
+                "excluded": 0.0,
+                "uncertain": 0.168,
+                "undeterminable": 0.0,
+                "mean_gap": 0.05418,
+                "mean_true_gap": 0.05496,
+                "range_ends_below_the_lists_true_gap": 0.007,
+                "range_starts_above_the_lists_true_gap": 0.007,
+                "spread_of_gap": 0.01492,
+                "median_half_range": 0.03608
+            }
+        }
+    }
+}

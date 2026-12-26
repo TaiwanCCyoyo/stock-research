@@ -50,15 +50,15 @@ counts already know, `research_core/study_steps_v1.py` and a runbook from
 in its own runner. What protects the comparison is the order and that every step is about the
 same study and the same rows; neither needs a file hash:
 
-| Guard                                         | How                                                                                                                                  |
-| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| Registration and reviewed programs come first | Merged, contained in `HEAD` and unchanged by the branch, by Git                                                                      |
-| Counts before outcomes                        | Labels need a permit, given only when the counts are this study's, whole, and ran the registration and counting code still in `HEAD` |
-| Denominator before outcomes                   | The counts' `planned` table fixes every row, side and weight; labels must cover it exactly, unknown rows included                    |
-| Exposure before outcomes                      | One committed registry event per run, naming its run, generation and cutoff; the labels' own commit already holds it                 |
-| Unknown rate before any difference            | Per side, with the planned weights, over all planned rows; over the registered limit stops scoring                                   |
-| Same study, run, generation and cutoff        | Each step's `step.json`, compared field by field                                                                                     |
-| Tables are whole                              | Row count and unique key; the study's own checks (pairs, denominators, serial equals parallel) remain                                |
+| Guard                                         | How                                                                                                                                          |
+| --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Registration and reviewed programs come first | Merged, contained in `HEAD` and unchanged by the branch, by Git; a study that names no comparison program yet may count but opens no outcome |
+| Counts before outcomes                        | Labels need a permit, given only when the counts are this study's, whole, and ran the registration and counting code still in `HEAD`         |
+| Denominator before outcomes                   | The counts' `planned` table fixes every row, side and weight; labels must cover it exactly, unknown rows included                            |
+| Exposure before outcomes                      | One committed registry event per run, naming its run, generation and cutoff; the labels' own commit already holds it                         |
+| Unknown rate before any difference            | Per side, with the planned weights, over all planned rows; over the registered limit stops scoring                                           |
+| Same study, run, generation and cutoff        | Each step's `step.json`, compared field by field                                                                                             |
+| Tables are whole                              | Row count and unique key; the study's own checks (pairs, denominators, serial equals parallel) remain                                        |
 
 A missing, partial or mismatched step is **run again in a new folder**; it does not end the
 study, and a finished step is never written over. A hold only serves unfinished work that

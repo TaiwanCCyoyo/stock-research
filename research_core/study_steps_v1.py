@@ -60,7 +60,7 @@ class Study:
     registration: str  # repository path of the mission
     counting: tuple[str, ...]  # repository paths of the reviewed code that decides the counts
     labelling: tuple[str, ...]  # ... and of the code that decides the labels
-    programs: tuple[str, ...]  # the other reviewed code this study runs, such as the scoring
+    programs: tuple[str, ...]  # the reviewed code that compares the labels; may be empty while the study only counts
     comparisons: tuple[str, ...]  # the main comparisons
     window: Mapping[str, str]
     cutoff: str
@@ -211,10 +211,13 @@ def exposure_event(study: Study, identity: Mapping[str, Any], *, recorded_on: st
 def open_outcomes(study: Study, counts: Step, root: Path = REPO_ROOT, *, fetch: bool = True) -> OutcomePermit:
     """Leave to read outcomes, after checking that
 
+    - the study names the program that will compare the labels: until that is reviewed, no outcome is opened;
     - the registration and programs are merged, and the registration and counting code are still what these counts ran;
     - the counts are this study's, whole, and plan every side of each comparison they left open;
     - the exposure event of this very run is committed.
     """
+    if not study.programs:
+        raise StudyStop("this study names no comparison program yet; review and merge it before any outcome is read")
     merged_commits(study, root, fetch=fetch)  # also refuses an exposure that is written but not committed
     _require_about(study, counts)
     if counts.name != COUNTS or set(counts.closed) - set(study.comparisons):
