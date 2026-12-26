@@ -41,5 +41,671 @@
         },
         "verdicts_that_differ": 2,
         "headlines_that_differ": 1
+    },
+    "1 useless, tied to past returns": {
+        "world": {},
+        "first_seed": 9000000,
+        "rounds": 10000,
+        "histories": 1000,
+        "median_scored_events": 24622,
+        "stopped": {},
+        "any_helpful": 0.0,
+        "any_helpful_plus_simulation_error": 0.0,
+        "holm_rejects": {
+            "of": 1000,
+            "rate": 0.001,
+            "histories_without_a_test": 0
+        },
+        "headlines": {
+            "full": 0.0,
+            "direction_only": 0.0,
+            "increment_only": 0.0,
+            "not_supported": 0.849,
+            "undetermined": 0.151,
+            "stopped_before_a_headline": 0.0
+        },
+        "rulers": {
+            "price": {
+                "helpful": 0.0,
+                "excluded": 0.886,
+                "uncertain": 0.114,
+                "undeterminable_or_stopped": 0.0,
+                "judged": {
+                    "of": 1000,
+                    "median_gap": 0.00311,
+                    "median_true_gap": 0.00315,
+                    "median_half_range": 0.02051,
+                    "range_ends_below_the_lists_true_gap": 0.0,
+                    "range_starts_above_the_lists_true_gap": 0.0,
+                    "excluded": 0.886
+                },
+                "excluded_when_the_list_is_worth_3_points_or_more": {
+                    "of": 0,
+                    "rate": null
+                },
+                "excluded_when_the_list_is_worth_3_to_4_points": {
+                    "of": 0,
+                    "rate": null
+                }
+            },
+            "volume": {
+                "helpful": 0.0,
+                "excluded": 0.96,
+                "uncertain": 0.04,
+                "undeterminable_or_stopped": 0.0,
+                "judged": {
+                    "of": 1000,
+                    "median_gap": 0.00027,
+                    "median_true_gap": 0.00011,
+                    "median_half_range": 0.02063,
+                    "range_ends_below_the_lists_true_gap": 0.001,
+                    "range_starts_above_the_lists_true_gap": 0.0,
+                    "excluded": 0.96
+                },
+                "excluded_when_the_list_is_worth_3_points_or_more": {
+                    "of": 0,
+                    "rate": null
+                },
+                "excluded_when_the_list_is_worth_3_to_4_points": {
+                    "of": 0,
+                    "rate": null
+                }
+            }
+        }
+    },
+    "2 useless, stocks move together": {
+        "world": {
+            "shock": 0.6
+        },
+        "first_seed": 9100000,
+        "rounds": 10000,
+        "histories": 1000,
+        "median_scored_events": 24624,
+        "stopped": {},
+        "any_helpful": 0.0,
+        "any_helpful_plus_simulation_error": 0.0,
+        "holm_rejects": {
+            "of": 1000,
+            "rate": 0.0,
+            "histories_without_a_test": 0
+        },
+        "headlines": {
+            "full": 0.0,
+            "direction_only": 0.0,
+            "increment_only": 0.0,
+            "not_supported": 0.923,
+            "undetermined": 0.077,
+            "stopped_before_a_headline": 0.0
+        },
+        "rulers": {
+            "price": {
+                "helpful": 0.0,
+                "excluded": 0.933,
+                "uncertain": 0.067,
+                "undeterminable_or_stopped": 0.0,
+                "judged": {
+                    "of": 1000,
+                    "median_gap": 0.00257,
+                    "median_true_gap": 0.00277,
+                    "median_half_range": 0.01999,
+                    "range_ends_below_the_lists_true_gap": 0.0,
+                    "range_starts_above_the_lists_true_gap": 0.0,
+                    "excluded": 0.933
+                },
+                "excluded_when_the_list_is_worth_3_points_or_more": {
+                    "of": 0,
+                    "rate": null
+                },
+                "excluded_when_the_list_is_worth_3_to_4_points": {
+                    "of": 0,
+                    "rate": null
+                }
+            },
+            "volume": {
+                "helpful": 0.0,
+                "excluded": 0.987,
+                "uncertain": 0.013,
+                "undeterminable_or_stopped": 0.0,
+                "judged": {
+                    "of": 1000,
+                    "median_gap": -4e-5,
+                    "median_true_gap": 8e-5,
+                    "median_half_range": 0.0198,
+                    "range_ends_below_the_lists_true_gap": 0.0,
+                    "range_starts_above_the_lists_true_gap": 0.0,
+                    "excluded": 0.987
+                },
+                "excluded_when_the_list_is_worth_3_points_or_more": {
+                    "of": 0,
+                    "rate": null
+                },
+                "excluded_when_the_list_is_worth_3_to_4_points": {
+                    "of": 0,
+                    "rate": null
+                }
+            }
+        }
+    },
+    "3 useless, right in some years and wrong in others": {
+        "world": {
+            "shock": 0.3,
+            "tilt": 0.35
+        },
+        "first_seed": 9200000,
+        "rounds": 10000,
+        "histories": 1000,
+        "median_scored_events": 24618,
+        "stopped": {},
+        "any_helpful": 0.002,
+        "any_helpful_plus_simulation_error": 0.0043,
+        "holm_rejects": {
+            "of": 1000,
+            "rate": 0.007,
+            "histories_without_a_test": 0
+        },
+        "headlines": {
+            "full": 0.002,
+            "direction_only": 0.0,
+            "increment_only": 0.0,
+            "not_supported": 0.417,
+            "undetermined": 0.581,
+            "stopped_before_a_headline": 0.0
+        },
+        "rulers": {
+            "price": {
+                "helpful": 0.002,
+                "excluded": 0.526,
+                "uncertain": 0.472,
+                "undeterminable_or_stopped": 0.0,
+                "judged": {
+                    "of": 1000,
+                    "median_gap": 0.00099,
+                    "median_true_gap": 0.00214,
+                    "median_half_range": 0.02897,
+                    "range_ends_below_the_lists_true_gap": 0.001,
+                    "range_starts_above_the_lists_true_gap": 0.001,
+                    "excluded": 0.526
+                },
+                "excluded_when_the_list_is_worth_3_points_or_more": {
+                    "of": 0,
+                    "rate": null
+                },
+                "excluded_when_the_list_is_worth_3_to_4_points": {
+                    "of": 0,
+                    "rate": null
+                }
+            },
+            "volume": {
+                "helpful": 0.001,
+                "excluded": 0.522,
+                "uncertain": 0.477,
+                "undeterminable_or_stopped": 0.0,
+                "judged": {
+                    "of": 1000,
+                    "median_gap": -0.00133,
+                    "median_true_gap": -0.00013,
+                    "median_half_range": 0.03071,
+                    "range_ends_below_the_lists_true_gap": 0.003,
+                    "range_starts_above_the_lists_true_gap": 0.001,
+                    "excluded": 0.522
+                },
+                "excluded_when_the_list_is_worth_3_points_or_more": {
+                    "of": 0,
+                    "rate": null
+                },
+                "excluded_when_the_list_is_worth_3_to_4_points": {
+                    "of": 0,
+                    "rate": null
+                }
+            }
+        }
+    },
+    "3b the same, stronger": {
+        "world": {
+            "shock": 0.3,
+            "tilt": 0.6
+        },
+        "first_seed": 9300000,
+        "rounds": 10000,
+        "histories": 1000,
+        "median_scored_events": 24625,
+        "stopped": {},
+        "any_helpful": 0.016,
+        "any_helpful_plus_simulation_error": 0.0225,
+        "holm_rejects": {
+            "of": 1000,
+            "rate": 0.026,
+            "histories_without_a_test": 0
+        },
+        "headlines": {
+            "full": 0.016,
+            "direction_only": 0.0,
+            "increment_only": 0.0,
+            "not_supported": 0.243,
+            "undetermined": 0.741,
+            "stopped_before_a_headline": 0.0
+        },
+        "rulers": {
+            "price": {
+                "helpful": 0.013,
+                "excluded": 0.318,
+                "uncertain": 0.669,
+                "undeterminable_or_stopped": 0.0,
+                "judged": {
+                    "of": 1000,
+                    "median_gap": -0.00035,
+                    "median_true_gap": 0.00174,
+                    "median_half_range": 0.04164,
+                    "range_ends_below_the_lists_true_gap": 0.005,
+                    "range_starts_above_the_lists_true_gap": 0.011,
+                    "excluded": 0.318
+                },
+                "excluded_when_the_list_is_worth_3_points_or_more": {
+                    "of": 0,
+                    "rate": null
+                },
+                "excluded_when_the_list_is_worth_3_to_4_points": {
+                    "of": 0,
+                    "rate": null
+                }
+            },
+            "volume": {
+                "helpful": 0.011,
+                "excluded": 0.312,
+                "uncertain": 0.677,
+                "undeterminable_or_stopped": 0.0,
+                "judged": {
+                    "of": 1000,
+                    "median_gap": -0.00343,
+                    "median_true_gap": -0.00034,
+                    "median_half_range": 0.04482,
+                    "range_ends_below_the_lists_true_gap": 0.005,
+                    "range_starts_above_the_lists_true_gap": 0.013,
+                    "excluded": 0.312
+                },
+                "excluded_when_the_list_is_worth_3_points_or_more": {
+                    "of": 0,
+                    "rate": null
+                },
+                "excluded_when_the_list_is_worth_3_to_4_points": {
+                    "of": 0,
+                    "rate": null
+                }
+            }
+        }
+    },
+    "4 useless, nearly every event in the same cells": {
+        "world": {
+            "ties": true
+        },
+        "first_seed": 9400000,
+        "rounds": 10000,
+        "histories": 1000,
+        "median_scored_events": 24614,
+        "stopped": {},
+        "any_helpful": 0.0,
+        "any_helpful_plus_simulation_error": 0.0,
+        "holm_rejects": {
+            "of": 1000,
+            "rate": 0.002,
+            "histories_without_a_test": 0
+        },
+        "headlines": {
+            "full": 0.0,
+            "direction_only": 0.0,
+            "increment_only": 0.0,
+            "not_supported": 0.724,
+            "undetermined": 0.276,
+            "stopped_before_a_headline": 0.0
+        },
+        "rulers": {
+            "price": {
+                "helpful": 0.0,
+                "excluded": 0.761,
+                "uncertain": 0.239,
+                "undeterminable_or_stopped": 0.0,
+                "judged": {
+                    "of": 1000,
+                    "median_gap": 0.00547,
+                    "median_true_gap": 0.00559,
+                    "median_half_range": 0.02074,
+                    "range_ends_below_the_lists_true_gap": 0.0,
+                    "range_starts_above_the_lists_true_gap": 0.0,
+                    "excluded": 0.761
+                },
+                "excluded_when_the_list_is_worth_3_points_or_more": {
+                    "of": 0,
+                    "rate": null
+                },
+                "excluded_when_the_list_is_worth_3_to_4_points": {
+                    "of": 0,
+                    "rate": null
+                }
+            },
+            "volume": {
+                "helpful": 0.0,
+                "excluded": 0.955,
+                "uncertain": 0.045,
+                "undeterminable_or_stopped": 0.0,
+                "judged": {
+                    "of": 1000,
+                    "median_gap": 0.00037,
+                    "median_true_gap": 0.00049,
+                    "median_half_range": 0.02072,
+                    "range_ends_below_the_lists_true_gap": 0.0,
+                    "range_starts_above_the_lists_true_gap": 0.0,
+                    "excluded": 0.955
+                },
+                "excluded_when_the_list_is_worth_3_points_or_more": {
+                    "of": 0,
+                    "rate": null
+                },
+                "excluded_when_the_list_is_worth_3_to_4_points": {
+                    "of": 0,
+                    "rate": null
+                }
+            }
+        }
+    },
+    "4b useless, most scores exactly equal": {
+        "world": {
+            "ties": true,
+            "still": 0.7
+        },
+        "first_seed": 9800000,
+        "rounds": 10000,
+        "histories": 1000,
+        "median_scored_events": 24627,
+        "stopped": {},
+        "any_helpful": 0.002,
+        "any_helpful_plus_simulation_error": 0.0043,
+        "holm_rejects": {
+            "of": 798,
+            "rate": 0.0025,
+            "histories_without_a_test": 202
+        },
+        "headlines": {
+            "full": 0.002,
+            "direction_only": 0.0,
+            "increment_only": 0.0,
+            "not_supported": 0.0,
+            "undetermined": 0.998,
+            "stopped_before_a_headline": 0.0
+        },
+        "rulers": {
+            "price": {
+                "helpful": 0.0,
+                "excluded": 0.0,
+                "uncertain": 0.006,
+                "undeterminable_or_stopped": 0.994,
+                "judged": {
+                    "of": 6,
+                    "median_gap": 0.0193,
+                    "median_true_gap": 0.02085,
+                    "median_half_range": 0.03435,
+                    "range_ends_below_the_lists_true_gap": 0.0,
+                    "range_starts_above_the_lists_true_gap": 0.0,
+                    "excluded": 0.0
+                },
+                "excluded_when_the_list_is_worth_3_points_or_more": {
+                    "of": 0,
+                    "rate": null
+                },
+                "excluded_when_the_list_is_worth_3_to_4_points": {
+                    "of": 0,
+                    "rate": null
+                }
+            },
+            "volume": {
+                "helpful": 0.002,
+                "excluded": 0.04,
+                "uncertain": 0.756,
+                "undeterminable_or_stopped": 0.202,
+                "judged": {
+                    "of": 798,
+                    "median_gap": 0.01165,
+                    "median_true_gap": 0.01181,
+                    "median_half_range": 0.0329,
+                    "range_ends_below_the_lists_true_gap": 0.0,
+                    "range_starts_above_the_lists_true_gap": 0.0,
+                    "excluded": 0.0501
+                },
+                "excluded_when_the_list_is_worth_3_points_or_more": {
+                    "of": 2,
+                    "rate": 0.0
+                },
+                "excluded_when_the_list_is_worth_3_to_4_points": {
+                    "of": 2,
+                    "rate": 0.0
+                }
+            }
+        }
+    },
+    "5 as 3, near the smallest allowed sample": {
+        "world": {
+            "shock": 0.3,
+            "tilt": 0.35,
+            "keep": 0.28
+        },
+        "first_seed": 9500000,
+        "rounds": 10000,
+        "histories": 1000,
+        "median_scored_events": 6897,
+        "stopped": {
+            "minimum counts": 24
+        },
+        "any_helpful": 0.001,
+        "any_helpful_plus_simulation_error": 0.0026,
+        "holm_rejects": {
+            "of": 976,
+            "rate": 0.001,
+            "histories_without_a_test": 24
+        },
+        "headlines": {
+            "full": 0.001,
+            "direction_only": 0.0,
+            "increment_only": 0.0,
+            "not_supported": 0.046,
+            "undetermined": 0.929,
+            "stopped_before_a_headline": 0.024
+        },
+        "rulers": {
+            "price": {
+                "helpful": 0.001,
+                "excluded": 0.144,
+                "uncertain": 0.831,
+                "undeterminable_or_stopped": 0.024,
+                "judged": {
+                    "of": 976,
+                    "median_gap": 0.00107,
+                    "median_true_gap": 0.00136,
+                    "median_half_range": 0.04069,
+                    "range_ends_below_the_lists_true_gap": 0.0,
+                    "range_starts_above_the_lists_true_gap": 0.001,
+                    "excluded": 0.1475
+                },
+                "excluded_when_the_list_is_worth_3_points_or_more": {
+                    "of": 0,
+                    "rate": null
+                },
+                "excluded_when_the_list_is_worth_3_to_4_points": {
+                    "of": 0,
+                    "rate": null
+                }
+            },
+            "volume": {
+                "helpful": 0.0,
+                "excluded": 0.163,
+                "uncertain": 0.813,
+                "undeterminable_or_stopped": 0.024,
+                "judged": {
+                    "of": 976,
+                    "median_gap": -0.00069,
+                    "median_true_gap": -0.00014,
+                    "median_half_range": 0.0417,
+                    "range_ends_below_the_lists_true_gap": 0.0,
+                    "range_starts_above_the_lists_true_gap": 0.0,
+                    "excluded": 0.167
+                },
+                "excluded_when_the_list_is_worth_3_points_or_more": {
+                    "of": 0,
+                    "rate": null
+                },
+                "excluded_when_the_list_is_worth_3_to_4_points": {
+                    "of": 0,
+                    "rate": null
+                }
+            }
+        }
+    },
+    "6 truly 3 points better": {
+        "world": {
+            "shock": 0.3,
+            "tilt": 0.35,
+            "effect": 0.175
+        },
+        "first_seed": 9600000,
+        "rounds": 10000,
+        "histories": 1000,
+        "median_scored_events": 24626,
+        "stopped": {},
+        "any_helpful": 0.394,
+        "any_helpful_plus_simulation_error": 0.4194,
+        "holm_rejects": {
+            "of": 1000,
+            "rate": 0.437,
+            "histories_without_a_test": 0
+        },
+        "headlines": {
+            "full": 0.375,
+            "direction_only": 0.019,
+            "increment_only": 0.0,
+            "not_supported": 0.021,
+            "undetermined": 0.585,
+            "stopped_before_a_headline": 0.0
+        },
+        "rulers": {
+            "price": {
+                "helpful": 0.331,
+                "excluded": 0.033,
+                "uncertain": 0.636,
+                "undeterminable_or_stopped": 0.0,
+                "judged": {
+                    "of": 1000,
+                    "median_gap": 0.02877,
+                    "median_true_gap": 0.0318,
+                    "median_half_range": 0.03421,
+                    "range_ends_below_the_lists_true_gap": 0.004,
+                    "range_starts_above_the_lists_true_gap": 0.005,
+                    "excluded": 0.033
+                },
+                "excluded_when_the_list_is_worth_3_points_or_more": {
+                    "of": 665,
+                    "rate": 0.003
+                },
+                "excluded_when_the_list_is_worth_3_to_4_points": {
+                    "of": 665,
+                    "rate": 0.003
+                }
+            },
+            "volume": {
+                "helpful": 0.359,
+                "excluded": 0.029,
+                "uncertain": 0.612,
+                "undeterminable_or_stopped": 0.0,
+                "judged": {
+                    "of": 1000,
+                    "median_gap": 0.03053,
+                    "median_true_gap": 0.03356,
+                    "median_half_range": 0.03538,
+                    "range_ends_below_the_lists_true_gap": 0.007,
+                    "range_starts_above_the_lists_true_gap": 0.007,
+                    "excluded": 0.029
+                },
+                "excluded_when_the_list_is_worth_3_points_or_more": {
+                    "of": 751,
+                    "rate": 0.0027
+                },
+                "excluded_when_the_list_is_worth_3_to_4_points": {
+                    "of": 751,
+                    "rate": 0.0027
+                }
+            }
+        }
+    },
+    "6b truly 5 points better": {
+        "world": {
+            "shock": 0.3,
+            "tilt": 0.35,
+            "effect": 0.28
+        },
+        "first_seed": 9700000,
+        "rounds": 10000,
+        "histories": 1000,
+        "median_scored_events": 24624,
+        "stopped": {},
+        "any_helpful": 0.876,
+        "any_helpful_plus_simulation_error": 0.8931,
+        "holm_rejects": {
+            "of": 1000,
+            "rate": 0.91,
+            "histories_without_a_test": 0
+        },
+        "headlines": {
+            "full": 0.862,
+            "direction_only": 0.014,
+            "increment_only": 0.0,
+            "not_supported": 0.001,
+            "undetermined": 0.123,
+            "stopped_before_a_headline": 0.0
+        },
+        "rulers": {
+            "price": {
+                "helpful": 0.838,
+                "excluded": 0.001,
+                "uncertain": 0.161,
+                "undeterminable_or_stopped": 0.0,
+                "judged": {
+                    "of": 1000,
+                    "median_gap": 0.0528,
+                    "median_true_gap": 0.05316,
+                    "median_half_range": 0.03487,
+                    "range_ends_below_the_lists_true_gap": 0.005,
+                    "range_starts_above_the_lists_true_gap": 0.002,
+                    "excluded": 0.001
+                },
+                "excluded_when_the_list_is_worth_3_points_or_more": {
+                    "of": 996,
+                    "rate": 0.0
+                },
+                "excluded_when_the_list_is_worth_3_to_4_points": {
+                    "of": 9,
+                    "rate": 0.0
+                }
+            },
+            "volume": {
+                "helpful": 0.854,
+                "excluded": 0.001,
+                "uncertain": 0.145,
+                "undeterminable_or_stopped": 0.0,
+                "judged": {
+                    "of": 1000,
+                    "median_gap": 0.05516,
+                    "median_true_gap": 0.05605,
+                    "median_half_range": 0.03588,
+                    "range_ends_below_the_lists_true_gap": 0.008,
+                    "range_starts_above_the_lists_true_gap": 0.008,
+                    "excluded": 0.001
+                },
+                "excluded_when_the_list_is_worth_3_points_or_more": {
+                    "of": 996,
+                    "rate": 0.001
+                },
+                "excluded_when_the_list_is_worth_3_to_4_points": {
+                    "of": 6,
+                    "rate": 0.1667
+                }
+            }
+        }
     }
 }
