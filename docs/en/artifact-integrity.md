@@ -44,24 +44,31 @@ new work.
 
 ### Steps of one study (count first, read outcomes later)
 
-A study that counts before it reads outcomes runs through `research_core/study_steps_v1.py`
-and a runbook from [the template](templates/study-runbook.md). What protects the comparison
-is the order and that every step is about the same study; neither needs a file hash:
+For a study that counts before it reads outcomes and compares fixed sides whose rows the
+counts already know, `research_core/study_steps_v1.py` and a runbook from
+[the template](templates/study-runbook.md) do the steps. Another design keeps the same guards
+in its own runner. What protects the comparison is the order and that every step is about the
+same study and the same rows; neither needs a file hash:
 
-| Guard                                         | How                                                                                                   |
-| --------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| Registration and reviewed programs come first | Merged, contained in `HEAD` and unchanged by the branch, by Git                                       |
-| Counts before outcomes                        | Labels need a permit, given only for comparisons a finished count left open                           |
-| Exposure before outcomes                      | The registry event is committed; its note names the generation and the rules, no digests              |
-| Unknown rate before any difference            | Worked out per side from the very rows that would be scored; over the registered limit stops scoring  |
-| Same study, run, generation and cutoff        | Each step's `step.json`, compared field by field                                                      |
-| Tables are whole                              | Row count and unique key; the study's own checks (pairs, denominators, serial equals parallel) remain |
+| Guard                                         | How                                                                                                                     |
+| --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Registration and reviewed programs come first | Merged, contained in `HEAD` and unchanged by the branch, by Git                                                         |
+| Counts before outcomes                        | Labels need a permit, given only when the counts are this study's, whole, and made by the counting code still in `HEAD` |
+| Denominator before outcomes                   | The counts' `planned` table fixes every row, side and weight; labels must cover it exactly, unknown rows included       |
+| Exposure before outcomes                      | One committed registry event per run, naming its run, generation and cutoff; no digests                                 |
+| Unknown rate before any difference            | Per side, with the planned weights, over all planned rows; over the registered limit stops scoring                      |
+| Same study, run, generation and cutoff        | Each step's `step.json`, compared field by field                                                                        |
+| Tables are whole                              | Row count and unique key; the study's own checks (pairs, denominators, serial equals parallel) remain                   |
 
-A missing, partial or mismatched step is **run again**; it does not end the study. A hold only
-serves unfinished work that still reads a generation on another day, and is released at the
-closeout. If a generation is gone before the labels are finished, count again on the current
-one: never mix generations, and never treat an exposure that was recorded as unseen. Once a
-difference has been computed, a rerun that could change it is an amendment, not a redo.
+A missing, partial or mismatched step is **run again in a new folder**; it does not end the
+study, and a finished step is never written over. A hold only serves unfinished work that
+still reads a generation on another day, and is released at the closeout. If a generation is gone before the labels are finished, count again on the current
+one, as a new run with its own exposure event: never mix generations, and never treat an
+exposure that was recorded as unseen. Once a difference has been computed, a rerun that could
+change it is an amendment, not a redo.
+
+A side over its unknown limit stops every main comparison by default. A registration that
+lets one go on alone is followed as written, in that study's runner.
 
 A review or a session that wants a digest between steps states which concrete error it would
 catch that the table above does not, and its measured cost, before it is added.
