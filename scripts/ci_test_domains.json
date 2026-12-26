@@ -69,6 +69,7 @@
                 "tasks/20261012-research-data-entry/*"
             ],
             "tests": [
+                "scripts/tests/test_study_steps_v1.py",
                 "scripts/tests/test_derived_features_chunk_v2.py",
                 "scripts/tests/test_maintained_adjusted_daily.py",
                 "scripts/tests/test_adjusted_daily_parts.py",
@@ -608,6 +609,10 @@
                 "scripts/tests/test_pattern_stops_grades_v1.py",
                 "scripts/tests/test_pattern_stops_inference_v1.py"
             ]
+        },
+        "study_steps": {
+            "paths": ["research_core/study_steps_v1.py"],
+            "tests": ["scripts/tests/test_study_steps_v1.py"]
         },
         "research_registry": {
             "paths": [
@@ -1156,6 +1161,7 @@
         "scripts/tests/test_studio_review_coverage.py",
         "scripts/tests/test_study_cards.py",
         "scripts/tests/test_study_presentation.py",
+        "scripts/tests/test_study_steps_v1.py",
         "scripts/tests/test_supplement_hhhl_v4_audit.py",
         "scripts/tests/test_supplement_hhhl_v4_diagnostics.py",
         "scripts/tests/test_technical_daily_v1.py",
