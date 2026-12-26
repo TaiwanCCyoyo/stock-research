@@ -358,6 +358,19 @@
             "recorded_on": "2026-12-22",
             "source": "tasks/20261221-ma-bull-terrain/mission.md",
             "note": "Recorded before the first outcome of the preregistered ma-bull-terrain.v1 study (WP2: V2 outcome, V3-V5 P/X/W/S families, V6 trades). Fixed before any outcome was read: adjusted-daily-v1 generation 2026-12-21-20261221T123054Z (held as ma-bull-terrain), as_of 2026-10-12, PR17 universe of 1,942 codes and calendar, the WP1 events (events.parquet SHA-256 3e7962fa20eba2285a8c152326383ea61ef0e0b0e25e18b7bf88c92a07afdfbb, rebuilt and checked equal, main sample 78,878) and the WP1 industry mapping (industries.json SHA-256 69c82e3633a12c79371ac6120005d7097f91c9bbcaae68bf661364a354072d26). V4 gate per side: >= 300 events, >= 100 stocks, >= 8 years with >= 10 events, >= 50 of each outcome; Holm per family at 0.05; helpful needs >= 3 pp and both halves (2010-2017, 2018-2026-10-12) >= 1.5 pp; stock-by-year bootstrap 2,000 rounds, seed 20261221, 99% interval; costs 0.1425% each side plus 0.3% tax, versus 0050. All prices in the window were viewed by earlier studies, so results are descriptive with no validation period; confirmation needs a separate registration on later data (V7). Dates after 2026-10-12 are not read."
+        },
+        {
+            "id": "lei-bottom-patterns-wp2-exposure",
+            "kind": "exposure",
+            "scope": "taiwan-price-strategy",
+            "state": "viewed",
+            "window": {
+                "start": "2011-01-03",
+                "end": "2026-10-12"
+            },
+            "recorded_on": "2026-12-26",
+            "source": "tasks/20261223-lei-bottom-patterns/mission.md",
+            "note": "Recorded before the first outcome of the preregistered lei-bottom.v1 study (WP2: V3 labels, P1 and P2, S1-S11, the A, O and I families, descriptive D1, V7 failure and trades). Fixed before any outcome was read: adjusted-daily-v1 generation 2026-12-24-20261224T123046Z (held as lei-bottom-patterns), as_of 2026-10-12, the PR17 universe and calendar, and the events, statuses and pairs of WP1 and D1 (SHA-256: events.parquet aafd6b6400e8bab26b3dccb1bf920fcdf782d8ac4a69ae7377b9a7db2302f500, status.parquet c935f4c9e2b0368d8437a9d2e8dc20687e54e2dffcb3c882bc1dfa5fe2f7333d, pairs.parquet faff3f5576a2cb92f3734dd867d199e72c7f9ad61e04f3ace1dcd31bd86b11ec, d1_events.parquet bd8564c2b23e1cc699d910312cb9933b1da3e4c8a7de422308713c113fbdab92, d1_status.parquet fe12cc2f4eac4c65cf16733abedb2cf460e7b410f88bf9a69bc0127a40f3934a, d1_pairs.parquet 39260039a8218650bd016c71ef3204e8e83aa9a65078aa67a0c07acc96de5aec). Outcome: first close 4 ATR14 above or below the t0 close within 120 sessions, against same-day matched controls; Holm over P1 and P2 at 0.05; helpful needs 3 pp and 1.5 pp in both 2011-2017 and 2018-2026; stock-by-year bootstrap, 2,000 rounds, seed 20261223. Known before: the example charts of #218 showed prices up to 20 sessions after t0 and the counts of failed and held necklines on 20 stocks, so neckline failure is secondary; the leg-only 2B and the unknown-condition gate were added after WP1's counts and before any outcome. All prices in the window were viewed by earlier studies, so results describe history and confirm nothing (V8). Dates after 2026-10-12 are not read."
         }
     ]
 }
