@@ -176,7 +176,9 @@ def test_every_resampling_round_is_the_literal_gap_with_that_rounds_weights(even
 def test_the_unknown_share_is_taken_before_anything_is_dropped() -> None:
     frame = pd.DataFrame({"year": 2015, "kind": [UP, DOWN, UNDECIDED, UNKNOWN] * 5, "price_on": [1, 1, 0, 0] * 5, "volume_on": 1})
     own = pd.DataFrame({"pick_price": [False, False, True, True] * 5, "pick_volume": True})
-    found = model.unknown_groups(frame, own)
+    found = model.unknown_groups(frame)
+    assert set(found) == {"common", "common before scoring", "on:price", "off:price", "on:volume", "off:volume"}
+    found |= model.unknown_groups(frame, lists=own)
     assert found["common"] == {"events": 20, "unknown": 5, "share": 0.25, "passes": False}
     assert found["picked:price"]["share"] == 0.5 and found["on:price"]["share"] == 0.0 and found["off:price"]["share"] == 0.5
     assert found["picked:volume"]["events"] == 20 and found["off:volume"]["events"] == 0
@@ -186,12 +188,37 @@ def test_too_many_unknown_outcomes_stop_before_any_gap(events: pd.DataFrame, mon
     def forbidden(*_: Any, **__: Any) -> Any:
         raise AssertionError("no gap may be computed")
 
-    for name in ("gap", "gap_draws", "judge", "picked_problems"):
+    for name in ("walk_forward", "gap", "gap_draws", "judge", "picked_problems"):  # nothing is learned either
         monkeypatch.setattr(model, name, forbidden)
     late = events["year"].ge(2014) & events["price_on"].eq(1)
     spoiled = events.assign(kind=np.where(late & (np.arange(len(events)) % 8 == 0), UNKNOWN, events["kind"]))
     result = model.compare(spoiled, FIRST)
-    assert "on:price" in result["stopped"] and "main" not in result and "raw" not in result
+    assert "on:price" in result["stopped"] and set(result) == {"unknown", "stopped"}
+    everything = model.compare(events.assign(kind=UNKNOWN), FIRST)
+    assert set(everything) == {"unknown", "stopped"} and all(group["share"] == 1 for group in everything["unknown"].values())
+    assert set(everything["stopped"]) == set(everything["unknown"])
+
+
+def test_a_picked_list_over_the_limit_shows_only_the_shares(events: pd.DataFrame, lists: pd.DataFrame) -> None:
+    """The fixed groups pass, so the lists are learned, but neither they nor anything about the known events comes back."""
+    late = lists["pick_price"].to_numpy(dtype=bool) & events["year"].ge(2025).to_numpy()  # years that hardly teach any other
+    result = model.compare(events.assign(kind=np.where(late, UNKNOWN, events["kind"])), FIRST)
+    assert result["stopped"] == ["picked:price"] and set(result) == {"unknown", "stopped"}
+    assert set(result["unknown"]["picked:price"]) == {"events", "unknown", "share", "passes"}
+
+
+def test_training_events_that_teach_nothing_stop_without_an_error(events: pd.DataFrame) -> None:
+    early = events["year"].lt(2014)
+    for kind in (np.where(early & events["kind"].eq(DOWN), UP, events["kind"]), np.where(early, UNDECIDED, events["kind"])):
+        result = model.compare(events.assign(kind=kind), FIRST)
+        assert set(result) == {"unknown", "stopped"} and "cannot teach" in result["stopped"][0]
+    assert "cannot teach" in model.compare(events.loc[~early], FIRST)["stopped"][0]  # no training event at all
+
+
+def test_both_rulers_closed_by_the_counts_estimate_nothing(events: pd.DataFrame, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(model, "walk_forward", lambda *_, **__: pytest.fail("nothing may be learned"))
+    result = model.compare(events, FIRST, dict.fromkeys(model.RULERS, ("too few",)))
+    assert set(result) == {"unknown", "stopped"} and result["stopped"] == ["the counts closed both rulers"]
 
 
 def test_a_closed_ruler_is_never_estimated_and_still_counts_in_holm(events: pd.DataFrame, lists: pd.DataFrame, monkeypatch: pytest.MonkeyPatch) -> None:

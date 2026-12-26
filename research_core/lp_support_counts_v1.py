@@ -1,8 +1,9 @@
-"""Counting step of the LP x support/resistance study: events, both rulers and the baseline, never an outcome.
+"""Counting step of the LP x support/resistance study: events, both rulers and the baseline; makes no outcome label.
 
 Preregistration `tasks/20261226-lp-support-resistance/mission.md`, M1, M2 and M8. `stock_events` works on one stock,
-`summarize` and `plan` on all of them. Every value is known at t0's close; the only later fact used is the calendar
-(t0 + 120 must not pass the study's last session). `lp_support_model_v1` does the comparison afterwards.
+`summarize` and `plan` on all of them. A stock's whole history is read, since one event's later days are another's past,
+but every value kept for an event is known at its t0's close. The only later fact used is the calendar (t0 + 120 must
+not pass the study's last session). `lp_support_model_v1` does the comparison afterwards.
 """
 
 from __future__ import annotations
@@ -158,12 +159,29 @@ def sample_of(events: pd.DataFrame, rulers: Sequence[str] = RULERS) -> pd.DataFr
     return cast(pd.DataFrame, events.loc[known]).reset_index(drop=True)
 
 
-def plan(events: pd.DataFrame, review: str | None = None) -> tuple[pd.DataFrame, dict[str, str]]:
+def cause_problem(cause: Mapping[str, Any] | None, identity: Mapping[str, Any], ruler: str, share: Mapping[str, Any]) -> str | None:
+    """Why the merged finding `cause` does not let the other ruler go on without `ruler`; None when it does.
+
+    It must be about this very count (`identity`: study, definition, run, generation, cutoff), this ruler and this
+    fixed denominator, say what the cause is and why the other ruler is not touched, and link its review. The caller
+    reads it from the merged file, never from a command line.
+    """
+    if cause is None:
+        return "its cause is not reviewed yet"
+    want = {**identity, "ruler": ruler, "events": share["events"], "unknown": share["unknown"]}
+    if differs := sorted(key for key, value in want.items() if cause.get(key) != value):
+        return f"the reviewed cause is about something else: {differs} differ"
+    if empty := [key for key in ("cause", "why_the_other_is_untouched") if not str(cause.get(key) or "").strip()]:
+        return f"the reviewed cause leaves {empty} empty"
+    return None if REVIEW_LINK.fullmatch(str(cause.get("review") or "")) else "the reviewed cause links no review"
+
+
+def plan(events: pd.DataFrame, cause: Mapping[str, Any] | None = None, identity: Mapping[str, Any] | None = None) -> tuple[pd.DataFrame, dict[str, str]]:
     """(`planned` rows, closed comparisons with the reason): the denominator every later step must cover.
 
-    Over the limit on the baseline or on both rulers closes both. Over it on one ruler also closes both, until `review`
-    links the reviewed finding that its cause does not touch the other; then only that ruler stays closed and the other
-    uses the events where it is known itself. Too few events closes what is left. No threshold moves.
+    Over the limit on the baseline or on both rulers closes both. Over it on one ruler also closes both, until the
+    merged finding `cause` fits this count (`cause_problem`); then only that ruler stays closed and the other uses the
+    events where it is known itself. Too few events closes what is left. No threshold moves.
     """
     shares = unknown_shares(events)
     over = [r for r in RULERS if not shares[r]["passes"]]
@@ -172,8 +190,8 @@ def plan(events: pd.DataFrame, review: str | None = None) -> tuple[pd.DataFrame,
         closed = dict.fromkeys(RULERS, "baseline unknown over the limit")
     elif over:
         closed = dict.fromkeys(over, "unknown over the limit")
-        if len(over) < len(RULERS) and not (review and REVIEW_LINK.fullmatch(review)):
-            closed |= {r: f"{over[0]} is over the limit and its cause is not reviewed yet" for r in RULERS if r not in closed}
+        if len(over) < len(RULERS) and (problem := cause_problem(cause, identity or {}, over[0], shares[over[0]])):
+            closed |= {r: f"{over[0]} is over the limit: {problem}" for r in RULERS if r not in closed}
     left = [r for r in RULERS if r not in closed]
     sample = sample_of(events, left) if left else events.head(0)
     if left and (problems := model.size_problems(sample)):
@@ -207,8 +225,14 @@ def _tally(frame: pd.DataFrame, column: str) -> dict[Any, int]:
     return dict(sorted(Counter(frame[column].tolist()).items()))
 
 
-def summarize(events: pd.DataFrame, tallies: Mapping[str, Mapping[str, Any]], calendar: pd.DatetimeIndex, review: str | None = None) -> dict[str, Any]:
-    """Everything the counting step reports; there is no outcome in any input."""
+def summarize(
+    events: pd.DataFrame,
+    tallies: Mapping[str, Mapping[str, Any]],
+    calendar: pd.DatetimeIndex,
+    closed: Mapping[str, str],
+    cause: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Everything the counting step reports; no input holds an outcome label. `closed` is `plan`'s."""
     base = baseline_known(events)
     fixed, common = cast(pd.DataFrame, events.loc[base]), sample_of(events)
     lost = {name: int((~np.isfinite(events[name].to_numpy(dtype=np.float64))).sum()) for name in ("atr0", *model.BASELINE)}
@@ -216,13 +240,12 @@ def summarize(events: pd.DataFrame, tallies: Mapping[str, Mapping[str, Any]], ca
     years = calendar_years(calendar)
     first = {y: int(np.searchsorted(years, y)) for y in range(model.FIRST_SCORED, model.LAST_SCORED + 1)}
     period = Period.of(calendar)
-    _, closed = plan(events, review)
     known = {r: ruler_known(fixed, r) for r in RULERS}
     final = [int(t["last_valid"]) for t in tallies.values()]
     dates = calendar.strftime("%Y-%m-%d")
     return {
         "definition": f"{model.DEFINITION_ID}/counts",
-        "outcome_read": False,
+        "outcome_labels_made": False,
         "sample": {"first_t0": dates[period.first], "last_t0": dates[period.stop]},
         "universe": {
             "stocks": len(tallies),
@@ -242,6 +265,6 @@ def summarize(events: pd.DataFrame, tallies: Mapping[str, Mapping[str, Any]], ca
         "size_problems": model.size_problems(common),
         "cells": _tables(common),
         "groups": {name: _tally(common, name) for name in ("electronics", "market_up")},
-        "review": review,
-        "closed": closed,
+        "unknown_cause": None if cause is None else dict(cause),
+        "closed": dict(closed),
     }

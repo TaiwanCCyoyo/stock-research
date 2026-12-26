@@ -10,6 +10,7 @@ from research_core.study_steps_v1 import Study
 
 TASK_ID = "20261226-lp-support-resistance"
 CUTOFF = "2026-10-12"
+UNKNOWN_CAUSE = f"tasks/{TASK_ID}/unknown-cause.json"  # M8: only there, and only merged, can one ruler go on without the other
 STUDY = Study(
     task=TASK_ID,
     definition=model.DEFINITION_ID,
@@ -32,7 +33,7 @@ STUDY = Study(
         f"tasks/{TASK_ID}/counts.py",
     ),
     labelling=("research_core/lei_bottom_v1.py",),
-    programs=(),  # the comparison's runner, once it is written
+    programs=(),  # the comparison's runner is added by its own pull request; until then `open_outcomes` refuses
     comparisons=tuple(model.RULERS),
     window={"start": "2011-01-03", "end": CUTOFF},
     cutoff=CUTOFF,

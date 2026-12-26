@@ -223,7 +223,14 @@ def _lose(pool: pd.DataFrame, column: str, share: float, value: Any = "gap") -> 
     return out
 
 
+IDENTITY = steps.about(STUDY, run_id="lp-1", generation="g1")
 LINK = "https://github.com/TaiwanCCyoyo/stock-research/pull/999#issuecomment-1"
+
+
+def _cause(pool: pd.DataFrame, **change: Any) -> dict[str, Any]:
+    share = counts.unknown_shares(pool)["volume"]
+    found = {**IDENTITY, "ruler": "volume", "events": share["events"], "unknown": share["unknown"]}
+    return {**found, "cause": "no band 20 sessions back", "why_the_other_is_untouched": "price needs no band", "review": LINK, **change}
 
 
 def test_both_rulers_open_on_the_same_common_sample() -> None:
@@ -238,16 +245,31 @@ def test_one_ruler_over_the_limit_stops_both_until_the_cause_is_reviewed() -> No
     pool = _lose(_pool(), "volume_unknown", 0.11)
     planned, closed = counts.plan(pool)
     assert set(closed) == set(model.RULERS) and planned.empty
-    assert set(counts.plan(pool, "looked fine")[1]) == set(model.RULERS)
-    planned, closed = counts.plan(pool, LINK)
+    planned, closed = counts.plan(pool, _cause(pool), IDENTITY)
     assert set(closed) == {"volume"} and len(planned) == len(pool)  # the other ruler keeps the events where it is known itself
+    assert set(planned["comparison"]) == {"price"}
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"run_id": "lp-2"}, {"generation": "g2"}, {"task": "another"}, {"definition": "lp-support.v0"}, {"cutoff": "2026-10-13"},
+        {"ruler": "price"}, {"events": 12_999}, {"unknown": 0}, {"cause": " "}, {"why_the_other_is_untouched": None},
+        {"review": "looked fine"}, {"review": "https://github.com/someone/else/pull/1#anything"},
+    ],
+)  # fmt: skip
+def test_a_finding_about_anything_else_opens_no_ruler(change: dict[str, Any]) -> None:
+    pool = _lose(_pool(), "volume_unknown", 0.11)
+    planned, closed = counts.plan(pool, _cause(pool, **change), IDENTITY)
+    assert set(closed) == set(model.RULERS) and planned.empty
+    assert "price" in closed and closed["price"].startswith("volume is over the limit: the reviewed cause")
 
 
 def test_the_unknown_share_keeps_unknown_events_in_the_denominator() -> None:
     assert counts.unknown_shares(_lose(_pool(1000), "price_unknown", 0.10))["price"]["passes"]
     assert not counts.unknown_shares(_lose(_pool(1000), "price_unknown", 0.101))["price"]["passes"]
     pool = _lose(_pool(), "liq", 0.12, np.nan)
-    assert counts.unknown_shares(pool)["baseline"]["share"] == pytest.approx(0.12) and len(counts.plan(pool, LINK)[1]) == 2
+    assert counts.unknown_shares(pool)["baseline"]["share"] == pytest.approx(0.12) and len(counts.plan(pool, _cause(pool), IDENTITY)[1]) == 2
     assert not counts.unknown_shares(counts.event_table([]))["baseline"]["passes"]  # no event proves nothing
 
 
@@ -257,9 +279,9 @@ def test_too_few_events_close_the_comparison_and_change_no_rule() -> None:
 
 
 def test_the_summary_adds_up_and_reads_no_outcome(scanned: dict[str, tuple[pd.DataFrame, dict[str, Any]]], events: pd.DataFrame) -> None:
-    summary = counts.summarize(events, {code: tally for code, (_, tally) in scanned.items()}, CAL)
+    summary = counts.summarize(events, {code: tally for code, (_, tally) in scanned.items()}, CAL, counts.plan(events)[1])
     common = summary["common"]["events"]
-    assert summary["outcome_read"] is False and summary["events"]["after_cooldown"] == len(events) == summary["universe"]["events"]
+    assert summary["outcome_labels_made"] is False and summary["events"]["after_cooldown"] == len(events) == summary["universe"]["events"]
     for ruler in model.RULERS:
         assert sum(summary["cells"][ruler]["up"]) == sum(summary["cells"][ruler]["down"]) == common
         assert summary["unknown"][ruler]["unknown"] == sum(summary["unknown_reasons"][ruler].values())
@@ -305,14 +327,33 @@ def test_the_runner_finishes_one_step_that_the_shared_steps_can_read(runner: Any
     probe = runner.run_probe("g1")
     assert probe["events"] > 0 and probe["tried"][0]["workers"] == 1
     out = tmp_path / "counts"
-    runner.run_full("g1", "lp-20990101", out, 1, None)
+    runner.run_full("g1", "lp-20990101", out, 1)
     step = steps.read_steps(STUDY, {steps.COUNTS: out})[steps.COUNTS]
     order = ["code", "t0"]
     pd.testing.assert_frame_equal(step.table("events").sort_values(order).reset_index(drop=True), events.sort_values(order).reset_index(drop=True))
     assert step.about["generation"] == "g1" and set(step.closed) == set(model.RULERS)
-    assert json.loads((out / "summary.json").read_text(encoding="utf-8"))["outcome_read"] is False
+    assert json.loads((out / "summary.json").read_text(encoding="utf-8"))["outcome_labels_made"] is False
     with pytest.raises(steps.RedoStep, match="new folder"):
-        runner.run_full("g1", "lp-20990101", out, 1, None)  # a finished step is never written over
+        runner.run_full("g1", "lp-20990101", out, 1)  # a finished step is never written over
+
+
+def test_only_the_merged_finding_is_read(runner: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    assert runner.merged_cause(tmp_path) is None
+    path = tmp_path / runner.UNKNOWN_CAUSE
+    path.parent.mkdir(parents=True)
+    path.write_text(json.dumps({"ruler": "volume"}), encoding="utf-8")
+    asked: list[tuple[str, ...]] = []
+
+    def merged(study: Any, root: Path, *, fetch: bool) -> dict[str, str]:
+        asked.append(study.programs)
+        if len(asked) > 1:
+            raise steps.StudyStop("not merged yet")
+        return {}
+
+    monkeypatch.setattr(runner.steps, "merged_commits", merged)
+    assert runner.merged_cause(tmp_path) == {"ruler": "volume"} and asked == [(*STUDY.programs, runner.UNKNOWN_CAUSE)]
+    with pytest.raises(steps.StudyStop, match="not merged"):
+        runner.merged_cause(tmp_path)
 
 
 def test_an_interrupted_run_goes_on_from_the_finished_stocks(runner: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -328,14 +369,15 @@ def test_an_interrupted_run_goes_on_from_the_finished_stocks(runner: Any, tmp_pa
     monkeypatch.setattr(runner, "stock_job", breaks)
     out = tmp_path / "counts"
     with pytest.raises(RuntimeError, match="power cut"):
-        runner.run_full("g1", "r", out, 1, None)
+        runner.run_full("g1", "r", out, 1)
     monkeypatch.setattr(runner, "stock_job", job)
-    runner.run_full("g1", "r", out, 1, None)
+    runner.run_full("g1", "r", out, 1)
     summary = json.loads((out / "summary.json").read_text(encoding="utf-8"))
     assert summary["stocks_this_time"] == len(STOCKS) - 5 and summary["universe"]["stocks"] == len(STOCKS)
 
 
 def test_the_study_names_files_that_exist_and_the_model_it_counts_for() -> None:
+    assert STUDY.programs == ()  # no comparison program is reviewed yet, so `open_outcomes` refuses
     assert STUDY.comparisons == tuple(model.RULERS) and STUDY.unknown_limit == model.MAX_UNKNOWN
     assert all((REPO / path).is_file() for path in (STUDY.registration, *STUDY.counting, *STUDY.labelling, *STUDY.programs))
     assert dataclasses.is_dataclass(STUDY)

@@ -128,6 +128,19 @@ def test_an_unmerged_registration_or_program_opens_nothing(tmp_path: Path, missi
         permit(root, tmp_path / "counts")
 
 
+def test_a_study_without_a_reviewed_comparison_program_only_counts(repo: Path, tmp_path: Path) -> None:
+    """Everything else is in place: merged registration, finished counts, committed exposure."""
+    folder = counts(repo, tmp_path / "counts")
+    counting_only = replace(STUDY, programs=())
+    assert steps.read_steps(counting_only, {steps.COUNTS: folder}) and steps.merged_commits(counting_only, repo, fetch=False)
+    with pytest.raises(steps.StudyStop, match="no comparison program"):
+        opened(repo, folder, counting_only)
+    commit(repo, {"tasks/late.py": "not merged"})
+    with pytest.raises(steps.StudyStop, match="not merged yet"):
+        opened(repo, folder, replace(STUDY, programs=("tasks/late.py",)))
+    assert opened(repo, folder).comparisons == ("P1", "P2")
+
+
 def test_a_branch_that_changed_the_registration_opens_nothing(repo: Path, tmp_path: Path) -> None:
     commit(repo, {MISSION: "an easier threshold"})
     with pytest.raises(steps.StudyStop, match="changed the registration"):

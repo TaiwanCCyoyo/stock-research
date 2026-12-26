@@ -48,6 +48,11 @@ MIN_SCORED, MIN_SCORED_HALF, MIN_YEAR_EVENTS, MIN_YEARS, MIN_STOCKS, MIN_FIRST_T
 MIN_PICKED, MIN_PICKED_HALF, MIN_PICKED_EACH = 1_500, 400, 300
 PICK_SHARE = (0.15, 0.60)
 
+
+class CannotLearn(ValueError):
+    """The training events of a year cannot give cut points, a model or a line; the comparison is undeterminable."""
+
+
 _Floats = NDArray[np.float64]
 _Bools = NDArray[np.bool_]
 _Ints = NDArray[np.int64]
@@ -65,7 +70,7 @@ def quintile_edges(values: ArrayLike) -> _Floats:
     """The distinct 20/40/60/80% points; a constant column gives one edge and so one cell."""
     x = np.asarray(values, dtype=np.float64)
     if not len(x) or not np.isfinite(x).all():
-        raise ValueError("quintiles need known values")
+        raise CannotLearn("quintiles need known values")
     return np.unique(np.quantile(x, [0.2, 0.4, 0.6, 0.8])).astype(np.float64)
 
 
@@ -97,7 +102,7 @@ def fit_additive(x: _Floats, y: _Floats, ridge: _Floats, tol: float = 1e-6, max_
     """
     share = float(np.mean(y)) if len(y) else math.nan
     if not 0 < share < 1:
-        raise ValueError("a fit needs both outcomes")
+        raise CannotLearn("a fit needs both outcomes")
     coef = np.zeros(x.shape[1])
     coef[0] = math.log(share / (1 - share))
     for _ in range(max_iter):
@@ -108,7 +113,7 @@ def fit_additive(x: _Floats, y: _Floats, ridge: _Floats, tol: float = 1e-6, max_
         coef = coef + step
         if np.abs(step).max() < tol:
             return coef
-    raise RuntimeError("the additive fit did not converge")
+    raise CannotLearn("the additive fit did not converge")
 
 
 def top_third_line(scores: ArrayLike) -> float:
@@ -118,7 +123,7 @@ def top_third_line(scores: ArrayLike) -> float:
     """
     s = np.sort(np.asarray(scores, dtype=np.float64))[::-1]
     if not len(s) or not np.isfinite(s).all():
-        raise ValueError("the line needs known scores")
+        raise CannotLearn("the line needs known scores")
     return float(s[len(s) // 3])
 
 
@@ -314,19 +319,24 @@ def picked_problems(events: pd.DataFrame, pick: _Bools) -> list[str]:
     return problems
 
 
-def unknown_groups(events: pd.DataFrame, lists: pd.DataFrame, rulers: Sequence[str] = tuple(RULERS)) -> dict[str, dict[str, Any]]:
+def unknown_groups(events: pd.DataFrame, rulers: Sequence[str] = tuple(RULERS), lists: pd.DataFrame | None = None) -> dict[str, dict[str, Any]]:
     """Events, unknown outcomes and their share in every group of M8; never how the known ones ended.
 
-    Each group keeps all its events in the denominator, unknown ones included. `events` is the whole common sample and
-    `lists` what `walk_forward` made of it. A group without events has no share and stops nothing: an empty list is
-    caught by `picked_problems`, for its own ruler only.
+    Without `lists`, the groups that no outcome helped to form: they are looked at before anything is learned. With
+    what `walk_forward` made of `events`, the picked groups. Each group keeps all its events in the denominator,
+    unknown ones included. A group without events has no share and stops nothing: an empty list is caught by
+    `picked_problems`, for its own ruler only.
     """
     scored = events["year"].to_numpy() >= FIRST_SCORED
     unknown = events["kind"].to_numpy() == UNKNOWN
-    groups = {"common": scored, "common before scoring": ~scored}
-    for r in rulers:
-        on = events[RULERS[r][2]].to_numpy()
-        groups |= {f"picked:{r}": scored & lists[f"pick_{r}"].to_numpy(dtype=bool), f"on:{r}": scored & (on == 1), f"off:{r}": scored & (on == 0)}
+    groups: dict[str, _Bools] = {}
+    if lists is None:
+        groups = {"common": scored, "common before scoring": ~scored}
+        for r in rulers:
+            on = events[RULERS[r][2]].to_numpy()
+            groups |= {f"on:{r}": scored & (on == 1), f"off:{r}": scored & (on == 0)}
+    else:
+        groups = {f"picked:{r}": scored & lists[f"pick_{r}"].to_numpy(dtype=bool) for r in rulers}
     out: dict[str, dict[str, Any]] = {}
     for name, rows in groups.items():
         n, lost = int(rows.sum()), int((rows & unknown).sum())
@@ -423,16 +433,30 @@ def compare(
 ) -> dict[str, Any]:
     """The registered comparison from the common sample with its outcomes: gates first, then gaps, then the headline.
 
-    `closed` names the rulers the counts closed. Over the unknown limit in any group nothing is estimated: only the
-    shares, the lists and what they were built on come back.
+    `closed` names the rulers the counts closed. The fixed groups' unknown shares come before anything is learned, the
+    picked groups' before anything is estimated. A stop returns the shares seen so far and `stopped`, the reasons, and
+    nothing else: no list, no model, no count of how the known events ended.
     """
     shut = {r: tuple(why) for r, why in (closed or {}).items()}
     open_ = tuple(r for r in RULERS if r not in shut)
-    lists, fits = walk_forward(events, first_session, open_)
-    unknown = unknown_groups(events, lists, open_)
-    result: dict[str, Any] = {"unknown": unknown, "stopped": [name for name, group in unknown.items() if not group["passes"]], "fits": fits, "lists": lists}
-    if result["stopped"]:
-        return result
+    unknown = unknown_groups(events, open_)
+
+    def stop(*why: str) -> dict[str, Any]:
+        return {"unknown": unknown, "stopped": list(why)}
+
+    if not open_:
+        return stop("the counts closed both rulers")
+    if over := [name for name, group in unknown.items() if not group["passes"]]:
+        return stop(*over)
+    try:
+        lists, fits = walk_forward(events, first_session, open_)
+        # the baseline that learned "up or not up", for the same lists judged with undecided counted as "not up"
+        again, _ = walk_forward(events, first_session, (), undecided_as_down=True)
+    except CannotLearn:
+        return stop("the training events of a scored year cannot teach the models")
+    unknown |= unknown_groups(events, open_, lists)
+    if over := [name for name, group in unknown.items() if not group["passes"]]:
+        return stop(*over)
     scored = events["year"].to_numpy() >= FIRST_SCORED
     now, own = events.loc[scored], lists.loc[scored]
     picks = {r: own[f"pick_{r}"].to_numpy(dtype=bool) for r in open_}
@@ -444,14 +468,12 @@ def compare(
     direction = np.where(kind == UP, 1.0, np.where(kind == DOWN, 0.0, np.nan))
     added = direction - own["p_base"].to_numpy(dtype=np.float64)
     main = judge(now, picks, {r: added for r in picks}, shut, rounds=rounds, seed=seed)
-    # the same lists with undecided counted as "not up", and a baseline that learned that outcome
     reached = np.where(kind == UNKNOWN, np.nan, (kind == UP).astype(np.float64))
-    again, _ = walk_forward(events, first_session, (), undecided_as_down=True)
     second = reached - again.loc[scored, "p_base"].to_numpy(dtype=np.float64)
     up_or_not = judge(now, picks, {r: second for r in picks}, shut, rounds=rounds, seed=seed)
     month = now["month"].to_numpy(dtype=np.int64)
     raw = {r: gap(month, picks[r], direction) if r in picks else math.nan for r in RULERS}
-    return {**result, "main": main, "raw": raw, "up_or_not": up_or_not, **headline(main, raw, up_or_not)}
+    return {"unknown": unknown, "stopped": [], "fits": fits, "lists": lists, "main": main, "raw": raw, "up_or_not": up_or_not, **headline(main, raw, up_or_not)}
 
 
 def refit_draws(
@@ -464,7 +486,10 @@ def refit_draws(
     out = {r: np.full(rounds, np.nan) for r in rulers}
     for i in range(rounds):
         drawn = events.iloc[np.concatenate([rows_of[k] for k in rng.integers(0, len(codes), len(codes))])]
-        lists, _ = walk_forward(drawn, first_session, rulers)
+        try:
+            lists, _ = walk_forward(drawn, first_session, rulers)
+        except CannotLearn:  # this round stays NaN
+            continue
         now = drawn["year"].to_numpy() >= FIRST_SCORED
         kind = drawn["kind"].to_numpy()[now]
         added = np.where(kind == UP, 1.0, np.where(kind == DOWN, 0.0, np.nan)) - lists["p_base"].to_numpy()[now]

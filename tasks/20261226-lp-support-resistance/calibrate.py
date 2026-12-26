@@ -12,8 +12,12 @@ What the invented world contains (all sizes are in the log-odds of "up first"):
 - each stock is a little better or worse for good;
 - `effect`: how much the rulers' cells really help.
 
+Every history goes through the study's own order: minimum counts, unknown shares, lists, gaps. One that stops on the way
+stays in the 1,000 and is reported as stopped; the rates that only make sense for an estimated gap also say over how many.
+
 Usage:
     PYTHONPATH=. uv run python tasks/20261226-lp-support-resistance/calibrate.py --scenario all --workers 4 --out <file.json>
+    PYTHONPATH=. uv run python tasks/20261226-lp-support-resistance/calibrate.py --rounds-check --workers 4 --out <file.json>
 """
 
 from __future__ import annotations
@@ -36,7 +40,8 @@ from research_core.lei_bottom_v1 import DOWN, HORIZON, UNDECIDED, UNKNOWN, UP
 
 HISTORIES = 1_000
 ROUNDS = 1_000  # resampling rounds inside one history; the study itself uses 10,000
-SEED = 7_000_000  # the final run's own numbers; every trial run used seeds under 100,000
+SEED = 9_000_000  # the final run's own numbers; trials used seeds under 400,000, the first final run 7,000,000 to 7,801,998
+CHECK_SEED, CHECK_HISTORIES, CHECK_SCENARIOS = 11_000_000, 60, ("3", "6")  # 1,000 against the study's 10,000 rounds
 SESSIONS = 245  # a year
 FIRST_T0 = SESSIONS  # 2011
 LAST_T0 = 16 * SESSIONS + 72  # April 2026
@@ -116,11 +121,16 @@ def history(
     return events
 
 
-def one_history(job: tuple[int, dict[str, Any]]) -> dict[str, Any]:
-    """The registered comparison on one history, reduced to what the calibration counts."""
-    seed, world = job
+def one_history(job: tuple[int, dict[str, Any], int]) -> dict[str, Any]:
+    """The registered order on one history, reduced to what the calibration counts; `stopped` when it never got to a gap."""
+    seed, world, rounds = job
     events = history(seed, **world)
-    result = model.compare(events, FIRST_SESSION, rounds=ROUNDS, seed=seed + 1)
+    size = int(np.count_nonzero(events["year"].to_numpy() >= model.FIRST_SCORED))
+    if model.size_problems(events):  # the counting step closes both rulers, and no outcome is read
+        return {"scored": size, "stopped": "minimum counts"}
+    result = model.compare(events, FIRST_SESSION, rounds=rounds, seed=seed + 1)
+    if result["stopped"]:
+        return {"scored": size, "stopped": "unknown share or nothing to learn"}
     main = result["main"]
     scored = events["year"].ge(model.FIRST_SCORED).to_numpy()
     now, lists = events.loc[scored], result["lists"].loc[scored]
@@ -129,43 +139,74 @@ def one_history(job: tuple[int, dict[str, Any]]) -> dict[str, Any]:
     true_gap = {r: model.gap(now["month"], lists[f"pick_{r}"], worth) for r in model.RULERS}
     return {
         "headline": result["headline"],
-        "scored": int(scored.sum()),
-        "small": bool(model.size_problems(events)),
+        "scored": size,
+        "stopped": "",
         "rejected": any(model.holm([main[r].p for r in model.RULERS])),
-        **{r: {"verdict": main[r].verdict, "gap": main[r].estimate, "low": main[r].low, "high": main[r].high, "true": true_gap[r]} for r in model.RULERS},
+        **{
+            r: {"verdict": main[r].verdict, "gap": main[r].estimate, "low": main[r].low, "high": main[r].high, "p": main[r].p, "true": true_gap[r]}
+            for r in model.RULERS
+        },
     }
 
 
+def _rate(hits: Sequence[bool]) -> float | None:
+    return round(sum(hits) / len(hits), 4) if hits else None
+
+
+def _middle(values: Sequence[float]) -> float | None:
+    return round(float(np.median(values)), 5) if values else None
+
+
 def summarize(rows: Sequence[dict[str, Any]]) -> dict[str, Any]:
-    n = len(rows)
-
-    def rate(hits: Sequence[bool]) -> float:
-        return round(sum(hits) / n, 4)
-
-    rulers = {}
+    """Shares over all histories, except where `of` names a smaller number."""
+    n, tested = len(rows), [row for row in rows if not row["stopped"]]
+    rulers: dict[str, Any] = {}
     for r in model.RULERS:
-        gaps = np.array([row[r]["gap"] for row in rows], dtype=np.float64)
-        true = np.array([row[r]["true"] for row in rows], dtype=np.float64)
-        width = np.array([row[r]["high"] - row[r]["low"] for row in rows], dtype=np.float64)
+        judged = [row[r] for row in tested if row[r]["verdict"] != "undeterminable"]
+        good = [one for one in judged if one["true"] >= model.MIN_GAP]
+        near = [one for one in good if one["true"] < model.MIN_GAP + 0.01]
         rulers[r] = {
-            **{v: rate([row[r]["verdict"] == v for row in rows]) for v in ("helpful", "excluded", "uncertain", "undeterminable")},
-            "mean_gap": round(float(np.nanmean(gaps)), 5) if np.isfinite(gaps).any() else None,
-            "mean_true_gap": round(float(np.nanmean(true)), 5) if np.isfinite(true).any() else None,
-            "range_ends_below_the_lists_true_gap": rate([row[r]["high"] < row[r]["true"] for row in rows]),
-            "range_starts_above_the_lists_true_gap": rate([row[r]["low"] > row[r]["true"] for row in rows]),
-            "spread_of_gap": round(float(np.nanstd(gaps)), 5) if np.isfinite(gaps).any() else None,
-            "median_half_range": round(float(np.nanmedian(width)) / 2, 5) if np.isfinite(width).any() else None,
+            **{v: round(sum(row[r]["verdict"] == v for row in tested) / n, 4) for v in ("helpful", "excluded", "uncertain")},
+            "undeterminable_or_stopped": round(1 - len(judged) / n, 4),
+            "judged": {
+                "of": len(judged),
+                "median_gap": _middle([one["gap"] for one in judged]),
+                "median_true_gap": _middle([one["true"] for one in judged]),
+                "median_half_range": _middle([(one["high"] - one["low"]) / 2 for one in judged]),
+                "range_ends_below_the_lists_true_gap": _rate([one["high"] < one["true"] for one in judged]),
+                "range_starts_above_the_lists_true_gap": _rate([one["low"] > one["true"] for one in judged]),
+                "excluded": _rate([one["verdict"] == "excluded" for one in judged]),
+            },
+            "excluded_when_the_list_is_worth_3_points_or_more": {"of": len(good), "rate": _rate([one["verdict"] == "excluded" for one in good])},
+            "excluded_when_the_list_is_worth_3_to_4_points": {"of": len(near), "rate": _rate([one["verdict"] == "excluded" for one in near])},
         }
-    helpful = rate([any(row[r]["verdict"] == "helpful" for r in model.RULERS) for row in rows])
+    helpful = sum(any(row[r]["verdict"] == "helpful" for r in model.RULERS) for row in tested) / n
     return {
         "histories": n,
         "median_scored_events": int(np.median([row["scored"] for row in rows])),
-        "below_minimum_counts": rate([row["small"] for row in rows]),
-        "any_helpful": helpful,
+        "stopped": {why: sum(row["stopped"] == why for row in rows) for why in sorted({row["stopped"] for row in rows} - {""})},
+        "any_helpful": round(helpful, 4),
         "any_helpful_plus_simulation_error": round(helpful + 1.645 * math.sqrt(helpful * (1 - helpful) / n), 4),
-        "holm_rejects": rate([row["rejected"] for row in rows]),
-        "headlines": {h: rate([row["headline"] == h for row in rows]) for h in (*model.SENTENCES, "not_supported", "undetermined")},
+        "holm_rejects": {"of": len(tested), "rate": _rate([row["rejected"] for row in tested])},
+        "headlines": {h: round(sum(row["headline"] == h for row in tested) / n, 4) for h in (*model.SENTENCES, "not_supported", "undetermined")},
         "rulers": rulers,
+    }
+
+
+def rounds_check(few: Sequence[dict[str, Any]], many: Sequence[dict[str, Any]]) -> dict[str, Any]:
+    """The same histories with 1,000 and with the study's 10,000 rounds: how far the range, p and the answers move."""
+    pairs = [(a[r], b[r]) for a, b in zip(few, many, strict=True) if not a["stopped"] and not b["stopped"] for r in model.RULERS]
+    pairs = [(a, b) for a, b in pairs if "undeterminable" not in (a["verdict"], b["verdict"])]
+    ends = np.array([[abs(a[k] - b[k]) for k in ("low", "high")] for a, b in pairs])
+    small = [abs(a["p"] - b["p"]) for a, b in pairs if b["p"] < 0.1]
+    return {
+        "histories": len(few),
+        "rulers_compared": len(pairs),
+        "range_end_moves": {"median": round(float(np.median(ends)), 5), "largest": round(float(ends.max()), 5)},
+        "mean_signed_move_of_the_upper_end": round(float(np.mean([a["high"] - b["high"] for a, b in pairs])), 5),
+        "p_moves_when_p_is_under_0.1": {"of": len(small), "median": _middle(small), "largest": round(max(small), 5) if small else None},
+        "verdicts_that_differ": sum(a["verdict"] != b["verdict"] for a, b in pairs),
+        "headlines_that_differ": sum(a.get("headline") != b.get("headline") for a, b in zip(few, many, strict=True)),
     }
 
 
@@ -174,18 +215,30 @@ def main(argv: Sequence[str] | None = None) -> None:
     parser.add_argument("--scenario", choices=("all", *(name.split()[0] for name in SCENARIOS)), nargs="+", default=["all"])
     parser.add_argument("--histories", type=int, default=HISTORIES)
     parser.add_argument("--seed", type=int, default=SEED)
+    parser.add_argument("--rounds-check", action="store_true", help="only the check of 1,000 against 10,000 rounds")
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args(argv)
     found: dict[str, Any] = json.loads(args.out.read_text(encoding="utf-8")) if args.out.is_file() else {}
+
+    def keep(name: str, value: dict[str, Any]) -> None:
+        found[name] = value
+        args.out.write_text(json.dumps(found, ensure_ascii=False, indent=4) + "\n", encoding="utf-8")
+        print(name, json.dumps(value, ensure_ascii=False), file=sys.stderr, flush=True)
+
     with ProcessPoolExecutor(args.workers) as pool:
+
+        def run(seed: int, world: dict[str, float | bool], histories: int, rounds: int) -> list[dict[str, Any]]:
+            return list(pool.map(one_history, [(seed + 2 * i, world, rounds) for i in range(histories)], chunksize=4))
+
         for number, (name, world) in enumerate(SCENARIOS.items()):
-            if "all" not in args.scenario and name.split()[0] not in args.scenario:
-                continue
-            jobs = [(args.seed + number * 100_000 + 2 * i, world) for i in range(args.histories)]
-            found[name] = {"world": world, "first_seed": jobs[0][0], **summarize(list(pool.map(one_history, jobs, chunksize=4)))}
-            args.out.write_text(json.dumps(found, ensure_ascii=False, indent=4) + "\n", encoding="utf-8")
-            print(name, json.dumps(found[name], ensure_ascii=False), file=sys.stderr, flush=True)
+            short, seed = name.split()[0], args.seed + number * 100_000
+            if args.rounds_check and short in CHECK_SCENARIOS:
+                seed = CHECK_SEED + number * 100_000
+                few, many = (run(seed, world, CHECK_HISTORIES, rounds) for rounds in (ROUNDS, model.ROUNDS))
+                keep(f"rounds: {name}", {"world": world, "first_seed": seed, **rounds_check(few, many)})
+            elif not args.rounds_check and ("all" in args.scenario or short in args.scenario):
+                keep(name, {"world": world, "first_seed": seed, **summarize(run(seed, world, args.histories, ROUNDS))})
 
 
 if __name__ == "__main__":

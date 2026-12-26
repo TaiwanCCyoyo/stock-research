@@ -1,4 +1,4 @@
-"""Counting step of the LP x support/resistance study: events, both rulers and the baseline; reads no outcome.
+"""Counting step of the LP x support/resistance study: events, both rulers and the baseline; makes no outcome label.
 
 One-off runner of this study (steps in `runbook.md`). Modes:
 
@@ -8,7 +8,8 @@ One-off runner of this study (steps in `runbook.md`). Modes:
 - `full`: every PR17 stock, then the counts; writes `events` and `planned` as one finished step, and `summary.json`.
 
 Reads, all read-only: both adjusted bases of `--generation` with `as_of=2026-10-12` on `pr17_calendar()`, 0050 of the
-same generation, and `symbol_meta.industry_category`.
+same generation, and `symbol_meta.industry_category`; and, only when a reviewed pull request added it, the finding on
+one ruler's unknown share (`lp_support_study_v1.UNKNOWN_CAUSE`).
 
 Usage:
     PYTHONPATH=. uv run python tasks/20261226-lp-support-resistance/counts.py check
@@ -27,6 +28,7 @@ import time
 from collections.abc import Mapping, Sequence
 from concurrent.futures import ProcessPoolExecutor
 from contextlib import closing
+from dataclasses import replace
 from pathlib import Path
 from typing import Any, NamedTuple, cast
 
@@ -38,11 +40,11 @@ from research_core import lp_support_counts_v1 as counts
 from research_core import momentum_only_v1 as mo
 from research_core import study_steps_v1 as steps
 from research_core.live_producer import ProducerChangedError, assert_producer_idle, readonly_sqlite, stat_identity
-from research_core.lp_support_study_v1 import CUTOFF, STUDY, TASK_ID
+from research_core.lp_support_study_v1 import CUTOFF, STUDY, TASK_ID, UNKNOWN_CAUSE
 from research_core.maintained_adjusted_daily import current_generation, read_adjusted_daily
 from research_core.producer_data import producer_data_root
 from research_core.research_measurement_v1 import host_resources, phase_receipt, resource_sample
-from research_core.run_receipt import code_identity
+from research_core.run_receipt import REPO_ROOT, code_identity
 from research_core.scratch_runs import ScratchRunError, create_run, open_run
 from research_core.strength_flags_run_v1 import representative_codes
 
@@ -96,6 +98,18 @@ def read_industries() -> dict[str, str | None]:
     if before != identity():
         raise ProducerChangedError(f"producer database/WAL changed during read: {path}")
     return {str(c): (None if pd.isna(v) else str(v)) for c, v in zip(frame["code"], frame["industry_category"], strict=True)}
+
+
+def merged_cause(root: Path = REPO_ROOT) -> dict[str, Any] | None:
+    """The finding that lets one ruler go on alone, or None; a file that is not the merged one stops the run."""
+    path = root / UNKNOWN_CAUSE
+    if not path.is_file():
+        return None
+    steps.merged_commits(replace(STUDY, programs=(*STUDY.programs, UNKNOWN_CAUSE)), root, fetch=False)
+    found = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(found, dict):
+        raise SystemExit(f"{UNKNOWN_CAUSE} is not a JSON object")
+    return found
 
 
 # --- one stock -------------------------------------------------------------------------------------------
@@ -185,11 +199,13 @@ def run_probe(generation: str) -> dict[str, Any]:
     }
 
 
-def run_full(generation: str, run_id: str, out: Path, workers: int, review: str | None) -> dict[str, Any]:
+def run_full(generation: str, run_id: str, out: Path, workers: int) -> dict[str, Any]:
     steps.merged_commits(STUDY)
+    cause = merged_cause()
     assert_producer_idle()
     commit = str(code_identity()["commit"])
-    steps.start_step(out, steps.COUNTS, steps.about(STUDY, run_id=run_id, generation=generation), commit=commit)
+    identity = steps.about(STUDY, run_id=run_id, generation=generation)
+    steps.start_step(out, steps.COUNTS, identity, commit=commit)
     market, record = read_market(generation)
     industries = read_industries()
     codes = sorted(mo.pr17_codes())
@@ -208,8 +224,8 @@ def run_full(generation: str, run_id: str, out: Path, workers: int, review: str 
         wall = time.perf_counter() - started
         events = _events([pd.read_parquet(folder / f"{code}.parquet") for code in codes])
         tallies = {code: json.loads((folder / f"{code}.json").read_text(encoding="utf-8")) for code in codes}
-        summary = counts.summarize(events, tallies, CAL, review)
-        planned, closed = counts.plan(events, review)
+        planned, closed = counts.plan(events, cause, identity)
+        summary = counts.summarize(events, tallies, CAL, closed, cause)
         write_json(out / "summary.json", {
             "run_id": run_id, "generation": generation, "commit": commit, "shared_data": record,
             "stocks_this_time": len(todo), "workers": workers, "wall_seconds": round(wall, 1), **summary,
@@ -241,7 +257,6 @@ def main(argv: Sequence[str] | None = None) -> None:
     full.add_argument("--run-id", required=True)
     full.add_argument("--out", type=Path, required=True)
     full.add_argument("--workers", type=int, required=True)
-    full.add_argument("--review", default=None, help="link of the reviewed finding when one ruler is over the unknown limit")
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s", stream=sys.stderr)
     if args.mode == "check":
@@ -251,7 +266,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     else:
         if args.workers < 1:
             raise SystemExit("--workers must be at least 1")
-        result = run_full(args.generation, args.run_id, args.out, args.workers, args.review)
+        result = run_full(args.generation, args.run_id, args.out, args.workers)
     print(json.dumps(result, ensure_ascii=False, indent=2, default=str))
 
 
