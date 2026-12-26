@@ -66,7 +66,7 @@ def quintile_edges(values: ArrayLike) -> _Floats:
     x = np.asarray(values, dtype=np.float64)
     if not len(x) or not np.isfinite(x).all():
         raise ValueError("quintiles need known values")
-    return np.unique(np.quantile(x, [0.2, 0.4, 0.6, 0.8]))
+    return np.unique(np.quantile(x, [0.2, 0.4, 0.6, 0.8])).astype(np.float64)
 
 
 def cells(values: ArrayLike, edges: _Floats) -> _Ints:
@@ -228,7 +228,7 @@ def _table(events: pd.DataFrame, pick: _Bools, value: _Floats, codes: _Ints, sto
     value = np.where(enters, value, 0.0)
 
     def by(w: _Floats) -> _Floats:
-        return np.bincount(flat, weights=w, minlength=size).reshape(stocks, len(months))
+        return np.bincount(flat, weights=w, minlength=size).astype(np.float64).reshape(stocks, len(months))
 
     return _Table(
         by((pick & enters).astype(float)),
