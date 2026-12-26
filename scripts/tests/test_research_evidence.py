@@ -12,6 +12,7 @@ from research_core.evidence import (
     RESULT_VERSION,
     EvidenceError,
     exposure_status,
+    read_json,
     task_catalog,
     task_publications,
     validate_registry,
@@ -175,6 +176,12 @@ def test_registry_exposure_is_positive_and_other_task_or_agent_cannot_reset_it()
     reset = dict(other, id="reset", state="unseen")
     with pytest.raises(EvidenceError, match="never a reset"):
         validate_registry(registry([viewed, reset]))
+
+
+def test_the_published_registry_is_valid() -> None:
+    """Every study commits an exposure event here before it reads an outcome, so CI checks the real file."""
+    checked = validate_registry(read_json(Path(__file__).resolve().parents[2] / "docs/en/research-registry.json"))
+    assert checked["events"]
 
 
 def test_registry_rejects_duplicate_ids_and_duplicate_correction_targets() -> None:
