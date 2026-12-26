@@ -59,7 +59,8 @@ class Study:
     definition: str  # a new version whenever the registration changes what is counted
     registration: str  # repository path of the mission
     counting: tuple[str, ...]  # repository paths of the reviewed code that decides the counts
-    programs: tuple[str, ...]  # the other reviewed code this study runs
+    labelling: tuple[str, ...]  # ... and of the code that decides the labels
+    programs: tuple[str, ...]  # the other reviewed code this study runs, such as the scoring
     comparisons: tuple[str, ...]  # the main comparisons
     window: Mapping[str, str]
     cutoff: str
@@ -103,6 +104,7 @@ class OutcomePermit:
     comparisons: tuple[str, ...]
     planned: pd.DataFrame
     key: tuple[str, ...]
+    root: Path
 
 
 def _git(root: Path, *args: str) -> str:
@@ -123,7 +125,7 @@ def merged_commits(study: Study, root: Path = REPO_ROOT, *, fetch: bool = True) 
     if fetch:
         _git(root, "fetch", "origin", "main")
     commits: dict[str, str] = {}
-    for path in (study.registration, *study.counting, *study.programs):
+    for path in (study.registration, *study.counting, *study.labelling, *study.programs):
         if not _git(root, "ls-tree", "origin/main", "--", path):
             raise StudyStop(f"origin/main has no {path}: its pull request is not merged yet")
         commits[path] = _git(root, "log", "-1", "--format=%H", "origin/main", "--", path)
@@ -143,7 +145,10 @@ def about(study: Study, *, run_id: str, generation: str) -> dict[str, Any]:
 
 
 def start_step(folder: Path, name: str, identity: Mapping[str, Any], *, commit: str) -> None:
-    """Label an empty folder with what it is for, or resume an unfinished one with exactly the same label."""
+    """Label an empty folder with what it is for, or resume an unfinished one with exactly the same label.
+
+    `commit` is the clean `HEAD` that runs the step: later steps compare the registration and the step's code with it.
+    """
     path, record = folder / STEP_FILE, {"step": name, "state": "running", "commit": commit, **identity}
     if path.is_file():
         stored = _record(folder)
@@ -206,7 +211,7 @@ def exposure_event(study: Study, identity: Mapping[str, Any], *, recorded_on: st
 def open_outcomes(study: Study, counts: Step, root: Path = REPO_ROOT, *, fetch: bool = True) -> OutcomePermit:
     """Leave to read outcomes, after checking that
 
-    - the registration and programs are merged, and the code that counts is still what these counts ran;
+    - the registration and programs are merged, and the registration and counting code are still what these counts ran;
     - the counts are this study's, whole, and plan every side of each comparison they left open;
     - the exposure event of this very run is committed.
     """
@@ -214,9 +219,7 @@ def open_outcomes(study: Study, counts: Step, root: Path = REPO_ROOT, *, fetch: 
     _require_about(study, counts)
     if counts.name != COUNTS or set(counts.closed) - set(study.comparisons):
         raise StudyStop("outcomes open on finished counts, whose `closed` names only the main comparisons")
-    changed = subprocess.run(["git", "diff", "--quiet", counts.commit, "HEAD", "--", *study.counting], cwd=root, check=False, capture_output=True, timeout=60)
-    if changed.returncode:
-        raise RedoStep(f"the code that counts is not the one of {counts.commit[:12]} (or that commit is unknown here); count again")
+    _require_same_code(root, counts, (study.registration, *study.counting))
     tables = {name: counts.table(name) for name in counts.tables}  # every table of the counts is there and whole
     if PLANNED not in tables:
         raise RedoStep(f"the counts have no {PLANNED} table; count again")
@@ -224,13 +227,9 @@ def open_outcomes(study: Study, counts: Step, root: Path = REPO_ROOT, *, fetch: 
     if not comparisons:
         raise StudyStop(f"the counts closed every main comparison: {dict(counts.closed)}")
     planned = _planned(study, tables[PLANNED], comparisons)
-    want = exposure_event(study, counts.about, recorded_on="", note="")
-    found = next((event for event in validate_registry(read_json(root / REGISTRY))["events"] if event["id"] == want["id"]), None)
-    if found is None:
-        raise StudyStop(f"no exposure event {want['id']}; commit it before any outcome of this run is read")
-    if wrong := sorted(key for key, value in want.items() if key not in ("recorded_on", "note") and found.get(key) != value):
-        raise StudyStop(f"exposure event {want['id']}: {wrong} differ from the registration or this run")
-    return OutcomePermit(study, counts.about, comparisons, planned, tuple(counts.tables[PLANNED]["key"]))
+    if problem := _exposure_problem(study, counts.about, read_json(root / REGISTRY)):
+        raise StudyStop(f"{problem}; commit it before any outcome of this run is read")
+    return OutcomePermit(study, counts.about, comparisons, planned, tuple(counts.tables[PLANNED]["key"]), root)
 
 
 def unknown_rates(permit: OutcomePermit, labels: pd.DataFrame) -> list[dict[str, Any]]:
@@ -240,8 +239,12 @@ def unknown_rates(permit: OutcomePermit, labels: pd.DataFrame) -> list[dict[str,
     that could not be labelled is reported as unknown, never left out. Sides are kept apart, because a poor control
     side must not hide behind a clean event side.
     """
+    return _rates(_covered(permit, labels))
+
+
+def _rates(covered: pd.DataFrame) -> list[dict[str, Any]]:
     rates: list[dict[str, Any]] = []
-    for group, part in _covered(permit, labels).groupby(["comparison", "side"], sort=True):
+    for group, part in covered.groupby(["comparison", "side"], sort=True):
         name, side = cast(tuple[Any, Any], group)
         unknown = part["unknown_reason"].notna()
         rate = float(part.loc[unknown, "weight"].sum() / part["weight"].sum())
@@ -253,16 +256,20 @@ def unknown_rates(permit: OutcomePermit, labels: pd.DataFrame) -> list[dict[str,
 def comparable_labels(permit: OutcomePermit, labels: Step) -> pd.DataFrame:
     """Every planned row of the open comparisons with its label and planned `weight`, unknown ones included.
 
-    Stops while any side is over the registered limit: by default none of the comparisons is scored until the cause is
+    The labels must come from a commit that already held this run's exposure event, with the registration and labelling
+    code still in `HEAD`. Stops while any side is over the registered limit: by default none of the comparisons is scored until the cause is
     known. A registration that lets one go on alone says how in its own runner; doing so afterwards is an amendment.
     """
     if labels.name != LABELS or labels.about != permit.about:
         raise RedoStep("these labels are not from the run whose outcomes were opened; label again")
-    frame = labels.table(LABELS)
-    over = {f"{r['comparison']}/{r['side']}": round(r["rate"], 4) for r in unknown_rates(permit, frame) if r["rate"] > permit.study.unknown_limit}
+    _require_same_code(permit.root, labels, (permit.study.registration, *permit.study.labelling))
+    if problem := _exposure_problem(permit.study, labels.about, json.loads(_git(permit.root, "show", f"{labels.commit}:{REGISTRY}"))):
+        raise RedoStep(f"the labels were made at {labels.commit[:12]}, before the exposure was committed ({problem}); label again")
+    covered = _covered(permit, labels.table(LABELS))
+    over = {f"{r['comparison']}/{r['side']}": round(r["rate"], 4) for r in _rates(covered) if r["rate"] > permit.study.unknown_limit}
     if over:
         raise StudyStop(f"unknown rate over {permit.study.unknown_limit:.0%}: {over}; report the reasons, compare nothing")
-    return _covered(permit, frame)
+    return covered
 
 
 # --- helpers ----------------------------------------------------------------------------------------------------------
@@ -274,6 +281,24 @@ def _require_about(study: Study, step: Step) -> None:
         raise RedoStep(f"step {step.name} is about {wrong}, this study is {want}; run that step again")
     if empty := [key for key in ("run_id", "generation") if not step.about[key]]:
         raise RedoStep(f"step {step.name} names no {empty}; run that step again")
+
+
+def _require_same_code(root: Path, step: Step, paths: Sequence[str]) -> None:
+    """The step ran the registration and code that `HEAD` has now; unrelated commits in between do not matter."""
+    found = subprocess.run(["git", "diff", "--name-only", step.commit, "HEAD", "--", *paths], cwd=root, check=False, capture_output=True, text=True, timeout=60)
+    if found.returncode:
+        raise RedoStep(f"commit {step.commit[:12]} of step {step.name} is unknown here; run that step again")
+    if changed := found.stdout.splitlines():
+        raise RedoStep(f"{changed} changed since step {step.name} ran at {step.commit[:12]}; run that step again")
+
+
+def _exposure_problem(study: Study, identity: Mapping[str, Any], registry: Any) -> str | None:
+    want = exposure_event(study, identity, recorded_on="", note="")
+    found = next((event for event in validate_registry(registry)["events"] if event["id"] == want["id"]), None)
+    if found is None:
+        return f"no exposure event {want['id']}"
+    wrong = sorted(key for key, value in want.items() if key not in ("recorded_on", "note") and found.get(key) != value)
+    return f"exposure event {want['id']}: {wrong} differ from the registration or this run" if wrong else None
 
 
 def _planned(study: Study, planned: pd.DataFrame, comparisons: Sequence[str]) -> pd.DataFrame:

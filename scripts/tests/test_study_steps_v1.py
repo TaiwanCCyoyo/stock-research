@@ -14,9 +14,9 @@ import pytest
 from research_core import study_steps_v1 as steps
 
 TASK = "20991231-synthetic"
-MISSION, COUNTING, PROGRAM = f"tasks/{TASK}/mission.md", f"tasks/{TASK}/count.py", f"tasks/{TASK}/run.py"
+MISSION, COUNTING, LABELLING, PROGRAM = (f"tasks/{TASK}/{name}" for name in ("mission.md", "count.py", "label.py", "score.py"))
 STUDY = steps.Study(
-    task=TASK, definition="synthetic.v1", registration=MISSION, counting=(COUNTING,), programs=(PROGRAM,), comparisons=("P1", "P2"),
+    task=TASK, definition="synthetic.v1", registration=MISSION, counting=(COUNTING,), labelling=(LABELLING,), programs=(PROGRAM,), comparisons=("P1", "P2"),
     window={"start": "2011-01-03", "end": "2026-10-12"}, cutoff="2026-10-12",
 )  # fmt: skip
 ABOUT = steps.about(STUDY, run_id="synthetic-1", generation="g1")
@@ -56,7 +56,7 @@ def repo(tmp_path: Path) -> Path:
     root = tmp_path / "repo"
     root.mkdir()
     git(root, "init", "-b", "task")
-    commit(root, {MISSION: "m", COUNTING: "n", PROGRAM: "p", steps.REGISTRY: registry()}, merge=True)
+    commit(root, {MISSION: "m", COUNTING: "n", LABELLING: "l", PROGRAM: "p", steps.REGISTRY: registry()}, merge=True)
     commit(root, {steps.REGISTRY: registry(EXPOSURE)})
     return root
 
@@ -82,8 +82,8 @@ def counts(root: Path, folder: Path, about: dict[str, Any] = ABOUT, closed: dict
     return folder
 
 
-def labelled(folder: Path, frame: pd.DataFrame, about: dict[str, Any] = ABOUT) -> steps.Step:
-    steps.start_step(folder, steps.LABELS, about, commit="c")
+def labelled(root: Path, folder: Path, frame: pd.DataFrame, about: dict[str, Any] = ABOUT) -> steps.Step:
+    steps.start_step(folder, steps.LABELS, about, commit=git(root, "rev-parse", "HEAD"))
     steps.finish_step(folder, {steps.LABELS: (frame, KEY)})
     return steps.read_steps(STUDY, {steps.LABELS: folder})[steps.LABELS]
 
@@ -103,7 +103,7 @@ def test_registered_counted_exposed_and_known_enough_gives_the_labels(repo: Path
     """2 of 20 is the limit; the unknown rows stay in, with their reason and weight, so nobody rebuilds the denominator."""
     allowed = permit(repo, tmp_path / "counts")
     assert allowed.comparisons == ("P1", "P2")
-    frame = steps.comparable_labels(allowed, labelled(tmp_path / "labels", label_rows(unknown_controls=2)))
+    frame = steps.comparable_labels(allowed, labelled(repo, tmp_path / "labels", label_rows(unknown_controls=2)))
     assert len(frame) == 80
     assert int(frame["unknown_reason"].notna().sum()) == 4
     assert float(frame["weight"].sum()) == 80
@@ -111,18 +111,18 @@ def test_registered_counted_exposed_and_known_enough_gives_the_labels(repo: Path
 
 def test_no_file_hash_is_written_between_steps(repo: Path, tmp_path: Path) -> None:
     permit(repo, tmp_path / "counts")
-    labelled(tmp_path / "labels", label_rows())
+    labelled(repo, tmp_path / "labels", label_rows())
     for folder in ("counts", "labels"):
         text = (tmp_path / folder / steps.STEP_FILE).read_text(encoding="utf-8")
         assert "sha256" not in text and "digest" not in text
 
 
-@pytest.mark.parametrize("missing", [MISSION, COUNTING, PROGRAM])
+@pytest.mark.parametrize("missing", [MISSION, COUNTING, LABELLING, PROGRAM])
 def test_an_unmerged_registration_or_program_opens_nothing(tmp_path: Path, missing: str) -> None:
     root = tmp_path / "repo"
     root.mkdir()
     git(root, "init", "-b", "task")
-    commit(root, {name: "x" for name in (MISSION, COUNTING, PROGRAM) if name != missing}, merge=True)
+    commit(root, {name: "x" for name in (MISSION, COUNTING, LABELLING, PROGRAM) if name != missing}, merge=True)
     commit(root, {missing: "x", steps.REGISTRY: registry(EXPOSURE)})
     with pytest.raises(steps.StudyStop, match="not merged yet"):
         permit(root, tmp_path / "counts")
@@ -172,7 +172,7 @@ def test_a_comparison_the_counts_closed_is_never_opened(repo: Path, tmp_path: Pa
     allowed = permit(repo, tmp_path / "one", closed={"P2": "fewer than 300 events"})
     assert allowed.comparisons == ("P1",)
     with pytest.raises(steps.RedoStep, match="40 that were not planned"):
-        steps.comparable_labels(allowed, labelled(tmp_path / "labels", label_rows()))
+        steps.comparable_labels(allowed, labelled(repo, tmp_path / "labels", label_rows()))
     with pytest.raises(steps.StudyStop, match="closed every main comparison"):
         permit(repo, tmp_path / "both", closed={"P1": "few", "P2": "few"})
     with pytest.raises(steps.StudyStop, match="names only the main comparisons"):
@@ -184,7 +184,7 @@ def test_too_many_unknown_on_one_side_stops_every_comparison(repo: Path, tmp_pat
     allowed = permit(repo, tmp_path / "counts")
     frame = pd.concat([label_rows(comparisons=("P1",)), label_rows(unknown_controls=3, comparisons=("P2",))])
     with pytest.raises(steps.StudyStop, match=r"P2/control': 0\.15"):
-        steps.comparable_labels(allowed, labelled(tmp_path / "labels", frame))
+        steps.comparable_labels(allowed, labelled(repo, tmp_path / "labels", frame))
     rates = {(r["comparison"], r["side"]): r for r in steps.unknown_rates(allowed, frame)}
     assert rates["P2", "control"]["reasons"] == {"price_gap": 3} and rates["P1", "control"]["unknown"] == 0
     assert all("up" not in key for r in rates.values() for key in r)
@@ -214,11 +214,41 @@ def test_counts_of_other_counting_code_are_counted_again(repo: Path, tmp_path: P
     commit(repo, {PROGRAM: "p2"}, merge=True)
     assert opened(repo, folder).comparisons == ("P1", "P2")
     commit(repo, {COUNTING: "n2"}, merge=True)
-    with pytest.raises(steps.RedoStep, match="count again"):
+    with pytest.raises(steps.RedoStep, match=r"count\.py'\] changed since step counts"):
         opened(repo, folder)
     step = steps.read_steps(STUDY, {steps.COUNTS: folder})[steps.COUNTS]
     with pytest.raises(steps.RedoStep, match="unknown here"):
         steps.open_outcomes(STUDY, replace(step, commit="0" * 40), repo, fetch=False)
+
+
+def test_steps_from_before_a_changed_registration_or_labelling_are_done_again(repo: Path, tmp_path: Path) -> None:
+    """Same run name and definition, but the registration or the labelling program was amended and merged afterwards."""
+    folder = counts(repo, tmp_path / "counts")
+    step = labelled(repo, tmp_path / "labels", label_rows())
+    commit(repo, {PROGRAM: "scoring only", "unrelated.txt": "x"}, merge=True)
+    assert len(steps.comparable_labels(opened(repo, folder), step)) == 80
+    commit(repo, {LABELLING: "l2"}, merge=True)
+    with pytest.raises(steps.RedoStep, match=r"label\.py'\] changed since step labels"):
+        steps.comparable_labels(opened(repo, folder), step)
+    commit(repo, {MISSION: "m2"}, merge=True)
+    with pytest.raises(steps.RedoStep, match=r"mission\.md'\] changed since step counts"):
+        opened(repo, folder)
+    with pytest.raises(steps.RedoStep, match=r"mission\.md'\] changed since step labels"):
+        steps.comparable_labels(permit(repo, tmp_path / "recounted"), step)
+
+
+def test_labels_made_before_the_exposure_was_committed_are_not_scored(repo: Path, tmp_path: Path) -> None:
+    commit(repo, {steps.REGISTRY: registry()})
+    folder = counts(repo, tmp_path / "counts")
+    early = labelled(repo, tmp_path / "early", label_rows())
+    commit(repo, {steps.REGISTRY: registry({**EXPOSURE, "run": {**ABOUT, "generation": "g0"}})})
+    other = labelled(repo, tmp_path / "other", label_rows())
+    commit(repo, {steps.REGISTRY: registry(EXPOSURE)})
+    allowed = opened(repo, folder)
+    for step in (early, other):
+        with pytest.raises(steps.RedoStep, match="before the exposure was committed"):
+            steps.comparable_labels(allowed, step)
+    assert len(steps.comparable_labels(allowed, labelled(repo, tmp_path / "labels", label_rows()))) == 80
 
 
 def test_counts_must_plan_every_side_of_an_open_comparison(repo: Path, tmp_path: Path) -> None:
@@ -256,7 +286,7 @@ def test_labels_that_miss_or_add_planned_rows_are_not_scored(repo: Path, tmp_pat
     cases = {"no_controls": (no_controls, "miss 20"), "dropped": (dropped, "miss 10"), "extra": (extra, "have 1 that")}
     for name, (frame, message) in cases.items():
         with pytest.raises(steps.RedoStep, match=message):
-            steps.comparable_labels(allowed, labelled(tmp_path / name, frame))
+            steps.comparable_labels(allowed, labelled(repo, tmp_path / name, frame))
         with pytest.raises(steps.RedoStep, match=message):
             steps.unknown_rates(allowed, frame)
 
@@ -279,7 +309,7 @@ def test_the_unknown_rate_uses_the_planned_weights(repo: Path, tmp_path: Path) -
     rate = next(r for r in steps.unknown_rates(allowed, frame) if r["side"] == "control")
     assert (rate["unknown"], rate["rate"]) == (1, 21 / 40)
     with pytest.raises(steps.StudyStop, match="unknown rate over"):
-        steps.comparable_labels(allowed, labelled(tmp_path / "labels", frame))
+        steps.comparable_labels(allowed, labelled(repo, tmp_path / "labels", frame))
 
 
 # --- the same study, run and generation -------------------------------------------------------------------------------
@@ -288,7 +318,7 @@ def test_the_unknown_rate_uses_the_planned_weights(repo: Path, tmp_path: Path) -
 @pytest.mark.parametrize("change", [{"run_id": "synthetic-2"}, {"generation": "g2"}])
 def test_steps_of_another_run_or_generation_are_not_combined(repo: Path, tmp_path: Path, change: dict[str, str]) -> None:
     allowed = permit(repo, tmp_path / "counts")
-    step = labelled(tmp_path / "labels", label_rows(), {**ABOUT, **change})
+    step = labelled(repo, tmp_path / "labels", label_rows(), {**ABOUT, **change})
     with pytest.raises(steps.RedoStep, match="not from the run"):
         steps.comparable_labels(allowed, step)
     with pytest.raises(steps.RedoStep, match=next(iter(change))):
@@ -307,7 +337,7 @@ def test_starting_again_on_a_new_generation_needs_its_own_exposure_and_keeps_the
     with pytest.raises(steps.StudyStop, match="no exposure event 20991231-synthetic-exposure-synthetic-2"):
         opened(repo, folder)
     commit(repo, {steps.REGISTRY: registry(EXPOSURE, exposure(AGAIN))})
-    assert len(steps.comparable_labels(opened(repo, folder), labelled(tmp_path / "labels", label_rows(), AGAIN))) == 80
+    assert len(steps.comparable_labels(opened(repo, folder), labelled(repo, tmp_path / "labels", label_rows(), AGAIN))) == 80
 
 
 # --- lost, partial and repeated work ----------------------------------------------------------------------------------
