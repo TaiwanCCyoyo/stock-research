@@ -265,9 +265,12 @@ def gap_draws(
         size = min(chunk, rounds - start)
         stock_times = rng.multinomial(len(stock_values), np.full(len(stock_values), 1 / len(stock_values)), size=size).astype(np.float64)
         year_times = rng.multinomial(len(year_values), np.full(len(year_values), 1 / len(year_values)), size=size).astype(np.float64)
+        means: dict[int, _Floats] = {}  # keys with the same `values` have the same "all events" side
         for k, t in tables.items():
-            chosen, everyone = stock_times @ t.picked_n, stock_times @ t.all_n
-            mean = np.divide(stock_times @ t.all_sum, everyone, out=np.zeros_like(everyone), where=everyone > 0)
+            if (same := id(values[k])) not in means:
+                everyone = stock_times @ t.all_n
+                means[same] = np.divide(stock_times @ t.all_sum, everyone, out=np.zeros_like(everyone), where=everyone > 0)
+            chosen, mean = stock_times @ t.picked_n, means[same]
             times = year_times[:, t.month_year]
             mass = (times * chosen).sum(axis=1)
             total = (times * (stock_times @ t.picked_sum - chosen * mean)).sum(axis=1)
@@ -415,7 +418,7 @@ SENTENCES = ("full", "direction_only", "increment_only")  # strongest first
 def headline(main: Mapping[str, Reading], raw: Mapping[str, float], up_or_not: Mapping[str, Reading]) -> dict[str, Any]:
     """The draft's five headlines: which one, which ruler carries it, and each ruler's own sentence.
 
-    `raw` is the gap without the baseline taken off, `up_or_not` the same lists judged with undecided counted as not up.
+    `raw` is the gap without the baseline taken off, `up_or_not` the same lists judged with undecided counted as not up; it is needed only when a ruler helps.
     """
     sentence = {
         r: "increment_only" if not raw[r] > 0 else "full" if up_or_not[r].verdict == "helpful" else "direction_only"
@@ -470,7 +473,8 @@ def compare(
     main = judge(now, picks, {r: added for r in picks}, shut, rounds=rounds, seed=seed)
     reached = np.where(kind == UNKNOWN, np.nan, (kind == UP).astype(np.float64))
     second = reached - again.loc[scored, "p_base"].to_numpy(dtype=np.float64)
-    up_or_not = judge(now, picks, {r: second for r in picks}, shut, rounds=rounds, seed=seed)
+    helped = any(main[r].verdict == "helpful" for r in RULERS)  # only then does a sentence depend on it
+    up_or_not = judge(now, picks, {r: second for r in picks}, shut, rounds=rounds, seed=seed) if helped else {}
     month = now["month"].to_numpy(dtype=np.int64)
     raw = {r: gap(month, picks[r], direction) if r in picks else math.nan for r in RULERS}
     return {"unknown": unknown, "stopped": [], "fits": fits, "lists": lists, "main": main, "raw": raw, "up_or_not": up_or_not, **headline(main, raw, up_or_not)}

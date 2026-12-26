@@ -39,7 +39,7 @@ from research_core import lp_support_model_v1 as model
 from research_core.lei_bottom_v1 import DOWN, HORIZON, UNDECIDED, UNKNOWN, UP
 
 HISTORIES = 1_000
-ROUNDS = 1_000  # resampling rounds inside one history; the study itself uses 10,000
+FEW_ROUNDS = 1_000  # enough for a quick look, not for the final run: see `--rounds-check` in `calibration.md`
 SEED = 9_000_000  # the final run's own numbers; trials used seeds under 400,000, the first final run 7,000,000 to 7,801,998
 CHECK_SEED, CHECK_HISTORIES, CHECK_SCENARIOS = 11_000_000, 60, ("3", "6")  # 1,000 against the study's 10,000 rounds
 SESSIONS = 245  # a year
@@ -215,6 +215,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     parser.add_argument("--scenario", choices=("all", *(name.split()[0] for name in SCENARIOS)), nargs="+", default=["all"])
     parser.add_argument("--histories", type=int, default=HISTORIES)
     parser.add_argument("--seed", type=int, default=SEED)
+    parser.add_argument("--rounds", type=int, default=model.ROUNDS, help="resampling rounds inside one history; the study's own number by default")
     parser.add_argument("--rounds-check", action="store_true", help="only the check of 1,000 against 10,000 rounds")
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--out", type=Path, required=True)
@@ -235,10 +236,10 @@ def main(argv: Sequence[str] | None = None) -> None:
             short, seed = name.split()[0], args.seed + number * 100_000
             if args.rounds_check and short in CHECK_SCENARIOS:
                 seed = CHECK_SEED + number * 100_000
-                few, many = (run(seed, world, CHECK_HISTORIES, rounds) for rounds in (ROUNDS, model.ROUNDS))
+                few, many = (run(seed, world, CHECK_HISTORIES, rounds) for rounds in (FEW_ROUNDS, model.ROUNDS))
                 keep(f"rounds: {name}", {"world": world, "first_seed": seed, **rounds_check(few, many)})
             elif not args.rounds_check and ("all" in args.scenario or short in args.scenario):
-                keep(name, {"world": world, "first_seed": seed, **summarize(run(seed, world, args.histories, ROUNDS))})
+                keep(name, {"world": world, "first_seed": seed, **summarize(run(seed, world, args.histories, args.rounds))})
 
 
 if __name__ == "__main__":
