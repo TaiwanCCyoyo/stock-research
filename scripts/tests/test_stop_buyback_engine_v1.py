@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from dataclasses import replace
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -30,6 +32,10 @@ def build(
     covered_from: int | None = None,
     raw: dict[int, tuple[float, float, float, float]] | None = None,
     pre: dict[int, float] | None = None,
+    highs: list[tuple[float, int]] | None = None,
+    atr: float | None = None,
+    support: float | None = None,
+    resistance: float | None = None,
 ) -> StockSeries:
     """Flat 100 up to t0 (anchor 100), then ``moves`` (offsets 1..), then flat at the last value.
 
@@ -52,6 +58,13 @@ def build(
     raw_open, raw_high, raw_low, raw_close = (close.copy() for _ in range(4))
     for offset, (o, h, low, c) in (raw or {}).items():
         raw_open[T0 + offset], raw_high[T0 + offset], raw_low[T0 + offset], raw_close[T0 + offset] = o, h, low, c
+
+    def at_t0(value: float | None) -> np.ndarray | None:
+        if value is None:
+            return None
+        out = np.full(n, np.nan)
+        out[T0] = value
+        return out
 
     def column(values: dict[int, float] | None) -> np.ndarray | None:
         if values is None:
@@ -76,6 +89,10 @@ def build(
         bottom_structure_low=column(bottom), top_structure_high=column(top),
         low_price=np.array([p for p, _ in (lows or [])], dtype=float),
         low_confirmed=np.array([T0 + c for _, c in (lows or [])], dtype=np.int64),
+        high_price=np.array([p for p, _ in (highs or [])], dtype=float),
+        high_confirmed=np.array([T0 + c for _, c in (highs or [])], dtype=np.int64),
+        atr14=None if atr is None else np.full(n, float(atr)),
+        support_line=at_t0(support), resistance_line=at_t0(resistance),
     )  # fmt: skip
 
 
@@ -693,3 +710,593 @@ def test_summarize_requires_valid_m2_state_column() -> None:
 def test_event_evaluation_requires_m2_state() -> None:
     with pytest.raises(TypeError):
         engine.EventEvaluation(T0, None, {}, {})  # type: ignore[call-arg]
+
+
+# --- confirmation lines and holding modes (M6b) --------------------------------------------
+
+
+def confirmation(series: StockSeries, conf_id: str) -> engine.ConfirmationOutcome:
+    return engine.evaluate_confirmation(series, T0, conf_id)
+
+
+def combo(series: StockSeries, stop_id: str, conf_id: str, mode: str) -> engine.ConfirmedStop:
+    base = engine.evaluate_stop(series, T0, stop_id)
+    return engine.apply_confirmation(series, T0, base, confirmation(series, conf_id), mode)
+
+
+def test_t1_breaks_latest_pivot_high_known_at_t0() -> None:
+    series = build([102, 104, 106, 99], highs=[(103.0, -10), (105.0, -5)])
+    outcome = confirmation(series, "T1")
+    assert (outcome.status, off(outcome.day)) == ("confirmed", 3)  # 105 is the latest; 103 is not used
+
+
+def test_t1_without_prior_pivot_high_is_no_reference_even_if_a_pivot_confirms_later() -> None:
+    series = build([102, 104, 106], highs=[(101.0, 2)])
+    assert confirmation(series, "T1").status == "no_reference"
+    wrapped = combo(series, "S01", "T1", "BE")
+    assert wrapped.outcome.status == "no_reference" and wrapped.conf_status == "no_reference"
+
+
+def test_t1_ignores_pivot_confirmed_after_t0_as_reference() -> None:
+    # reference at t0 is 98; the later 150 pivot must not raise the bar: a close of 99 confirms on day 1
+    series = build([99, 99], highs=[(98.0, -3), (150.0, 2)])
+    outcome = confirmation(series, "T1")
+    assert (outcome.status, off(outcome.day)) == ("confirmed", 1)
+
+
+def test_t2_needs_new_high_and_new_low_confirmed_after_t0_against_t0_references() -> None:
+    highs = [(112.0, -3), (111.0, 1), (125.0, 3)]  # 111 is not above the t0 reference 112; 125 is
+    lows = [(90.0, -8), (89.0, 5), (95.0, 9)]  # 89 is not above 90; 95 is
+    outcome = confirmation(build([100], highs=highs, lows=lows), "T2")
+    assert (outcome.status, off(outcome.day)) == ("confirmed", 9)  # later of 3 and 9
+
+
+def test_t2_compares_against_t0_references_not_against_later_pivots() -> None:
+    highs = [(112.0, -3), (130.0, 2), (125.0, 3)]  # 130 qualifies on day 2; 125 < 130 does not change that
+    lows = [(90.0, -8), (95.0, 1)]
+    outcome = confirmation(build([100], highs=highs, lows=lows), "T2")
+    assert (outcome.status, off(outcome.day)) == ("confirmed", 2)
+    # a pivot confirmed before t0 is never "new"
+    old = confirmation(build([100], highs=[(112.0, -3), (150.0, -1)], lows=[(90.0, -8), (95.0, 4)]), "T2")
+    assert old.status == "not_confirmed"
+
+
+def test_t2_missing_reference_or_missing_side_is_handled() -> None:
+    assert confirmation(build([100], highs=[(130.0, 2)], lows=[(90.0, -8), (95.0, 1)]), "T2").status == "no_reference"
+    assert confirmation(build([100], highs=[(112.0, -3), (130.0, 2)], lows=[(90.0, -8)]), "T2").status == "not_confirmed"
+
+
+def test_t3_two_atr_above_anchor_inclusive_and_missing_atr_is_no_reference() -> None:
+    outcome = confirmation(build([105, 109, 110, 130], atr=5.0), "T3")
+    assert (outcome.status, off(outcome.day)) == ("confirmed", 3)
+    assert confirmation(build([105, 109], atr=5.0), "T3").status == "not_confirmed"
+    assert confirmation(build([105, 130]), "T3").status == "no_reference"
+
+
+def test_t4_needs_three_consecutive_rises_of_sma20_and_close_above_it() -> None:
+    assert off(confirmation(build([101, 102, 103]), "T4").day) == 3
+    # day 3 leaves the average flat (100 replaces 100): the three rises must be consecutive
+    outcome = confirmation(build([101, 102, 100, 101]), "T4")
+    assert (outcome.status, off(outcome.day)) == ("confirmed", 6)
+    assert confirmation(build([100] * 5), "T4").status == "not_confirmed"
+    # rising line but close below it
+    below = build([101, 102, 103, 90])
+    assert off(confirmation(below, "T4").day) == 3
+
+
+def test_t5_needs_new_20_day_closing_high_on_volume() -> None:
+    assert off(confirmation(build([101], volumes={1: 1500.0}), "T5").day) == 1  # exactly 1.5x
+    assert confirmation(build([101], volumes={1: 1499.0}), "T5").status == "not_confirmed"
+    assert confirmation(build([99, 99], volumes={1: 5000.0}), "T5").status == "not_confirmed"  # not a new high
+    assert off(confirmation(build([101, 105], volumes={2: 5000.0}), "T5").day) == 2
+
+
+def test_t5_missing_history_is_unknown() -> None:
+    series = build([101, 99], volumes={1: float("nan")})
+    outcome = confirmation(series, "T5")
+    assert (outcome.status, off(outcome.unknown_day)) == ("unknown", 1)
+
+
+def test_confirmation_starts_at_t0_plus_one() -> None:
+    # t0's own close (100) is above the reference 95, but evaluation begins at t0+1
+    outcome = confirmation(build([100, 100], highs=[(95.0, -3)]), "T1")
+    assert (outcome.status, off(outcome.day)) == ("confirmed", 1)
+    assert confirmation(build([99], atr=5.0), "T3").status == "not_confirmed"
+
+
+def test_before_confirmation_the_original_stop_applies() -> None:
+    series = build([92, 95, 120, 130], atr=5.0)  # S01 fires on day 1; T3 would confirm on day 3
+    for mode in engine.HOLD_MODES:
+        wrapped = combo(series, "S01", "T3", mode)
+        assert (wrapped.outcome.status, off(wrapped.outcome.signal_day), wrapped.conf_status, wrapped.conf_day) == ("triggered", 1, "after_exit", None)
+        assert wrapped.exit_source == "stop"
+
+
+@pytest.mark.parametrize("mode", engine.HOLD_MODES)
+def test_stop_and_confirmation_on_the_same_day_evaluates_stop_first(mode: str) -> None:
+    # S04 fires on day 11 (close 100 < SMA20); T2 confirms on day 11 as well
+    moves = [110] * 10 + [100]
+    series = build(moves, highs=[(105.0, -5), (106.0, 11)], lows=[(90.0, -5), (95.0, 11)])
+    base = engine.evaluate_stop(series, T0, "S04")
+    assert off(base.signal_day) == 11
+    confirmed = confirmation(series, "T2")
+    assert off(confirmed.day) == 11
+    wrapped = combo(series, "S04", "T2", mode)
+    assert wrapped.outcome == base and wrapped.conf_status == "after_exit" and wrapped.exit_source == "stop"
+
+
+def test_confirmation_one_day_before_the_stop_takes_effect() -> None:
+    moves = [110] * 10 + [100]
+    series = build(moves, highs=[(105.0, -5), (106.0, 10)], lows=[(90.0, -5), (95.0, 10)])
+    wrapped = combo(series, "S04", "T2", "BE")
+    assert (wrapped.conf_status, off(wrapped.conf_day)) == ("confirmed", 10)
+    assert off(wrapped.outcome.signal_day) == 11 and wrapped.exit_source == "stop"  # BE keeps the stop
+
+
+def test_be_adds_close_below_anchor_and_keeps_the_original_stop() -> None:
+    series = build([112, 108, 99], atr=5.0)  # T3 confirms day 1; day 3 closes below the anchor
+    wrapped = combo(series, "S03", "T3", "BE")
+    assert engine.evaluate_stop(series, T0, "S03").status == "not_triggered"
+    assert (wrapped.conf_status, off(wrapped.conf_day), wrapped.exit_source) == ("confirmed", 1, "anchor_break")
+    assert (off(wrapped.outcome.signal_day), off(wrapped.outcome.fill_day)) == (3, 4)
+    assert wrapped.outcome.ret == pytest.approx(99 / 100 - 1)
+    # the trailing stop still works after confirmation and fires first here (125 <= 0.85 * 150)
+    trail = build([112, 150, 125, 90], atr=5.0)
+    kept = combo(trail, "S10", "T3", "BE")
+    assert (off(kept.outcome.signal_day), kept.exit_source) == (3, "stop")
+
+
+def test_be_never_exits_above_the_anchor_without_a_stop() -> None:
+    series = build([112, 105, 101, 104], atr=5.0)
+    wrapped = combo(series, "S03", "T3", "BE")
+    assert (wrapped.outcome.status, wrapped.exit_source) == ("not_triggered", None)
+
+
+def test_w60_switches_off_a_tight_stop_and_exits_on_the_quarter_line() -> None:
+    moves = [150.0] * 30 + [126.0]  # S10 (15% off the 150 high) fires on day 31; 126 stays above SMA60
+    series = build(moves, atr=5.0)
+    base = engine.evaluate_stop(series, T0, "S10")
+    assert off(base.signal_day) == 31
+    wrapped = combo(series, "S10", "T3", "W60")
+    assert (wrapped.conf_status, off(wrapped.conf_day), wrapped.exit_source) == ("confirmed", 1, "sma60_exit")
+    below = np.flatnonzero(series.close[T0 + 2 :] < series.sma60[T0 + 2 :])
+    expected = T0 + 2 + int(below[0])
+    assert base.signal_day is not None and expected > base.signal_day and wrapped.outcome.signal_day == expected
+    assert wrapped.outcome.fill_day == expected + 1 and wrapped.outcome.fill_price == series.open[expected + 1]
+
+
+def test_w60_without_a_quarter_line_break_never_exits() -> None:
+    rising = [110.0 + i for i in range(504)]
+    series = build(rising, atr=5.0)
+    wrapped = combo(series, "S01", "T3", "W60")
+    assert (wrapped.outcome.status, wrapped.conf_status) == ("not_triggered", "confirmed")
+
+
+def test_unconfirmed_event_keeps_the_original_stop_in_both_modes() -> None:
+    series = build([95, 90], atr=5.0)
+    base = engine.evaluate_stop(series, T0, "S01")
+    for mode in engine.HOLD_MODES:
+        wrapped = combo(series, "S01", "T3", mode)
+        assert wrapped.outcome == base and wrapped.conf_status == "not_confirmed" and wrapped.conf_day is None
+
+
+def test_unknown_confirmation_before_a_later_stop_makes_the_event_unknown() -> None:
+    series = build([101, 99, 92], volumes={1: float("nan")})
+    base = engine.evaluate_stop(series, T0, "S01")
+    assert off(base.signal_day) == 3
+    wrapped = combo(series, "S01", "T5", "W60")
+    assert (wrapped.outcome.status, off(wrapped.outcome.unknown_day), wrapped.conf_status) == ("unknown", 1, "unknown")
+
+
+@pytest.mark.parametrize("mode", engine.HOLD_MODES)
+def test_confirmation_after_the_kill_cannot_rescue_it(mode: str) -> None:
+    series = build([90, 95, 120, 150, 210], atr=5.0)  # S01 fires day 1, fills day 2; day_2 = 5; T3 confirms day 3
+    day_2 = T0 + 5
+    wrapped = combo(series, "S01", "T3", mode)
+    assert (wrapped.conf_status, wrapped.outcome.status) == ("after_exit", "triggered")
+    assert engine.classify_stop(wrapped.outcome, T0, day_2)["kill"] is True
+
+
+def test_confirmation_before_day_2_can_avoid_a_kill_under_w60() -> None:
+    moves = [150, 125, 140, 210] + [210 + i for i in range(1, 530)]
+    series = build(moves, atr=5.0)
+    day_2 = T0 + 4
+    base = engine.evaluate_stop(series, T0, "S10")
+    assert engine.classify_stop(base, T0, day_2)["kill"] is True
+    wrapped = combo(series, "S10", "T3", "W60")
+    assert engine.classify_stop(wrapped.outcome, T0, day_2)["kill"] is False
+    assert engine.classify_stop(wrapped.outcome, T0, day_2)["retained"] is True
+
+
+def test_buyback_runs_on_the_effective_exit() -> None:
+    series = build([112, 108, 99, 99, 120], atr=5.0, volumes={5: 3000.0})
+    wrapped = combo(series, "S03", "T3", "BE")
+    bought = engine.evaluate_buyback(series, "K2", wrapped.outcome)
+    assert wrapped.outcome.status == "triggered" and bought.status in ("found", "not_found")
+    assert off(wrapped.outcome.signal_day) == 3
+
+
+ALL_STOPS = engine.STOP_IDS
+
+
+def confirmed_rows(
+    events: Sequence[tuple[object, StockSeries, int | None, str]],
+    stop_ids: Sequence[str],
+    conf_ids: Sequence[str] = engine.CONFIRMATION_IDS,
+    buyback_ids: Sequence[str] = (),
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """(plain rows, confirmed rows) of several (event_id, series, day_2, m2_state) events."""
+    base_rows: list[dict] = []
+    conf_rows: list[dict] = []
+    for event_id, series, day_2, state in events:
+        base = engine.evaluate_event(series, T0, day_2, m2_state=state, stop_ids=stop_ids, buyback_ids=buyback_ids)
+        base_rows += engine.event_rows(base, event_id)
+        wrapped = engine.evaluate_confirmed_event(series, T0, day_2, stop_ids=stop_ids, conf_ids=conf_ids, buyback_ids=buyback_ids, base=base)
+        conf_rows += engine.confirmed_event_rows(wrapped, event_id)
+    return pd.DataFrame(base_rows), pd.DataFrame(conf_rows)
+
+
+def one(table: pd.DataFrame, stop: str, conf: str, mode: str, buyback: str = "none") -> pd.Series:
+    pick = table.loc[(table["stop_id"] == stop) & (table["conf_id"] == conf) & (table["hold_mode"] == mode) & (table["buyback_id"] == buyback)]
+    assert len(pick) == 1
+    return pick.iloc[0]
+
+
+NEVER: dict[str, Any] = {"atr": 5.0, "highs": [(500.0, -5)], "lows": [(1.0, -5)], "resistance": 600.0}  # usable references, never confirmed
+
+
+def _two_events() -> list[tuple[object, StockSeries, int | None, str]]:
+    killed = build([150, 125, 140, 210] + [210 + i for i in range(1, 530)], opens={3: 125.0}, atr=5.0, highs=[(105.0, -5)], lows=[(90.0, -5)])
+    exit_ = build([150, 125], opens={3: 120.0}, atr=5.0, highs=[(105.0, -5)], lows=[(90.0, -5)])
+    return [(1, killed, T0 + 4, "high"), (2, exit_, None, "not_high")]  # 1: killed by the plain stop, held under W60
+
+
+def test_confirmed_event_rows_cover_every_combination_and_column() -> None:
+    _, conf_rows = confirmed_rows(_two_events(), ALL_STOPS, buyback_ids=engine.BUYBACK_IDS)
+    combos = len(engine.STOP_IDS) * len(engine.CONFIRMATION_IDS) * len(engine.HOLD_MODES)
+    assert combos == 180 and len(conf_rows) == 2 * combos * (1 + len(engine.BUYBACK_IDS)) == 1440
+    assert set(conf_rows.columns) == set(engine.CONFIRMED_ROW_COLUMNS)
+    assert conf_rows.groupby(["stop_id", "conf_id", "hold_mode"]).ngroups == combos
+
+
+def test_summary_and_comparison_report_deltas_against_the_unwrapped_stop() -> None:
+    base_rows, conf_rows = confirmed_rows(_two_events(), ("S10",), ("T3",))
+    summary = one(engine.summarize_confirmed(conf_rows), "S10", "T3", "W60")
+    assert summary["n_events"] == 2 and summary["n_confirmed"] == 2 and summary["confirmed_rate"] == 1.0
+    assert summary["net_kill_rate"] == 0.0
+    pick = one(engine.confirmation_comparison(base_rows, conf_rows), "S10", "T3", "W60")
+    assert (pick["net_kill_rate_without"], pick["net_kill_rate_with"], pick["net_kill_rate_delta"]) == (1.0, 0.0, -1.0)
+    # base exits: event 1 at 125 (+25%), event 2 at open 120 (+20%) -> mean 22.5%; W60 keeps event 1
+    # (no exit in the window) and exits event 2 on the quarter-line break at the day-61 open 125 (+25%)
+    assert pick["ret_mean_without"] == pytest.approx(0.225)
+    assert pick["ret_mean_with"] == pytest.approx(0.25)
+    assert pick["ret_mean_delta"] == pytest.approx(0.025)
+
+
+def test_events_without_a_reference_leave_both_sides_of_the_comparison() -> None:
+    no_pivot = build([150, 125], atr=5.0)  # T1 has no pivot high
+    base_rows, conf_rows = confirmed_rows([*_two_events(), (3, no_pivot, None, "not_high")], ("S10",), ("T1",))
+    pick = one(engine.confirmation_comparison(base_rows, conf_rows), "S10", "T1", "BE")
+    assert (pick["n_events"], pick["n_conf_no_reference"], pick["n_conf_unknown"]) == (2, 1, 0)
+    assert pick["ret_mean_without"] == pytest.approx(0.225)  # event 3 exits at +25%; with it the mean would be 23.3%
+
+
+def test_events_whose_confirmation_is_unknown_leave_both_sides_even_when_the_stop_is_known() -> None:
+    gap = build([101, 99, 92], volumes={1: float("nan")})  # T5 cannot be judged before S01 exits on day 3
+    known = build([99, 92])
+    base_rows, conf_rows = confirmed_rows([(1, gap, None, "not_high"), (2, known, None, "not_high")], ("S01",), ("T5",))
+    assert len(base_rows) == 2 * 4 and (base_rows["stop_status"] == "triggered").all()
+    pick = one(engine.confirmation_comparison(base_rows, conf_rows), "S01", "T5", "BE")
+    assert (pick["n_events"], pick["n_conf_unknown"]) == (1, 1)
+    summary = one(engine.summarize_confirmed(conf_rows), "S01", "T5", "BE")
+    assert (summary["n_events"], summary["n_unknown"], summary["n_conf_unknown"]) == (1, 0, 1)
+
+
+def test_comparison_refuses_sides_that_do_not_pair_one_to_one() -> None:
+    base_rows, conf_rows = confirmed_rows(_two_events(), ("S10",), ("T3",))
+    engine.confirmation_comparison(base_rows, conf_rows)  # the well-formed pair is accepted
+    only_a = base_rows.loc[base_rows["event_id"] == 1]
+    with pytest.raises(ValueError, match="same events"):
+        engine.confirmation_comparison(only_a, conf_rows)  # A against A/B
+    with pytest.raises(ValueError, match="same events"):
+        engine.confirmation_comparison(base_rows, conf_rows.loc[conf_rows["event_id"] == 1])
+    with pytest.raises(ValueError, match="more than once"):
+        engine.confirmation_comparison(base_rows, pd.concat([conf_rows, conf_rows.iloc[:1]]))
+    with pytest.raises(ValueError, match="more than once"):
+        engine.confirmation_comparison(base_rows.assign(event_id=1), conf_rows)
+    with pytest.raises(ValueError, match="event_id"):
+        engine.confirmation_comparison(base_rows, conf_rows.assign(event_id=None))
+    partial = conf_rows.loc[~((conf_rows["event_id"] == 2) & (conf_rows["hold_mode"] == "BE"))]
+    with pytest.raises(ValueError, match="lack events"):
+        engine.confirmation_comparison(base_rows, partial)
+    with pytest.raises(ValueError, match="M2 state"):
+        engine.confirmation_comparison(base_rows, conf_rows.assign(m2_state=np.where(conf_rows["event_id"] == 1, "unknown", "not_high")))
+    with pytest.raises(ValueError, match="no rows without"):
+        engine.confirmation_comparison(base_rows.loc[base_rows["buyback_id"] != "K1"], conf_rows)
+
+
+def test_common_events_and_summaries_refuse_duplicates_and_missing_lines() -> None:
+    _, conf_rows = confirmed_rows(_two_events(), ("S10",))
+    with pytest.raises(ValueError, match="more than once"):
+        engine.common_event_rows(pd.concat([conf_rows, conf_rows.iloc[:1]]))
+    with pytest.raises(ValueError, match="lack confirmation lines"):
+        engine.common_event_rows(conf_rows.loc[conf_rows["conf_id"] != "T2"])
+    with pytest.raises(ValueError, match="more than once"):
+        engine.summarize_confirmed(pd.concat([conf_rows, conf_rows.iloc[:1]]))
+
+
+def test_lines_are_compared_only_where_every_line_can_be_judged() -> None:
+    no_atr = build([150, 125], highs=[(105.0, -5)], lows=[(90.0, -5)])  # T3 has no reference, the other lines do
+    _, conf_rows = confirmed_rows([*_two_events(), (3, no_atr, None, "not_high")], ("S03", "S10"))
+    common = engine.common_event_rows(conf_rows)
+    assert set(common["event_id"]) == {1, 2} and set(common["conf_id"]) == set(engine.COMMON_LINES)
+    assert set(engine.common_event_rows(conf_rows, ("T1", "T4"))["event_id"]) == {1, 2, 3}
+    frontier = engine.confirmed_frontier_table(conf_rows)
+    assert (frontier["n_events"] == 2).all() and (frontier["n_common_events"] == 2).all()
+    with pytest.raises(ValueError, match="every confirmation line"):
+        engine.confirmed_frontier_table(conf_rows.loc[conf_rows["event_id"] == 3])
+
+
+def test_secondary_frontier_is_separate_and_never_selectable() -> None:
+    base_rows, conf_rows = confirmed_rows(_two_events(), ("S07b", "S10"))
+    main = engine.frontier_table(engine.summarize(base_rows))
+    secondary = engine.confirmed_frontier_table(conf_rows)
+    assert bool(secondary["secondary"].all()) and "secondary" not in main.columns
+    assert not secondary.loc[secondary["stop_id"] == "S07b", ["eligible", "on_frontier"]].any(axis=None)
+    only_main = engine.select_best(main, kill_line=1.0, loss_floor=-1.0)
+    mixed = engine.select_best(pd.concat([main, secondary], ignore_index=True), kill_line=1.0, loss_floor=-1.0)
+    assert mixed["best"] == only_main["best"] and mixed["verdict"] == only_main["verdict"]
+    assert engine.select_best(secondary, kill_line=1.0, loss_floor=-1.0)["verdict"] == "unclassified"
+    # a secondary row that beats everything is still ignored
+    boosted = secondary.assign(net_kill_rate=-1.0, ret_mean=9.0, eligible=True)
+    assert engine.select_best(pd.concat([main, boosted], ignore_index=True), kill_line=1.0, loss_floor=-1.0)["best"] == only_main["best"]
+
+
+def test_confirmed_rows_keep_the_m2_state_and_the_window_policy() -> None:
+    # T3 confirms on day 1; the quarter line breaks on day 504, so the exit fills after the window
+    late = build([150] * 503 + [120, 120, 120], atr=5.0)
+    base_rows, conf_rows = confirmed_rows([(1, late, None, "unknown"), (2, late, None, "not_high")], ("S01",), ("T3",), engine.BUYBACK_IDS)
+    assert set(conf_rows.loc[conf_rows["event_id"] == 1, "m2_state"]) == {"unknown"}
+    row_ = conf_rows.loc[(conf_rows["event_id"] == 2) & (conf_rows["hold_mode"] == "W60") & (conf_rows["buyback_id"] == "K2")].iloc[0]
+    assert (off(row_["signal_day"]), off(row_["fill_day"]), row_["exit_cat"], row_["bb_status"]) == (504, 505, "no_exit", "out_of_window_exit")
+    pick = one(engine.summarize_confirmed(conf_rows), "S01", "T3", "W60")
+    assert (pick["n_m2_unknown"], pick["n_events"], pick["n_confirmed"], pick["trigger_rate"]) == (1, 1, 1, 0.0)
+    base = engine.evaluate_event(late, T0, None, m2_state="not_high", stop_ids=("S01",))
+    with pytest.raises(ValueError, match="same event"):
+        engine.evaluate_confirmed_event(late, T0, None, m2_state="unknown", stop_ids=("S01",), base=base)
+    with pytest.raises(ValueError, match="m2_state"):
+        engine.evaluate_confirmed_event(late, T0, None, stop_ids=("S01",))
+
+
+# --- M6b rules: data that ends or is missing -----------------------------------------------
+
+
+@pytest.mark.parametrize("conf_id", engine.CONFIRMATION_IDS)
+def test_data_ending_before_any_confirmation_is_unknown_not_unconfirmed(conf_id: str) -> None:
+    short = confirmation(build([99, 98], pad=40, **NEVER), conf_id)
+    assert (short.status, short.reason, off(short.unknown_day)) == ("unknown", "data_ended", 41)
+    full = confirmation(build([99, 98], **NEVER), conf_id)
+    assert full.status == "not_confirmed"
+    none = confirmation(build([], pad=0, **NEVER), conf_id)
+    assert (none.status, off(none.unknown_day)) == ("unknown", 1)
+
+
+def test_a_stop_that_exits_before_the_data_ends_still_counts() -> None:
+    series = build([99, 92], pad=40, atr=5.0)
+    wrapped = combo(series, "S01", "T3", "W60")
+    assert (wrapped.conf_status, wrapped.outcome.status, off(wrapped.outcome.signal_day)) == ("not_confirmed", "triggered", 2)
+    open_ended = combo(series, "S03", "T3", "W60")
+    assert (open_ended.conf_status, open_ended.outcome.status) == ("unknown", "unknown")
+
+
+def test_t2_after_a_missing_price_is_unknown_but_an_earlier_confirmation_stands() -> None:
+    highs, lows = [(105.0, -5), (112.0, 4)], [(90.0, -5), (95.0, 8)]
+    assert off(confirmation(build([100], highs=highs, lows=lows), "T2").day) == 8
+    before = confirmation(build([100], highs=highs, lows=lows, closes_nan=(6,)), "T2")
+    assert (before.status, off(before.unknown_day)) == ("unknown", 6)
+    after = confirmation(build([100], highs=highs, lows=lows, closes_nan=(9,)), "T2")
+    assert (after.status, off(after.day)) == ("confirmed", 8)
+
+
+def test_an_unknown_stop_before_the_confirmation_stays_unknown() -> None:
+    series = build([99, 99, 120], atr=5.0, closes_nan=(2,))
+    wrapped = engine.apply_confirmation(series, T0, engine.evaluate_stop(series, T0, "S01"), engine.ConfirmationOutcome("T3", "confirmed", day=T0 + 3), "BE")
+    assert (wrapped.conf_status, wrapped.outcome.status, off(wrapped.outcome.unknown_day)) == ("stop_unknown", "unknown", 2)
+
+
+# --- M6b rules: the two-leg stops keep a first leg that was already sold --------------------
+
+
+def _two_leg_case(tail: list[float], opens: dict[int, float] | None = None) -> StockSeries:
+    """Climb to 130 by day 30, then ``tail`` from day 31."""
+    return build([100.0 + day for day in range(1, 31)] + tail, opens=opens, atr=5.0)
+
+
+def test_first_leg_sold_before_confirmation_keeps_its_price_under_w60() -> None:
+    # day 31 closes below the 5-day line (first leg), day 33 makes the new high that confirms (T1),
+    # day 35 breaks the monthly line (second leg of the plain stop), the quarter line breaks later
+    series = build([100.0 + day for day in range(1, 31)] + [124, 131, 136, 130, 112, 100, 90], opens={32: 125.0}, highs=[(135.0, -2)])
+    base = engine.evaluate_stop(series, T0, "S07a")
+    assert (off(base.leg1_signal_day), off(base.signal_day)) == (31, 35)
+    wrapped = combo(series, "S07a", "T1", "W60")
+    assert (off(wrapped.conf_day), wrapped.exit_source) == (33, "sma60_exit")
+    quarter = T0 + 34 + int(np.flatnonzero(series.close[T0 + 34 :] < series.sma60[T0 + 34 :])[0])
+    assert wrapped.outcome.signal_day == quarter and quarter > T0 + 35
+    assert (off(wrapped.outcome.leg1_fill_day), wrapped.outcome.leg1_fill_price) == (32, 125.0)
+    assert wrapped.outcome.exit_price == pytest.approx((125.0 + series.open[quarter + 1]) / 2)
+    assert wrapped.outcome.ret == pytest.approx((125.0 + series.open[quarter + 1]) / 200 - 1)
+
+
+def test_first_leg_signalled_on_the_confirmation_day_is_still_sold() -> None:
+    series = _two_leg_case([120, 130, 90])
+    base = engine.evaluate_stop(series, T0, "S07a")
+    assert off(base.leg1_signal_day) == 31
+    same_day = engine.ConfirmationOutcome("T1", "confirmed", day=T0 + 31)  # the stop is judged first
+    assert off(engine.apply_confirmation(series, T0, base, same_day, "W60").outcome.leg1_fill_day) == 32
+    day_before = engine.ConfirmationOutcome("T1", "confirmed", day=T0 + 30)
+    whole = engine.apply_confirmation(series, T0, base, day_before, "W60").outcome
+    assert whole.leg1_signal_day is None and whole.exit_price == whole.fill_price  # the stop was off: one full exit
+
+
+def test_under_be_the_rest_still_follows_the_second_leg_or_the_anchor_line() -> None:
+    # first leg day 31 (open 121), second leg day 32: the plain stop's own exit stands
+    own = _two_leg_case([120, 112, 99], opens={32: 121.0})
+    wrapped = combo(own, "S07a", "T3", "BE")
+    assert wrapped.exit_source == "stop" and wrapped.outcome == engine.evaluate_stop(own, T0, "S07a")
+    # a monthly line kept far below: only the anchor line can close the remaining half, on day 4
+    moves = build([112, 111, 104, 99], opens={4: 103.0, 5: 98.0}, atr=5.0)
+    anchor = replace(moves, sma20=np.full(moves.n, 50.0))
+    plain = engine.evaluate_stop(anchor, T0, "S07a")
+    assert (off(plain.leg1_signal_day), plain.status) == (3, "not_triggered")
+    wrapped = combo(anchor, "S07a", "T3", "BE")
+    assert (off(wrapped.conf_day), off(wrapped.outcome.signal_day), wrapped.exit_source) == (1, 4, "anchor_break")
+    assert wrapped.outcome.leg1_fill_price == 103.0 and wrapped.outcome.ret == pytest.approx((103.0 + 98.0) / 200 - 1)
+
+
+def test_first_leg_before_2x_is_reported_for_high_events() -> None:
+    series = _two_leg_case([120] + [121.0 + i for i in range(80)] + [200.0] * 5)
+    day_2 = T0 + int(np.flatnonzero(series.close[T0:] >= 200)[0])
+    early = engine.evaluate_event(series, T0, day_2, stop_ids=("S07a", "S01"), buyback_ids=())
+    rising = build([100.0 + day for day in range(1, 120)])
+    late = engine.evaluate_event(rising, T0, T0 + 100, stop_ids=("S07a", "S01"), buyback_ids=())
+    rows = pd.DataFrame(engine.event_rows(early, 1) + engine.event_rows(late, 2))
+    table = engine.summarize(rows).query("buyback_id == 'none'").set_index("stop_id")
+    assert table.loc["S07a", "leg1_before_2x_rate"] == 0.5
+    assert pd.isna(table.loc["S01", "leg1_before_2x_rate"])
+
+
+# --- support and resistance from volume by price (S14, T6) -------------------------------------
+
+
+def test_s14_exits_below_the_support_line_fixed_at_t0() -> None:
+    series = build([97, 96, 95.5, 120], opens={4: 94.0}, support=96.0)
+    outcome = engine.evaluate_stop(series, T0, "S14")  # 96 itself is not below the line
+    assert (outcome.status, off(outcome.signal_day), off(outcome.fill_day), outcome.ret) == ("triggered", 3, 4, pytest.approx(-0.06))
+    moved = series.support.copy()
+    moved[T0 + 1 :] = 150.0  # later values are never read
+    assert engine.evaluate_stop(replace(series, support_line=moved), T0, "S14") == outcome
+
+
+def test_t6_confirms_above_the_resistance_line_fixed_at_t0() -> None:
+    series = build([104, 105, 106], resistance=105.0)
+    outcome = confirmation(series, "T6")
+    assert (outcome.status, off(outcome.day)) == ("confirmed", 3)
+
+
+def test_missing_lines_are_no_reference_and_a_missing_close_is_unknown() -> None:
+    plain = build([90, 120])
+    assert engine.evaluate_stop(plain, T0, "S14").status == "no_reference"
+    assert confirmation(plain, "T6").status == "no_reference"
+    gap = build([99, 99, 80], support=96.0, resistance=105.0, closes_nan=(2,))
+    stop, line = engine.evaluate_stop(gap, T0, "S14"), confirmation(gap, "T6")
+    assert (stop.status, off(stop.unknown_day), line.status, off(line.unknown_day)) == ("unknown", 2, "unknown", 2)
+
+
+def test_lines_on_the_wrong_side_of_the_price_are_rejected() -> None:
+    with pytest.raises(ValueError, match="support line"):
+        engine.evaluate_stop(build([99], support=100.0), T0, "S14")
+    with pytest.raises(ValueError, match="resistance line"):
+        confirmation(build([99], resistance=99.0), "T6")
+
+
+def test_t6_is_compared_separately_and_never_shrinks_the_other_lines_sample() -> None:
+    with_line = [(event_id, replace(series, resistance_line=np.full(series.n, 105.0)), day_2, state) for event_id, series, day_2, state in _two_events()]
+    no_line = build([150, 125], atr=5.0, highs=[(105.0, -5)], lows=[(90.0, -5)])  # T1-T5 can be judged, T6 cannot
+    _, conf_rows = confirmed_rows([*with_line, (3, no_line, None, "not_high")], ("S10",))
+    main = engine.confirmed_frontier_table(conf_rows)
+    assert set(main["conf_id"]) == set(engine.COMMON_LINES) and (main["n_events"] == 3).all()
+    six = engine.confirmed_frontier_table(conf_rows, conf_ids=engine.CONFIRMATION_IDS)
+    assert set(six["conf_id"]) == set(engine.CONFIRMATION_IDS) and (six["n_events"] == 2).all()
+
+
+def test_from_frame_reads_the_lines() -> None:
+    series = build([95], support=96.0, resistance=105.0)
+    frame = pd.DataFrame({
+        "Close": series.close, "Open": series.open, "Volume": series.volume, "SMA5": series.sma5, "SMA10": series.sma10, "SMA20": series.sma20,
+        "SMA60": series.sma60, "RawOpen": series.raw_open, "RawHigh": series.raw_high, "RawLow": series.raw_low, "RawClose": series.raw_close,
+        "SupportLine": series.support, "ResistanceLine": series.resistance,
+    })  # fmt: skip
+    loaded = StockSeries.from_frame(frame)
+    assert loaded.support[T0] == 96.0 and loaded.resistance[T0] == 105.0
+    assert engine.evaluate_stop(loaded, T0, "S14").status == "triggered"
+
+
+# --- against an independent day-by-day simulation --------------------------------------------
+
+
+def _walk(seed: int) -> StockSeries:
+    rng = np.random.default_rng(seed)
+    n = T0 + 520
+    close = 100 * np.exp(np.cumsum(rng.normal(rng.uniform(-0.001, 0.002), rng.uniform(0.01, 0.035), n)))
+    open_ = close * np.exp(rng.normal(0, 0.004, n))
+    sma = {w: np.asarray(pd.Series(close).rolling(w).mean()) for w in (5, 10, 20, 60)}
+    return StockSeries(
+        close=close, open=open_, volume=rng.lognormal(7, 0.5, n), sma5=sma[5], sma10=sma[10], sma20=sma[20], sma60=sma[60],
+        raw_open=open_, raw_high=np.maximum(open_, close), raw_low=np.minimum(open_, close), raw_close=close,
+        high_price=np.array([close[T0] * rng.uniform(0.98, 1.2)]), high_confirmed=np.array([T0 - 3]), atr14=np.full(n, close[T0] * 0.03),
+        support_line=np.full(n, close[T0] * rng.uniform(0.8, 0.99)), resistance_line=np.full(n, close[T0] * rng.uniform(1.01, 1.2)),
+    )  # fmt: skip
+
+
+def _simulate(series: StockSeries, stop: str, conf: str, mode: str) -> tuple[int, int | None, float] | None:
+    """(exit signal day, first-leg day, return) of holding day by day; None = never sold out."""
+    close, anchor, top = series.close, series.close[T0], series.close[T0]
+    confirmed, leg1 = False, None
+    for d in range(T0 + 1, T0 + engine.WINDOW + 1):
+        price = close[d]
+        top = max(top, price)
+        half = stop == "S07a" and leg1 is None and price < series.sma5[d]
+        out = {
+            "S01": price <= 0.93 * anchor,
+            "S04": price < series.sma20[d],
+            "S10": price <= 0.85 * top,
+            "S07a": (half or leg1 is not None) and price < series.sma20[d],
+            "S14": price < series.support[T0],
+        }[stop]
+        if confirmed and mode == "W60":
+            half, out = False, price < series.sma60[d]
+        elif confirmed:
+            out = out or price < anchor
+        if half:
+            leg1 = d
+        if out:
+            legs = [d, d] if leg1 is None else [leg1, d]
+            return d, leg1, float(np.mean([series.open[x + 1] for x in legs])) / anchor - 1
+        line = series.sma20[d - 3 : d + 1]
+        confirmed = confirmed or bool(
+            {
+                "T1": price > series.high_price[0],
+                "T3": price >= anchor + 2 * series.atr[T0],
+                "T4": (np.diff(line) > 0).all() and price > line[-1],
+                "T6": price > series.resistance[T0],
+                "T5": price > close[d - 20 : d].max() and series.volume[d] >= 1.5 * series.volume[d - 20 : d].mean(),
+            }[conf]
+        )
+    return None
+
+
+def test_every_combination_matches_a_day_by_day_simulation() -> None:
+    split = 0
+    for seed in range(25):
+        series = _walk(seed)
+        for stop in ("S01", "S04", "S07a", "S10", "S14"):
+            base = engine.evaluate_stop(series, T0, stop)
+            for conf in ("T1", "T3", "T4", "T5", "T6"):
+                for mode in engine.HOLD_MODES:
+                    outcome = engine.apply_confirmation(series, T0, base, confirmation(series, conf), mode).outcome
+                    want = _simulate(series, stop, conf, mode)
+                    if want is None:
+                        assert outcome.status == "not_triggered"
+                        continue
+                    assert outcome.status == "triggered" and outcome.signal_day == want[0] and outcome.ret == pytest.approx(want[2])
+                    split += outcome.signal_day != base.signal_day and outcome.leg1_signal_day is not None
+    assert split > 5  # the sample does reach a first leg followed by a changed exit
+
+
+def test_confirmation_validation_errors() -> None:
+    series = build([101])
+    with pytest.raises(ValueError, match="confirmation"):
+        engine.evaluate_confirmation(series, T0, "T9")
+    base = engine.evaluate_stop(series, T0, "S01")
+    with pytest.raises(ValueError, match="mode"):
+        engine.apply_confirmation(series, T0, base, confirmation(series, "T5"), "XX")
