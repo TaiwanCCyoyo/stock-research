@@ -119,7 +119,13 @@ def four_outcomes(now: pd.DataFrame, pick: _Bools) -> dict[str, Any]:
     for name, code in KINDS.items():
         hit = (kind == code).astype(np.float64)
         own = float(hit[pick].mean()) if pick.any() else math.nan
-        out[name] = {"picked": own, "same_months": own - model.gap(month, pick, hit), "all": float(hit.mean()), "picked_count": int(hit[pick].sum())}
+        out[name] = {
+            "picked": own,
+            "same_months": own - model.gap(month, pick, hit),
+            "all": float(hit.mean()),
+            "picked_count": int(hit[pick].sum()),
+            "all_count": int(hit.sum()),
+        }
     return out
 
 
@@ -142,9 +148,14 @@ def coverage(now: pd.DataFrame, picks: Mapping[str, _Bools]) -> dict[str, list[d
 
 
 def calibration(now: pd.DataFrame, lists: pd.DataFrame, rulers: Sequence[str]) -> dict[str, Any]:
-    """Predicted against actual share of up in ten equal parts of the baseline's prediction, and Brier scores, over the decided events."""
+    """Predicted against actual share of up in ten equal parts of the baseline's prediction, and Brier scores, over the decided events.
+
+    Without a decided event there is nothing to compare a prediction with: the count is 0 and nothing is estimated.
+    """
     y = _up(now["kind"].to_numpy())
     known = np.isfinite(y)
+    if not known.any():
+        return {"decided_events": 0, "not_estimable": "no scored event was decided", "tenths": [], "brier": {}}
     y, p = y[known], _expected(lists)[known]
     part = model.cells(p, np.unique(np.quantile(p, np.arange(1, 10) / 10)).astype(np.float64))
     tenths = [{"events": int((part == k).sum()), "predicted": float(p[part == k].mean()), "actual": float(y[part == k].mean())} for k in np.unique(part)]
@@ -203,7 +214,7 @@ def describe(
     Ranges are the main comparison's: the same drawn stocks and years, widened by the same 1.19 (R6 draws half years
     instead; R2 draws stocks only and is not widened, since no year is drawn). Where M10 does not say that a list is
     learned again (only R1 and R2 do, and R5 cannot be done without), the main list stays and only the outcomes change.
-    A ruler that could not be judged gets its coverage and cells, no gap.
+    A ruler that could not be judged gets its coverage, its cells and how its events ended, no gap.
     """
     if result["stopped"]:
         raise ValueError("a stopped comparison is reported with its unknown shares only")
@@ -272,7 +283,7 @@ def describe(
         for r in judged
     }
     return {
-        "four_outcomes": {r: four_outcomes(now, pick[r]) for r in judged},
+        "four_outcomes": {r: four_outcomes(now, pick[r]) for r in known},
         "raw": {r: reading[f"raw:{r}"] for r in judged},
         "coverage": coverage(now, pick),
         "calibration": calibration(now, lists, judged),

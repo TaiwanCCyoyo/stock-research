@@ -27,8 +27,8 @@ LABEL_COLUMNS = ("code", "t0", "kind", "unknown_reason", "day", "kind_skip")
 def label_stock(permit: OutcomePermit, code: str, reference: pd.DataFrame, days: Sequence[tuple[int, float]]) -> pd.DataFrame:
     """One row per (t0, ATR14 the counts saved) of one stock: the outcome, why it is unknown, and R3's outcome.
 
-    `reference` is the stock as the counts read it. An ATR14 or a close that is not the counts' own means that these
-    are other prices, and stops the step. `day` is the sessions from t0 to the deciding or unknown day, -1 without one.
+    `reference` is the stock as the counts read it. A day t0 that is not valid any more, or an ATR14 that is not the one
+    the counts saved, means that these are other prices, and stops the step. `day` is the sessions from t0 to the deciding or unknown day, -1 without one.
     """
     if not isinstance(permit, OutcomePermit):
         raise PermissionError("outcomes stay closed until study_steps_v1.open_outcomes has checked the counts and the exposure event")
@@ -80,9 +80,25 @@ def labelled_events(permit: OutcomePermit, events: pd.DataFrame, labels: pd.Data
     joined = parts[0].merge(events, on=["code", "t0"], how="left", validate="one_to_one", indicator=True)
     if not joined["_merge"].eq("both").all():
         raise RedoStep("planned events are missing from the counts' event table; count again")
-    if (joined["kind"].eq(lei.UNKNOWN) != joined["unknown_reason"].notna()).any():
-        raise RedoStep("an unknown outcome without a reason, or a reason on a known one; label again")
+    if wrong := label_problems(joined):
+        raise RedoStep(f"labels that `label_stock` cannot have made: {wrong}; label again")
     return joined.drop(columns="_merge")
+
+
+def label_problems(table: pd.DataFrame) -> dict[str, int]:
+    """Rows by what is impossible in them, so that a damaged table never reads as undecided or "not up"."""
+    kind, again, day = (table[c].to_numpy(dtype=np.int64) for c in ("kind", "kind_skip", "day"))
+    unknown, undecided = kind == lei.UNKNOWN, kind == lei.UNDECIDED
+    decided_day = (day >= 1) & (day <= lei.HORIZON)
+    found = {
+        "no such outcome": ~np.isin(kind, (lei.UP, lei.DOWN, lei.UNDECIDED, lei.UNKNOWN)),
+        "no such outcome with missing days stepped over": ~np.isin(again, (lei.UP, lei.DOWN, lei.UNDECIDED)),
+        "a known outcome that changes without a missing day": ~unknown & (again != kind),
+        "a day outside the window, or none where one decided": np.where(undecided, day != -1, ~decided_day),
+        "an unknown outcome without its reason": unknown & ~table["unknown_reason"].isin(lei.UNKNOWN_REASONS).to_numpy(dtype=bool),
+        "a reason on a known outcome": ~unknown & table["unknown_reason"].notna().to_numpy(dtype=bool),
+    }
+    return {what: int(rows.sum()) for what, rows in found.items() if rows.any()}
 
 
 def unknown_report(permit: OutcomePermit, sample: pd.DataFrame) -> dict[str, Any]:

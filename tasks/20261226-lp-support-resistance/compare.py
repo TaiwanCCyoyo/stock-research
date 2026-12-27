@@ -4,13 +4,14 @@ One-off runner of this study (steps in `compare-runbook.md`), and its first prog
 takes `--counts`, the finished counting step; the run, the generation and the cutoff are read from it, never typed. In
 this order:
 
-- `check`: everything is merged, the counts are whole, their generation is still there; reads no price;
+- `check`: everything is merged, these counts are the reviewed ones, their generation is still there; reads no price;
 - `exposure`: prints the registry event to commit before anything below;
 - `probe`: the whole comparison rehearsed on invented outcomes, then 20 stocks labelled with 1, 2 and 4 workers (the
   tables must be equal). Reports times only;
 - `label`: every planned event once, as one finished step, and `unknown.json`: shares and reasons of the unknown ones,
   never how the known ones ended;
-- `compare`: both rulers with everything the registration lists, from the saved tables; `summary.json` and its receipt.
+- `compare`: both rulers with everything the registration lists, from the saved tables, once `HEAD` holds that
+  `unknown.json`; `summary.json` and its receipt.
 
 `probe` and `label` read `reference_factor_adjusted` of the counts' own generation with `as_of=2026-10-12`, read-only.
 
@@ -28,6 +29,7 @@ import argparse
 import json
 import logging
 import math
+import subprocess
 import sys
 import time
 from collections.abc import Mapping, Sequence
@@ -41,6 +43,7 @@ import numpy as np
 import pandas as pd
 from pandas.testing import assert_frame_equal
 
+from research_core import lp_support_counts_v1 as counts
 from research_core import lp_support_labels_v1 as labels
 from research_core import lp_support_model_v1 as model
 from research_core import lp_support_report_v1 as report
@@ -58,6 +61,7 @@ LOGGER = logging.getLogger("lp_support.compare")
 SCRIPT = Path(__file__).resolve()
 CAL = mo.pr17_calendar()
 REFERENCE = "reference_factor_adjusted"
+UNKNOWN_REPORT = f"tasks/{TASK_ID}/compare/unknown.json"  # where the labelling's report is committed before the comparison
 WORKER_COUNTS = (1, 2, 4)
 CHUNK = 40  # stocks between two looks at the producer
 GONE = (
@@ -94,13 +98,73 @@ def first_sessions() -> dict[int, int]:
     return {year: int(np.searchsorted(years, year)) for year in range(model.FIRST_SCORED, model.LAST_SCORED + 1)}
 
 
-def exposure_note(counts: steps.Step) -> str:
+def _in_git(revision: str, path: str) -> Any | None:
+    """The JSON file `path` as committed in `revision`, or None when it is not there."""
+    found = subprocess.run(["git", "show", f"{revision}:{path}"], cwd=REPO_ROOT, check=False, capture_output=True, timeout=60)
+    return None if found.returncode else json.loads(found.stdout.decode("utf-8"))
+
+
+def require_reviewed_counts(step: steps.Step) -> None:
+    """Stop unless the counts in this folder are the ones whose summary a reviewed pull request merged. Call it after a fetch.
+
+    By meaning, not by hash: the run, generation, cutoff and commit; the planned rows and closed comparisons that the
+    registered rule makes of the saved events; and every number of the merged summary that those events decide. A
+    count made again keeps the old summary and adds its own as `counts/<run id>/summary.json`.
+    """
+    run = str(step.about["run_id"])
+    paths = [f"tasks/{TASK_ID}/{name}/summary.json" for name in ("counts", f"counts/{run}")]
+    merged = next((found for path in paths if (found := _in_git("origin/main", path)) is not None and found.get("run_id") == run), None)
+    if merged is None:
+        raise steps.StudyStop(f"origin/main has no summary of the counts {run}: have them reviewed and merged first ({' or '.join(paths)})")
+    events, planned = step.table("events"), step.table(steps.PLANNED)
+    cause = merged.get("unknown_cause")
+    due, closed = counts.plan(events, cause, step.about)
+    again = plain(counts.summarize(events, {}, CAL, closed, cause))
+    del again["universe"]  # the tallies of whole stocks are not in the event table; what can be told is compared below
+    universe = merged.get("universe", {})
+    here = {
+        **again, "run_id": run, "generation": step.about["generation"], "commit": step.commit, "cutoff": step.about["cutoff"],
+        "stocks read": len(mo.pr17_codes()), "events of all stocks": len(events),
+    }  # fmt: skip
+    there = {
+        **merged, "cutoff": merged.get("shared_data", {}).get("as_of"), "stocks read": universe.get("stocks"), "events of all stocks": universe.get("events"),
+    }  # fmt: skip
+    differs = [key for key, value in here.items() if there.get(key) != value]
+    differs += ["closed in step.json"] if dict(step.closed) != closed else []
+    key = ["comparison", "code", "t0", "side", "weight"]
+    rows = [set(frame.loc[:, key].itertuples(index=False, name=None)) for frame in (due, planned)]
+    differs += ["planned rows"] if rows[0] != rows[1] or len(due) != len(planned) else []
+    if differs:
+        raise steps.StudyStop(f"these counts are not the merged ones: {differs} differ; use the folder of the merged run, or have this one reviewed")
+
+
+def require_reported_unknown(labelled: steps.Step, permit: steps.OutcomePermit, sample: pd.DataFrame, saved: pd.DataFrame) -> dict[str, Any]:
+    """The unknown report of these very labels, once `HEAD` holds it; called before anything is learned or compared.
+
+    Everything in it that decides is worked out again from the labels about to be scored, so an edited share or
+    denominator, or the report of another labelling, does not pass.
+    """
+    path = labelled.folder / "unknown.json"
+    if not path.is_file():
+        raise steps.RedoStep(f"{labelled.folder} has no unknown.json; label again")
+    report_here = read_json(path)
+    if _in_git("HEAD", UNKNOWN_REPORT) != report_here:
+        raise steps.StudyStop(f"HEAD does not hold this labelling's unknown report; commit {path} as {UNKNOWN_REPORT} before any comparison")
+    want = plain({**permit.about, "commit": labelled.commit, "planned": steps.unknown_rates(permit, saved), **labels.unknown_report(permit, sample)})
+    if differs := [key for key, value in want.items() if report_here.get(key) != value]:
+        raise steps.StudyStop(f"{UNKNOWN_REPORT}: {differs} are not what these labels give; label again")
+    if report_here["stop"]:
+        raise steps.StudyStop(f"unknown outcomes over {model.MAX_UNKNOWN:.0%} in {report_here['stop']}; report the reasons, compare nothing")
+    return dict(report_here["shared_data"])
+
+
+def exposure_note(step: steps.Step) -> str:
     """The rules fixed and what was already seen, for the registry; the event itself names the run, generation and cutoff."""
-    rows = counts.tables[steps.PLANNED]["rows"]
+    rows = step.tables[steps.PLANNED]["rows"]
     return (
         f"Recorded before the first outcome of the preregistered {STUDY.definition} study. Fixed before any outcome was read: the events and both rulers' "
-        f"cells of the finished counts ({counts.tables['events']['rows']} events after the cooldown, {rows} planned rows"
-        f"{'' if not counts.closed else f', closed: {dict(counts.closed)}'}). Outcome: first close 4 ATR14 above or below the t0 close within 120 sessions. "
+        f"cells of the finished counts ({step.tables['events']['rows']} events after the cooldown, {rows} planned rows"
+        f"{'' if not step.closed else f', closed: {dict(step.closed)}'}). Outcome: first close 4 ATR14 above or below the t0 close within 120 sessions. "
         "Lists for 2014-2026 learn only from events whose window ended before the year. Main comparisons: the picked third of each ruler against all events of "
         "the same month, beyond an eight-input baseline; Holm over two at 0.05; helpful needs 3 pp and 1.5 pp in both 2014-2017 and 2018-2026; stock-by-year "
         "resampling, 10,000 rounds, seed 20261226, widened 1.19 times. Unknown outcomes over 10% in any registered group stop everything. Already seen: all "
@@ -111,9 +175,11 @@ def exposure_note(counts: steps.Step) -> str:
 
 
 def _opened(folder: Path) -> tuple[steps.OutcomePermit, pd.DataFrame]:
-    """The permit and the counts' event table; refuses until this very run's exposure event is committed."""
-    counts = read_counts(folder)
-    return steps.open_outcomes(STUDY, counts, REPO_ROOT), counts.table("events")
+    """The permit and the counts' event table; refuses until this very run's counts are merged and its exposure event is committed."""
+    step = read_counts(folder)
+    permit = steps.open_outcomes(STUDY, step, REPO_ROOT)
+    require_reviewed_counts(step)
+    return permit, step.table("events")
 
 
 # --- one stock ---------------------------------------------------------------------------------------------------------
@@ -170,13 +236,15 @@ def _run(jobs: Sequence[Job], workers: int) -> list[pd.DataFrame]:
 
 def run_check(folder: Path) -> dict[str, Any]:
     commits = steps.merged_commits(STUDY, REPO_ROOT)
-    counts = read_counts(folder)
-    require_generation(str(counts.about["generation"]))
+    step = read_counts(folder)
+    require_reviewed_counts(step)
+    require_generation(str(step.about["generation"]))
     events = read_json(REPO_ROOT / steps.REGISTRY)["events"]
-    want = steps.exposure_event(STUDY, counts.about, recorded_on="", note="")["id"]
+    want = steps.exposure_event(STUDY, step.about, recorded_on="", note="")["id"]
     return {
         "merged_commits": commits,
-        "counts": {**counts.about, "commit": counts.commit, "rows": {name: len(counts.table(name)) for name in counts.tables}, "closed": dict(counts.closed)},
+        "counts": {**step.about, "commit": step.commit, "rows": {name: len(step.table(name)) for name in step.tables}, "closed": dict(step.closed)},
+        "counts_are_the_merged_ones": True,
         "generation_available": True,
         "exposure_event": {"id": want, "in_registry": any(event["id"] == want for event in events)},
     }
@@ -184,8 +252,9 @@ def run_check(folder: Path) -> dict[str, Any]:
 
 def run_exposure(folder: Path) -> dict[str, Any]:
     steps.merged_commits(STUDY, REPO_ROOT)
-    counts = read_counts(folder)
-    return steps.exposure_event(STUDY, counts.about, recorded_on=datetime.now().date().isoformat(), note=exposure_note(counts))
+    step = read_counts(folder)
+    require_reviewed_counts(step)
+    return steps.exposure_event(STUDY, step.about, recorded_on=datetime.now().date().isoformat(), note=exposure_note(step))
 
 
 def rehearse(permit: steps.OutcomePermit, events: pd.DataFrame) -> float:
@@ -278,7 +347,9 @@ def run_compare(folder: Path, labels_folder: Path, out: Path) -> dict[str, Any]:
         raise steps.RedoStep(f"{out} is not empty; a comparison is written once, into a new folder")
     saved = steps.read_steps(STUDY, {steps.COUNTS: folder, steps.LABELS: labels_folder})
     expected = code_identity(REPO_ROOT, sources=[SCRIPT])
-    sample = labels.labelled_events(permit, events, steps.comparable_labels(permit, saved[steps.LABELS]))
+    covered = steps.comparable_labels(permit, saved[steps.LABELS])
+    sample = labels.labelled_events(permit, events, covered)
+    prices = require_reported_unknown(saved[steps.LABELS], permit, sample, saved[steps.LABELS].table(steps.LABELS))
     started = time.perf_counter()
     closed = {r: (why,) for r, why in saved[steps.COUNTS].closed.items()}
     result = model.compare(sample, first_sessions(), closed)
@@ -297,7 +368,7 @@ def run_compare(folder: Path, labels_folder: Path, out: Path) -> dict[str, Any]:
         inputs=fingerprint_inputs([]),
         results={"summary": path},
         preregistration=REPO_ROOT / STUDY.registration,
-        shared_data=[read_json(labels_folder / "unknown.json")["shared_data"]],
+        shared_data=[prices],
         sources=[SCRIPT],
         expected_code=expected,
         repo_root=REPO_ROOT,

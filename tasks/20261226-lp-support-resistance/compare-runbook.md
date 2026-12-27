@@ -8,7 +8,7 @@
 
 ## 0. 開始前
 
-- **這份和程式的 PR 要先由 Jean 審過、合併。** 計數的 PR（#236）已合併。
+- **這份和程式的 PR 要先由 Jean 審過、合併，要比的那次計數也是。** 這次的計數（#236）已合併。程式會自己核對：`origin/main` 上要有同一個 run 的計數摘要，而且和 `<計數>` 資料夾裡的事件表、排定表算出來的一樣；沒有或不同，每一步都不開始。
 - 從最新 `origin/main` 開 task branch，工作目錄乾淨。曝光、未知率、結果和 `compare.md` 放同一個 PR。
 - 避開平日 18:00–18:45（Asia/Taipei）和任何執行中的 `StockProject-*`。`label` 每 40 檔會再查一次，被擋下就等，之後用同一行指令接著跑。只終止自己啟動的 PID。
 - 不 hold 資料世代。貼完標籤之後就不再讀價格，世代清掉也沒關係；貼完之前清掉，照[第 7 節](#7-哪裡壞了怎麼辦)重數。
@@ -31,7 +31,7 @@ PYTHONPATH=. uv run pytest -q scripts/tests/test_lp_support_v1.py scripts/tests/
 PYTHONPATH=. uv run python tasks/20261226-lp-support-resistance/compare.py check --counts <計數>
 ```
 
-`check` 確認登記和每支程式都已合併、這個分支沒改過，計數做完而且完整，計數用的世代還在。核對印出的筆數和 [counts.md](counts.md) 相同：`events` 26,626、`planned` 49,352（兩把尺各 24,676）、`closed` 是空的。此時 `in_registry` 是 `false`。
+`check` 確認登記和每支程式都已合併、這個分支沒改過，計數做完而且完整、就是合併過的那一次，計數用的世代還在。印出的筆數應該和 [counts.md](counts.md) 相同：`events` 26,626、`planned` 49,352（兩把尺各 24,676）、`closed` 是空的。此時 `in_registry` 是 `false`。
 
 ## 2. 曝光（第一個 commit，先於任何結果）
 
@@ -61,7 +61,7 @@ PYTHONPATH=. uv run python tasks/20261226-lp-support-resistance/compare.py label
 - 每一筆排定的事件都貼一次，貼不出來的寫原因，不拿掉。中斷了就用**同一行指令**再跑，做完的股票不重算；中間不要 commit 別的東西，commit 變了就要換新資料夾。
 - 印出來的只有六組的筆數、未知數、比例和原因，沒有先漲、先跌、未決的筆數。同樣的內容寫進 `unknown.json`。
 
-把 `unknown.json` 複製到 `tasks/20261226-lp-support-resistance/compare/`（`git add -f`），commit，再往下走。
+把 `unknown.json` **原樣**複製成 `tasks/20261226-lp-support-resistance/compare/unknown.json`（`git add -f`），commit，再往下走。沒有 commit，第 5 步不會開始。
 
 | `stop`     | 接下來                                                                          |
 | ---------- | ------------------------------------------------------------------------------- |
@@ -76,7 +76,7 @@ PYTHONPATH=. uv run python tasks/20261226-lp-support-resistance/compare.py label
 PYTHONPATH=. uv run python tasks/20261226-lp-support-resistance/compare.py compare --counts <計數> --labels <第 4 步的資料夾> --out <研究資料根目錄>/tasks/20261226-lp-support-resistance/compare-lp-20261227-2
 ```
 
-- 先核對標籤是同一個 run、同一個世代、曝光之後才貼的，而且蓋滿每一筆排定的事件；再判定，最後算次要項目和敏感度。單一行程，約 5 分鐘。
+- 先核對標籤是同一個 run、同一個世代、曝光之後才貼的，而且蓋滿每一筆排定的事件；再拿這批標籤重算未知率，和已 commit 的 `unknown.json` 逐項比對。都對了才學名單、判定，最後算次要項目和敏感度。單一行程，約 5 分鐘。
 - 學完名單後，甲、乙挑出的兩組還要再看一次未知率。超過就停：`summary.json` 只有比例和原因，沒有名單、模型或任何差距。
 - 中斷就換一個新資料夾重跑，數字不會變。
 
@@ -109,14 +109,18 @@ PYTHONPATH=. uv run python tasks/20261226-lp-support-resistance/compare.py compa
 
 ## 7. 哪裡壞了怎麼辦
 
-| 狀況                                    | 做法                                                                                                                                                                                                                                     |
-| --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `the counts' generation … is not there` | 照[計數手冊](runbook.md)在當時的世代重數，取新的 `--run-id` 和資料夾，計數另開 PR 給 Jean。合併後從這份第 1 步重來，新的 run 要自己的一筆曝光。舊的計數和已登記的曝光留著，**兩份計數、標籤不混用**；第 1、4、5 步的筆數和資料夾名跟著換 |
-| `these prices give …; count again`      | 讀到的不是計數時的價格。停下回報，不要繞過                                                                                                                                                                                               |
-| `cannot resume … commit differ`         | 貼標籤到一半 commit 過；換新的 `--out` 重跑第 4 步                                                                                                                                                                                       |
-| `is not a finished step labels`         | 第 4 步沒做完，用同一行指令接著跑                                                                                                                                                                                                        |
-| `before the exposure was committed`     | 標籤是曝光之前貼的，不能用；換新資料夾重貼                                                                                                                                                                                               |
-| `HEAD does not contain the merged…`     | 把最新 `origin/main` 併進分支。計數或貼標籤的程式改過，就重做那一步                                                                                                                                                                      |
+| 狀況                                                 | 做法                                                                                                                                                                                                                                                                                                                    |
+| ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `the counts' generation … is not there`              | 照[計數手冊](runbook.md)在當時的世代重數，取新的 `--run-id` 和資料夾，計數另開 PR 給 Jean。摘要放 `counts/<新的 run 名稱>/summary.json`，舊的 `counts/summary.json` 不動。合併後從這份第 1 步重來，新的 run 要自己的一筆曝光。舊的計數和已登記的曝光留著，**兩份計數、標籤不混用**；第 1、4、5 步的筆數和資料夾名跟著換 |
+| `have them reviewed and merged first`                | 這個 run 的計數還沒合併，等 Jean 合併，`git fetch` 後再跑。摘要只在自己的分支上不算                                                                                                                                                                                                                                     |
+| `these counts are not the merged ones`               | 資料夾和合併過的摘要不同。先確認 `<計數>` 有沒有指錯；沒指錯就停下回報，列出它說哪幾項不同                                                                                                                                                                                                                              |
+| `HEAD does not hold this labelling's unknown report` | 照第 4 步把這次的 `unknown.json` commit                                                                                                                                                                                                                                                                                 |
+| `are not what these labels give`                     | commit 的未知率和標籤對不上。不要手改；換新資料夾重做第 4 步                                                                                                                                                                                                                                                            |
+| `these prices give …; count again`                   | 讀到的不是計數時的價格。停下回報，不要繞過                                                                                                                                                                                                                                                                              |
+| `cannot resume … commit differ`                      | 貼標籤到一半 commit 過；換新的 `--out` 重跑第 4 步                                                                                                                                                                                                                                                                      |
+| `is not a finished step labels`                      | 第 4 步沒做完，用同一行指令接著跑                                                                                                                                                                                                                                                                                       |
+| `before the exposure was committed`                  | 標籤是曝光之前貼的，不能用；換新資料夾重貼                                                                                                                                                                                                                                                                              |
+| `HEAD does not contain the merged…`                  | 把最新 `origin/main` 併進分支。計數或貼標籤的程式改過，就重做那一步                                                                                                                                                                                                                                                     |
 
 ## 8. 收尾
 

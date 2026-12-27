@@ -119,7 +119,8 @@ def _sample(seed: int = 3, stocks: int = 500, **world: Any) -> pd.DataFrame:
     lost = events["kind"].eq(UNKNOWN)
     code = events["code"].astype(int)
     return events.drop(columns="lasting").assign(
-        unknown_reason=["missing" if one else None for one in lost], day=1, kind_skip=events["kind"].where(~lost, UP),
+        unknown_reason=["missing" if one else None for one in lost], day=np.where(events["kind"].eq(UNDECIDED), -1, 1),
+        kind_skip=events["kind"].where(~lost, UP),
         electronics=code % 2, market_up=np.where(events["year"].ge(2025), -1, (events["month"] % 3 > 0).astype(int)),
     )  # fmt: skip
 
@@ -158,8 +159,35 @@ def test_a_missing_an_extra_or_an_unexplained_label_stops(sample: pd.DataFrame) 
         labels.labelled_events(permit, events, rows.iloc[1:])
     with pytest.raises(steps.RedoStep, match="event table"):
         labels.labelled_events(permit, events.iloc[1:], rows)
-    with pytest.raises(steps.RedoStep, match="without a reason"):
+    with pytest.raises(steps.RedoStep, match="without its reason"):
         labels.labelled_events(permit, events, rows.assign(unknown_reason=None))
+
+
+@pytest.mark.parametrize(
+    ("kind", "change", "problem"),
+    [
+        (UP, {"kind": 0, "kind_skip": 0}, "no such outcome"),
+        (DOWN, {"kind": 5, "kind_skip": 5}, "no such outcome"),
+        (UNKNOWN, {"kind_skip": UNKNOWN}, "no such outcome with missing days stepped over"),
+        (UP, {"kind_skip": DOWN}, "a known outcome that changes without a missing day"),
+        (UP, {"day": -1}, "a day outside the window, or none where one decided"),
+        (UNKNOWN, {"day": 121}, "a day outside the window, or none where one decided"),
+        (UNDECIDED, {"day": 3}, "a day outside the window, or none where one decided"),
+        (UNKNOWN, {"unknown_reason": "because"}, "an unknown outcome without its reason"),
+        (DOWN, {"unknown_reason": "missing"}, "a reason on a known outcome"),
+    ],
+)
+def test_a_label_that_cannot_be_is_named_and_stops(sample: pd.DataFrame, kind: int, change: dict[str, Any], problem: str) -> None:
+    events, table = _split(sample)
+    assert labels.label_problems(table) == {}
+    broken = table.copy()
+    row = broken.index[broken["kind"].eq(kind)][0]
+    for column, value in change.items():
+        broken.loc[row, column] = value
+    assert labels.label_problems(broken)[problem] == 1
+    permit = _permit(_planned(sample))
+    with pytest.raises(steps.RedoStep, match="cannot have made"):
+        labels.labelled_events(permit, events, labels.planned_labels(permit, broken))
 
 
 def test_the_unknown_report_never_says_how_the_known_events_ended(sample: pd.DataFrame) -> None:
@@ -347,11 +375,27 @@ def test_a_ruler_that_picks_too_few_shows_what_it_picked_and_no_gap(sample: pd.D
     found = report.summarize(flat, FIRST, result, rounds=50, refits=1)
     assert found["main"]["price"]["verdict"] == "undeterminable" and found["main"]["price"]["picked_share"] == 0
     own = found["secondary"]
-    assert set(own["sensitivities"]) == set(own["raw"]) == set(own["four_outcomes"]) == {"volume"} and set(own["cells"]) == set(model.RULERS)
+    assert set(own["sensitivities"]) == set(own["raw"]) == {"volume"} and set(own["cells"]) == set(own["four_outcomes"]) == set(model.RULERS)
     assert own["coverage"]["years"][0]["price"]["picked"] == 0
     shut = report.summarize(flat, FIRST, model.compare(flat, FIRST, {"price": ("over the limit",)}, rounds=50), rounds=50, refits=1)
     assert set(shut["secondary"]["cells"]) == {"volume"} and shut["main"]["price"]["why"] == ("over the limit",)
     assert "判定不了（over the limit）" in "".join(shut["headline"]["text"])
+
+
+def test_scored_years_without_any_decision_are_reported_and_not_an_error(sample: pd.DataFrame) -> None:
+    """Only the training years were decided: the lists can be learned, but nothing from 2014 on can be judged."""
+    late = sample["year"].ge(model.FIRST_SCORED)
+    calm = sample.assign(**{c: sample[c].mask(late, UNDECIDED) for c in ("kind", "kind_skip")}, unknown_reason=sample["unknown_reason"].mask(late, None))
+    result = model.compare(calm, FIRST, rounds=50)
+    assert result["stopped"] == [] and all(result["main"][r].verdict == "undeterminable" for r in model.RULERS)
+    found = report.summarize(calm, FIRST, result, rounds=50, refits=1)
+    own = found["secondary"]
+    assert own["calibration"] == {"decided_events": 0, "not_estimable": "no scored event was decided", "tenths": [], "brier": {}}
+    assert own["raw"] == own["sensitivities"] == {} and math.isnan(own["baseline_picks_for_itself"]["estimate"])
+    for r in model.RULERS:
+        four = own["four_outcomes"][r]
+        assert four["undecided"]["picked_count"] == four["picked_events"] > 0 and four["up"]["picked_count"] == four["down"]["all_count"] == 0
+    assert found["headline"]["which"] == "undetermined" and sum("判定不了" in line for line in found["headline"]["text"]) == 2
 
 
 # --- the words ------------------------------------------------------------------------------------------------------------------
@@ -416,11 +460,11 @@ STOCKS = {code: _walk(i) for i, code in enumerate(CODES)}
 
 @pytest.fixture(scope="module")
 def counted() -> pd.DataFrame:
-    """Events every 25 sessions of 45 invented stocks, with cells that know a part of the outcome, so that both rulers help."""
+    """Events every 20 sessions of 45 invented stocks, with cells that know a part of the outcome, so that both rulers help."""
     rng, rows = np.random.default_rng(5), []
     for code, frame in STOCKS.items():
         atr, close, valid = _atr(frame), frame["Close"].to_numpy(), frame["Quality"].to_numpy()
-        for t0 in range(260 + int(code) % 25, len(CAL) - lei.HORIZON, 25):
+        for t0 in range(250 + int(code) % 20, len(CAL) - lei.HORIZON, 20):
             if valid[t0] and np.isfinite(atr[t0]):
                 up = lei.race(close, valid, t0, float(atr[t0]), len(CAL) - 1).kind == UP
                 rows.append({"code": code, "t0": t0, "atr0": float(atr[t0]), "up": up})
@@ -460,6 +504,22 @@ class Bench:
         self.module, self.root, self.folder = module, root, folder
         self.counts, self.labels, self.out = (folder / name for name in ("counts", "labels", "result"))
 
+    def merge_counts(self, folder: Path, events: pd.DataFrame, about: dict[str, Any], where: str = "counts", /, **change: Any) -> None:
+        """A finished counting step of `events`, and its summary on `origin/main` (`where` "" leaves it unreviewed)."""
+        commit = _git(self.root, "rev-parse", "HEAD")
+        planned, closed = counts.plan(events)
+        assert closed == {}
+        steps.start_step(folder, steps.COUNTS, about, commit=commit)
+        steps.finish_step(folder, {"events": (events, ("code", "t0")), steps.PLANNED: (planned, KEY)}, closed=closed)
+        tallies = {code: {"last_valid": len(CAL) - 1, "events": int(np.count_nonzero(events["code"] == code))} for code in CODES}
+        summary = {**about, "commit": commit, "shared_data": {"as_of": about["cutoff"]}, **counts.summarize(events, tallies, CAL, closed), **change}
+        if where:
+            _commit(self.root, {f"tasks/{STUDY.task}/{where}/summary.json": json.dumps(self.module.plain(summary))})
+            _git(self.root, "update-ref", "refs/remotes/origin/main", "HEAD")
+
+    def report_unknown(self) -> None:
+        _commit(self.root, {self.module.UNKNOWN_REPORT: (self.labels / "unknown.json").read_text(encoding="utf-8")})
+
     def expose(self) -> None:
         registry = json.loads((self.root / steps.REGISTRY).read_text(encoding="utf-8"))
         registry["events"].append(self.module.run_exposure(self.counts))
@@ -486,7 +546,7 @@ def bench(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, counted: pd.DataFrame
     monkeypatch.setattr(module, "STUDY", SMALL)
     monkeypatch.setattr(module, "REPO_ROOT", root)
     monkeypatch.setattr(module, "SCRIPT", root / "tasks" / STUDY.task / "compare.py")
-    for name in ("merged_commits", "open_outcomes"):  # there is no remote to fetch from
+    for name in ("merged_commits", "open_outcomes"):  # no remote to fetch from; `origin/main` is a plain reference
         monkeypatch.setattr(module.steps, name, partial(getattr(steps, name), fetch=False))
     monkeypatch.setattr(module, "_read", lambda code, generation: (STOCKS[code], {"family": "invented", "generation": generation, "asof": "2026-12-24"}))
     monkeypatch.setattr(module, "current_generation", lambda *, generation: {"generation": generation})
@@ -501,9 +561,10 @@ def bench(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, counted: pd.DataFrame
         original = getattr(module, name)
         monkeypatch.setattr(module, name, lambda *a, _f=original, **k: _f(*a, root=scratch, **k))
 
+    monkeypatch.setattr(module.mo, "pr17_codes", lambda: CODES)
+    monkeypatch.setattr(module.model, "MIN_STOCKS", len(CODES))  # the other minimum counts stay
     made = Bench(module, root, tmp_path)
-    steps.start_step(made.counts, steps.COUNTS, ABOUT, commit=_git(root, "rev-parse", "HEAD"))
-    steps.finish_step(made.counts, {"events": (counted, ("code", "t0")), steps.PLANNED: (_planned(counted), KEY)})
+    made.merge_counts(made.counts, counted, ABOUT)
     return made
 
 
@@ -527,6 +588,9 @@ def test_the_whole_order_ends_in_one_result_with_one_hash(bench: Bench) -> None:
     with pytest.raises(steps.RedoStep, match="new folder"):
         run.run_label(bench.counts, bench.labels, 1)  # a finished step is never written over
 
+    with pytest.raises(steps.StudyStop, match="before any comparison"):
+        run.run_compare(bench.counts, bench.labels, bench.out)
+    bench.report_unknown()
     done = run.run_compare(bench.counts, bench.labels, bench.out)
     summary = json.loads((bench.out / "summary.json").read_text(encoding="utf-8"))
     assert done["stopped"] == [] and summary["headline"]["which"] == "full" and summary["generation"] == GENERATION and summary["run_id"] == RUN
@@ -603,6 +667,7 @@ def test_a_generation_that_is_gone_stops_before_and_during_the_labels(bench: Ben
     # once the labels are finished, the generation is no longer needed
     monkeypatch.setattr(run, "_read", read)
     run.run_label(bench.counts, bench.labels, 1)
+    bench.report_unknown()
     monkeypatch.setattr(run, "current_generation", gone)
     monkeypatch.setattr(run, "_read", gone)
     assert run.run_compare(bench.counts, bench.labels, bench.out)["stopped"] == []
@@ -616,7 +681,9 @@ def test_too_many_unknown_outcomes_leave_only_the_shares(bench: Bench, monkeypat
     def holes(*args: Any) -> pd.DataFrame:
         table = real(*args)
         lost = np.arange(len(table)) % 8 == 0
-        return table.assign(kind=table["kind"].mask(lost, UNKNOWN), unknown_reason=table["unknown_reason"].mask(lost, "missing"))
+        return table.assign(
+            kind=table["kind"].mask(lost, UNKNOWN), day=table["day"].mask(lost, 1), unknown_reason=table["unknown_reason"].mask(lost, "missing")
+        )
 
     monkeypatch.setattr(run.labels, "label_stock", holes)
     assert "common" in run.run_label(bench.counts, bench.labels, 1)["stop"]
@@ -635,10 +702,106 @@ def test_labels_made_before_the_exposure_or_for_other_counts_are_refused(bench: 
     with pytest.raises(steps.RedoStep, match="before the exposure was committed"):
         run.run_compare(bench.counts, bench.labels, bench.out)
     again = bench.folder / "counts-again"
-    steps.start_step(again, steps.COUNTS, {**ABOUT, "run_id": "lp-20990102"}, commit=before)
-    steps.finish_step(again, {"events": (counted, ("code", "t0")), steps.PLANNED: (_planned(counted), KEY)})
+    bench.merge_counts(again, counted, {**ABOUT, "run_id": "lp-20990102"}, "counts/lp-20990102")
     with pytest.raises(steps.StudyStop, match="no exposure event 20261226-lp-support-resistance-exposure-lp-20990102"):
         run.run_compare(again, bench.labels, bench.out)
+
+
+AGAIN = {**ABOUT, "run_id": "lp-20990102", "generation": "2027-01-04-20270104T123048Z"}  # counted again after its generation was gone
+
+
+def test_counts_that_nobody_reviewed_open_nothing(bench: Bench, counted: pd.DataFrame, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The run is exposed by hand, but its own summary is not merged."""
+    run, folder = bench.module, bench.folder / "counts-again"
+    bench.merge_counts(folder, counted, AGAIN, where="")
+    registry = json.loads((bench.root / steps.REGISTRY).read_text(encoding="utf-8"))
+    registry["events"].append(steps.exposure_event(STUDY, AGAIN, recorded_on="2099-01-01", note="by hand"))
+    _commit(bench.root, {steps.REGISTRY: json.dumps(registry)})
+    monkeypatch.setattr(run, "_read", lambda *_: pytest.fail("no price may be read"))
+    every: tuple[Callable[[], Any], ...] = (
+        lambda: run.run_check(folder), lambda: run.run_exposure(folder), lambda: run.run_probe(folder), lambda: run.run_label(folder, bench.labels, 1),
+    )  # fmt: skip
+    for step in every:
+        with pytest.raises(steps.StudyStop, match="have them reviewed and merged first"):
+            step()
+    summary = json.loads((bench.root / f"tasks/{STUDY.task}/counts/summary.json").read_text(encoding="utf-8"))
+    _commit(bench.root, {f"tasks/{STUDY.task}/counts/lp-20990102/summary.json": json.dumps({**summary, **AGAIN})})
+    with pytest.raises(steps.StudyStop, match="have them reviewed and merged first"):
+        run.run_label(folder, bench.labels, 1)  # on this branch only: not reviewed either
+    assert not bench.labels.exists()
+
+
+def test_a_count_made_again_goes_on_once_its_own_summary_is_merged(bench: Bench, counted: pd.DataFrame) -> None:
+    folder = bench.folder / "counts-again"
+    bench.merge_counts(folder, counted, AGAIN, "counts/lp-20990102")
+    for one, run_id in ((folder, "lp-20990102"), (bench.counts, RUN)):  # the old summary stays and still names its own run
+        assert bench.module.run_check(one)["counts"]["run_id"] == run_id
+
+
+@pytest.mark.parametrize(
+    ("change", "what"),
+    [
+        ({"generation": "2026-12-25-20261226T123048Z"}, "generation"),
+        ({"commit": "0" * 40}, "commit"),
+        ({"shared_data": {"as_of": "2026-10-13"}}, "cutoff"),
+        ({"events": {"after_cooldown": 1}}, "events"),
+        ({"common": {"events": 1}}, "common"),
+        ({"universe": {"stocks": 1_942, "events": 1}}, "stocks read"),
+        ({"closed": {"price": "over the limit"}}, "closed"),
+    ],
+)
+def test_a_folder_that_is_not_what_was_reviewed_is_refused(bench: Bench, counted: pd.DataFrame, change: dict[str, Any], what: str) -> None:
+    folder = bench.folder / "counts-again"
+    bench.merge_counts(folder, counted, AGAIN, "counts/lp-20990102", **change)
+    with pytest.raises(steps.StudyStop, match=f"not the merged ones.*'{what}'"):
+        bench.module.run_exposure(folder)
+
+
+def test_events_or_planned_rows_changed_after_the_review_are_refused(bench: Bench, counted: pd.DataFrame) -> None:
+    planned = counts.plan(counted)[0]
+    for name, table, what in (
+        ("events", counted.assign(price_on=1 - counted["price_on"]), "cells"),
+        (steps.PLANNED, planned.assign(t0=planned["t0"] + 1), "planned rows"),
+    ):
+        path = bench.counts / f"{name}.parquet"
+        before = path.read_bytes()
+        table.to_parquet(path, index=False)
+        with pytest.raises(steps.StudyStop, match=f"not the merged ones.*'{what}'"):
+            bench.module.run_check(bench.counts)
+        path.write_bytes(before)
+    bench.module.run_check(bench.counts)
+
+
+def test_nothing_is_compared_without_the_committed_report_of_these_labels(bench: Bench, monkeypatch: pytest.MonkeyPatch) -> None:
+    run = bench.module
+    bench.expose()
+    run.run_label(bench.counts, bench.labels, 1)
+    real = json.loads((bench.labels / "unknown.json").read_text(encoding="utf-8"))
+    monkeypatch.setattr(run.model, "compare", lambda *_, **__: pytest.fail("nothing may be compared"))
+
+    def refused(match: str) -> None:
+        with pytest.raises(steps.StudyStop, match=match):
+            run.run_compare(bench.counts, bench.labels, bench.out)
+        assert not bench.out.exists()
+
+    def put(value: dict[str, Any], *, commit: bool = True) -> None:
+        (bench.labels / "unknown.json").write_text(json.dumps(value), encoding="utf-8")
+        if commit:
+            bench.report_unknown()
+
+    refused("before any comparison")  # not committed
+    put(real)
+    put({**real, "workers": 9}, commit=False)
+    refused("before any comparison")  # one is committed, but not this one
+    groups = {**real["groups"], "common": {**real["groups"]["common"], "events": real["groups"]["common"]["events"] + 1}}
+    for change, what in (
+        ({"generation": "2026-12-25-20261226T123048Z"}, "generation"), ({"run_id": "lp-1"}, "run_id"), ({"commit": "0" * 40}, "commit"),
+        ({"groups": groups}, "groups"), ({"stop": ["common"]}, "stop"), ({"reasons": {}}, "reasons"), ({"planned": []}, "planned"),
+    ):  # fmt: skip
+        put({**real, **change})
+        refused(f"'{what}'.*not what these labels give")
+    (bench.labels / "unknown.json").unlink()
+    refused("no unknown.json")
 
 
 def test_a_job_travels_to_a_worker_without_the_planned_rows(bench: Bench) -> None:
