@@ -135,6 +135,11 @@ def _split(sample: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
     return sample.drop(columns=outcome), sample.loc[:, list(labels.LABEL_COLUMNS)]
 
 
+def _twice(table: pd.DataFrame) -> pd.DataFrame:
+    """A label table on the planned key of both rulers, whatever it holds."""
+    return pd.concat([table.assign(comparison=r) for r in STUDY.comparisons], ignore_index=True)
+
+
 def test_every_planned_event_gets_its_label_once_for_each_ruler(sample: pd.DataFrame) -> None:
     events, table = _split(sample)
     permit = _permit(_planned(sample))
@@ -169,6 +174,11 @@ def test_a_missing_an_extra_or_an_unexplained_label_stops(sample: pd.DataFrame) 
         (UP, {"kind": 0, "kind_skip": 0}, "no such outcome"),
         (DOWN, {"kind": 5, "kind_skip": 5}, "no such outcome"),
         (UNKNOWN, {"kind_skip": UNKNOWN}, "no such outcome with missing days stepped over"),
+        (UP, {"kind": UP + 0.5}, "no such outcome"),
+        (UP, {"kind": math.nan}, "no such outcome"),
+        (UNKNOWN, {"kind_skip": UP + 0.5}, "no such outcome with missing days stepped over"),
+        (UP, {"day": 1.5}, "a day that is not a whole number"),
+        (UP, {"day": math.inf}, "a day outside the window, or none where one decided"),
         (UP, {"kind_skip": DOWN}, "a known outcome that changes without a missing day"),
         (UP, {"day": -1}, "a day outside the window, or none where one decided"),
         (UNKNOWN, {"day": 121}, "a day outside the window, or none where one decided"),
@@ -180,14 +190,14 @@ def test_a_missing_an_extra_or_an_unexplained_label_stops(sample: pd.DataFrame) 
 def test_a_label_that_cannot_be_is_named_and_stops(sample: pd.DataFrame, kind: int, change: dict[str, Any], problem: str) -> None:
     events, table = _split(sample)
     assert labels.label_problems(table) == {}
-    broken = table.copy()
+    broken = table.astype({c: float for c in change if c != "unknown_reason"})
     row = broken.index[broken["kind"].eq(kind)][0]
     for column, value in change.items():
         broken.loc[row, column] = value
     assert labels.label_problems(broken)[problem] == 1
     permit = _permit(_planned(sample))
     with pytest.raises(steps.RedoStep, match="cannot have made"):
-        labels.labelled_events(permit, events, labels.planned_labels(permit, broken))
+        labels.labelled_events(permit, events, _twice(broken))
 
 
 def test_the_unknown_report_never_says_how_the_known_events_ended(sample: pd.DataFrame) -> None:
@@ -455,6 +465,7 @@ def _walk(seed: int) -> pd.DataFrame:
     return frame.assign(Quality=~lost)
 
 
+PRICES = {"family": "adjusted-daily-v1", "basis": "reference_factor_adjusted", "as_of": STUDY.cutoff, "asof": "2026-12-24"}
 STOCKS = {code: _walk(i) for i, code in enumerate(CODES)}
 
 
@@ -548,7 +559,7 @@ def bench(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, counted: pd.DataFrame
     monkeypatch.setattr(module, "SCRIPT", root / "tasks" / STUDY.task / "compare.py")
     for name in ("merged_commits", "open_outcomes"):  # no remote to fetch from; `origin/main` is a plain reference
         monkeypatch.setattr(module.steps, name, partial(getattr(steps, name), fetch=False))
-    monkeypatch.setattr(module, "_read", lambda code, generation: (STOCKS[code], {"family": "invented", "generation": generation, "asof": "2026-12-24"}))
+    monkeypatch.setattr(module, "_read", lambda code, generation: (STOCKS[code], dict(PRICES, generation=generation)))
     monkeypatch.setattr(module, "current_generation", lambda *, generation: {"generation": generation})
     monkeypatch.setattr(module, "assert_producer_idle", lambda: None)
     monkeypatch.setattr(module, "representative_codes", lambda codes: list(codes)[:3])
@@ -713,7 +724,7 @@ AGAIN = {**ABOUT, "run_id": "lp-20990102", "generation": "2027-01-04-20270104T12
 def test_counts_that_nobody_reviewed_open_nothing(bench: Bench, counted: pd.DataFrame, monkeypatch: pytest.MonkeyPatch) -> None:
     """The run is exposed by hand, but its own summary is not merged."""
     run, folder = bench.module, bench.folder / "counts-again"
-    bench.merge_counts(folder, counted, AGAIN, where="")
+    bench.merge_counts(folder, counted, AGAIN, "")
     registry = json.loads((bench.root / steps.REGISTRY).read_text(encoding="utf-8"))
     registry["events"].append(steps.exposure_event(STUDY, AGAIN, recorded_on="2099-01-01", note="by hand"))
     _commit(bench.root, {steps.REGISTRY: json.dumps(registry)})
@@ -800,6 +811,13 @@ def test_nothing_is_compared_without_the_committed_report_of_these_labels(bench:
     ):  # fmt: skip
         put({**real, **change})
         refused(f"'{what}'.*not what these labels give")
+    prices = real["shared_data"]
+    for inside, what in (
+        ({**prices, "generation": "2026-12-25-20261226T123048Z"}, "generation"), ({**prices, "as_of": "2026-10-11"}, "as_of"),
+        ({**prices, "family": "another"}, "family"), ({k: v for k, v in prices.items() if k != "basis"}, "basis"), (None, "generation"),
+    ):  # fmt: skip
+        put({**real, "shared_data": inside})
+        refused(f"record of the prices read has another.*'{what}'")
     (bench.labels / "unknown.json").unlink()
     refused("no unknown.json")
 

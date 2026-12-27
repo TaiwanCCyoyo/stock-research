@@ -65,7 +65,7 @@ def planned_labels(permit: OutcomePermit, labels: pd.DataFrame) -> pd.DataFrame:
     rows = permit.planned[list(permit.key)].merge(labels, on=["code", "t0"], how="left", validate="many_to_one")
     if rows["kind"].isna().to_numpy().any() or len(labels) != len(permit.planned.drop_duplicates(["code", "t0"])):
         raise RedoStep("the labels do not cover exactly the planned events; label again")
-    return rows.astype({c: np.int64 for c in ("kind", "day", "kind_skip")})
+    return rows
 
 
 def labelled_events(permit: OutcomePermit, events: pd.DataFrame, labels: pd.DataFrame) -> pd.DataFrame:
@@ -82,15 +82,17 @@ def labelled_events(permit: OutcomePermit, events: pd.DataFrame, labels: pd.Data
         raise RedoStep("planned events are missing from the counts' event table; count again")
     if wrong := label_problems(joined):
         raise RedoStep(f"labels that `label_stock` cannot have made: {wrong}; label again")
-    return joined.drop(columns="_merge")
+    return joined.drop(columns="_merge").astype({c: np.int64 for c in ("kind", "day", "kind_skip")})
 
 
 def label_problems(table: pd.DataFrame) -> dict[str, int]:
     """Rows by what is impossible in them, so that a damaged table never reads as undecided or "not up"."""
-    kind, again, day = (table[c].to_numpy(dtype=np.int64) for c in ("kind", "kind_skip", "day"))
+    # as numbers with their fractions: a cast would turn 1.5 into an outcome before anyone looks at it
+    kind, again, day = (np.asarray(pd.to_numeric(table[c], errors="coerce"), dtype=np.float64) for c in ("kind", "kind_skip", "day"))
     unknown, undecided = kind == lei.UNKNOWN, kind == lei.UNDECIDED
     decided_day = (day >= 1) & (day <= lei.HORIZON)
     found = {
+        "a day that is not a whole number": day != np.floor(day),
         "no such outcome": ~np.isin(kind, (lei.UP, lei.DOWN, lei.UNDECIDED, lei.UNKNOWN)),
         "no such outcome with missing days stepped over": ~np.isin(again, (lei.UP, lei.DOWN, lei.UNDECIDED)),
         "a known outcome that changes without a missing day": ~unknown & (again != kind),

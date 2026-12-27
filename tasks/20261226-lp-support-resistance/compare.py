@@ -37,7 +37,7 @@ from concurrent.futures import ProcessPoolExecutor
 from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
-from typing import Any, NamedTuple
+from typing import Any, NamedTuple, cast
 
 import numpy as np
 import pandas as pd
@@ -52,7 +52,7 @@ from research_core import study_steps_v1 as steps
 from research_core.evidence import read_json
 from research_core.live_producer import assert_producer_idle
 from research_core.lp_support_study_v1 import CUTOFF, STUDY, TASK_ID
-from research_core.maintained_adjusted_daily import current_generation, read_adjusted_daily
+from research_core.maintained_adjusted_daily import FAMILY, current_generation, read_adjusted_daily
 from research_core.run_receipt import REPO_ROOT, code_identity, fingerprint_inputs, write_run_receipt
 from research_core.scratch_runs import RUN_PATTERN, ScratchRunError, create_run, open_run
 from research_core.strength_flags_run_v1 import representative_codes
@@ -153,9 +153,13 @@ def require_reported_unknown(labelled: steps.Step, permit: steps.OutcomePermit, 
     want = plain({**permit.about, "commit": labelled.commit, "planned": steps.unknown_rates(permit, saved), **labels.unknown_report(permit, sample)})
     if differs := [key for key, value in want.items() if report_here.get(key) != value]:
         raise steps.StudyStop(f"{UNKNOWN_REPORT}: {differs} are not what these labels give; label again")
+    prices = report_here.get("shared_data")
+    due = {"family": FAMILY, "basis": REFERENCE, "generation": permit.about["generation"], "as_of": permit.about["cutoff"]}
+    if differs := [key for key, value in due.items() if not isinstance(prices, dict) or prices.get(key) != value]:
+        raise steps.StudyStop(f"{UNKNOWN_REPORT}: its record of the prices read has another {differs}; label again")
     if report_here["stop"]:
         raise steps.StudyStop(f"unknown outcomes over {model.MAX_UNKNOWN:.0%} in {report_here['stop']}; report the reasons, compare nothing")
-    return dict(report_here["shared_data"])
+    return dict(cast(dict[str, Any], prices))
 
 
 def exposure_note(step: steps.Step) -> str:
