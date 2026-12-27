@@ -18,7 +18,9 @@ from research_core import lp_support_counts_v1 as counts
 from research_core import lp_support_model_v1 as model
 from research_core import lp_support_v1 as lp
 from research_core import ma_bull_terrain_v1 as mbt
+from research_core import scratch_runs
 from research_core import study_steps_v1 as steps
+from research_core.evidence import validate_registry
 from research_core.lp_support_study_v1 import STUDY
 from research_core.patterns.lei_v1.structure import Structure, StructureSet
 from research_core.patterns.scan_contract_v1 import Bars
@@ -223,6 +225,7 @@ def _lose(pool: pd.DataFrame, column: str, share: float, value: Any = "gap") -> 
     return out
 
 
+GENERATION = "2026-12-24-20261225T123048Z"  # the shape `maintained_adjusted_daily` gives every generation
 IDENTITY = steps.about(STUDY, run_id="lp-1", generation="g1")
 LINK = "https://github.com/TaiwanCCyoyo/stock-research/pull/999#issuecomment-1"
 
@@ -333,17 +336,31 @@ def runner(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Any:
 
 
 def test_the_runner_finishes_one_step_that_the_shared_steps_can_read(runner: Any, tmp_path: Path, events: pd.DataFrame) -> None:
-    probe = runner.run_probe("g1")
+    probe = runner.run_probe(GENERATION)
     assert probe["events"] > 0 and probe["tried"][0]["workers"] == 1
     out = tmp_path / "counts"
-    runner.run_full("g1", "lp-20990101", out, 1)
+    runner.run_full(GENERATION, "lp-20990101", out, 1)
     step = steps.read_steps(STUDY, {steps.COUNTS: out})[steps.COUNTS]
     order = ["code", "t0"]
     pd.testing.assert_frame_equal(step.table("events").sort_values(order).reset_index(drop=True), events.sort_values(order).reset_index(drop=True))
-    assert step.about["generation"] == "g1" and set(step.closed) == set(model.RULERS)
+    assert step.about["generation"] == GENERATION and set(step.closed) == set(model.RULERS)
     assert json.loads((out / "summary.json").read_text(encoding="utf-8"))["outcome_labels_made"] is False
     with pytest.raises(steps.RedoStep, match="new folder"):
-        runner.run_full("g1", "lp-20990101", out, 1)  # a finished step is never written over
+        runner.run_full(GENERATION, "lp-20990101", out, 1)  # a finished step is never written over
+
+
+def test_the_scratch_name_fits_real_generations_and_keeps_runs_apart(runner: Any) -> None:
+    generations = (GENERATION, "2026-12-24-20261225T123049Z", "2026-12-23-20261225T123048Z")
+    names = [runner.scratch_name(run, g, c * 40) for run in ("lp-20990101", "lp-20990101-2", "lp-20990101-abcd") for g in generations for c in "ab"]
+    assert len(set(names)) == len(names) and all(scratch_runs.RUN_PATTERN.fullmatch(name) for name in names)
+    assert max(map(len, names)) == 64  # sixteen characters of run id is the most that fits
+
+
+@pytest.mark.parametrize("run_id", ["LP-20990101", "lp-20990101-abcde", "lp 1"])
+def test_a_run_id_that_no_scratch_folder_can_carry_leaves_nothing_behind(runner: Any, tmp_path: Path, run_id: str) -> None:
+    with pytest.raises(SystemExit, match="--run-id"):
+        runner.run_full(GENERATION, run_id, tmp_path / "counts", 1)
+    assert not (tmp_path / "counts").exists() and not any((tmp_path / "scratch").iterdir())
 
 
 def test_only_the_merged_finding_is_read(runner: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -378,11 +395,21 @@ def test_an_interrupted_run_goes_on_from_the_finished_stocks(runner: Any, tmp_pa
     monkeypatch.setattr(runner, "stock_job", breaks)
     out = tmp_path / "counts"
     with pytest.raises(RuntimeError, match="power cut"):
-        runner.run_full("g1", "r", out, 1)
+        runner.run_full(GENERATION, "lp-20990101", out, 1)
     monkeypatch.setattr(runner, "stock_job", job)
-    runner.run_full("g1", "r", out, 1)
+    runner.run_full(GENERATION, "lp-20990101", out, 1)
     summary = json.loads((out / "summary.json").read_text(encoding="utf-8"))
     assert summary["stocks_this_time"] == len(STOCKS) - 5 and summary["universe"]["stocks"] == len(STOCKS)
+    kept = list((tmp_path / "scratch" / STUDY.task).iterdir())  # the same command came back to the same folder
+    assert [path.name for path in kept] == [runner.scratch_name("lp-20990101", GENERATION, "c" * 40)]
+    assert scratch_runs.read_run(kept[0])["state"] == "complete" and summary["generation"] == GENERATION
+
+
+def test_the_exposure_event_of_a_real_run_is_a_valid_registry_entry() -> None:
+    about = steps.about(STUDY, run_id="lp-20990101-2", generation=GENERATION)
+    event = steps.exposure_event(STUDY, about, recorded_on="2099-01-01", note="synthetic")
+    registry = {"schema_version": "research-registry.v1", "history_complete": False, "events": [event]}
+    assert validate_registry(registry)["events"][0]["run"]["generation"] == GENERATION
 
 
 def test_the_study_names_files_that_exist_and_the_model_it_counts_for() -> None:

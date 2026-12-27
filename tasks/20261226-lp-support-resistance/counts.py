@@ -45,7 +45,7 @@ from research_core.maintained_adjusted_daily import current_generation, read_adj
 from research_core.producer_data import producer_data_root
 from research_core.research_measurement_v1 import host_resources, phase_receipt, resource_sample
 from research_core.run_receipt import REPO_ROOT, code_identity
-from research_core.scratch_runs import ScratchRunError, create_run, open_run
+from research_core.scratch_runs import RUN_PATTERN, ScratchRunError, create_run, open_run
 from research_core.strength_flags_run_v1 import representative_codes
 
 LOGGER = logging.getLogger("lp_support.counts")
@@ -199,17 +199,29 @@ def run_probe(generation: str) -> dict[str, Any]:
     }
 
 
+def scratch_name(run_id: str, generation: str, commit: str) -> str:
+    """Where one count keeps its per-stock files; another run, generation or commit never shares them.
+
+    Generation names end in a UTC stamp such as `20261225T123048Z`, and scratch names are lowercase only. The stamp's two
+    letters are the same in every name, so lowering them keeps different generations apart.
+    """
+    name = f"counts-{run_id}-{generation.lower()}-{commit[:12]}"
+    if not RUN_PATTERN.fullmatch(name):
+        raise SystemExit(f"no scratch folder can be called {name!r}: use a --run-id such as lp-20990101-2, lowercase and at most 16 characters")
+    return name
+
+
 def run_full(generation: str, run_id: str, out: Path, workers: int) -> dict[str, Any]:
     steps.merged_commits(STUDY)
     cause = merged_cause()
     assert_producer_idle()
     commit = str(code_identity()["commit"])
     identity = steps.about(STUDY, run_id=run_id, generation=generation)
+    name = scratch_name(run_id, generation, commit)  # before any folder is made
     steps.start_step(out, steps.COUNTS, identity, commit=commit)
     market, record = read_market(generation)
     industries = read_industries()
     codes = sorted(mo.pr17_codes())
-    name = f"counts-{run_id}-{generation}-{commit[:12]}"  # another commit or generation never shares per-stock files
     try:
         scratch = open_run(TASK_ID, name)
     except ScratchRunError:
