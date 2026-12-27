@@ -1,6 +1,6 @@
 # 比較：支撐壓力能不能幫忙分出 LP 之後的好壞
 
-狀態：**跑完（2026-12-27），等 Jean 審。** 依[登記](mission.md)和[比較手冊](compare-runbook.md)執行，定義、門檻、輪數、種子和程式都沒有改，也沒有加做清單以外的比較。表格由程式從 [`compare/summary.json`](compare/summary.json) 產生。
+狀態：**跑完（2026-12-27），Jean 已審過並合併（[#238](https://github.com/TaiwanCCyoyo/stock-research/pull/238)）；給讀者看的收尾見 [report.md](report.md)。** 依[登記](mission.md)和[比較手冊](compare-runbook.md)執行，定義、門檻、輪數、種子和程式都沒有改，也沒有加做清單以外的比較。表格由程式從 [`compare/summary.json`](compare/summary.json) 產生。
 
 讀法：Δ 是「挑出來的」減「同一個月全部的」先漲占比，兩邊都先扣掉基準預期，單位是百分點。範圍是 97.5%。前段是 2014–2017，後段是 2018 以後。
 
