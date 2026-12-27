@@ -413,7 +413,8 @@ def test_the_exposure_event_of_a_real_run_is_a_valid_registry_entry() -> None:
 
 
 def test_the_study_names_files_that_exist_and_the_model_it_counts_for() -> None:
-    assert STUDY.programs == ()  # no comparison program is reviewed yet, so `open_outcomes` refuses
+    assert {f"tasks/{STUDY.task}/compare.py", "research_core/lp_support_report_v1.py", "research_core/lp_support_model_v1.py"} <= set(STUDY.programs)
+    assert "research_core/lp_support_labels_v1.py" in STUDY.labelling and not set(STUDY.counting) & {p for p in STUDY.programs if "report" in p}
     assert STUDY.comparisons == tuple(model.RULERS) and STUDY.unknown_limit == model.MAX_UNKNOWN
     assert all((REPO / path).is_file() for path in (STUDY.registration, *STUDY.counting, *STUDY.labelling, *STUDY.programs))
     assert dataclasses.is_dataclass(STUDY)
