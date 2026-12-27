@@ -1,6 +1,6 @@
 """What the registration of the LP x support/resistance study fixes for `study_steps_v1`: one constant, no logic.
 
-Kept apart from the counting code so that naming the comparison's runner here later does not ask for a new count.
+Kept apart from the counting code, so that naming the comparison's programs here did not ask for a new count.
 """
 
 from __future__ import annotations
@@ -32,8 +32,21 @@ STUDY = Study(
         "research_core/patterns/lei_v1/entry_rows.py",
         f"tasks/{TASK_ID}/counts.py",
     ),
-    labelling=("research_core/lei_bottom_v1.py",),
-    programs=(),  # the comparison's runner is added by its own pull request; until then `open_outcomes` refuses
+    labelling=(
+        "research_core/lp_support_labels_v1.py",
+        "research_core/lei_bottom_v1.py",
+        "research_core/ma_bull_terrain_v1.py",
+        "research_core/ma_bull_terrain_counts_v1.py",
+        "research_core/ma_bull_terrain_wp2_v1.py",
+        "research_core/technical_daily_v1.py",
+        "research_core/derived_features.py",
+    ),
+    programs=(  # what compares the labels; a change here asks for neither a new count nor new labels
+        "research_core/lp_support_study_v1.py",
+        "research_core/lp_support_model_v1.py",
+        "research_core/lp_support_report_v1.py",
+        f"tasks/{TASK_ID}/compare.py",
+    ),
     comparisons=tuple(model.RULERS),
     window={"start": "2011-01-03", "end": CUTOFF},
     cutoff=CUTOFF,
