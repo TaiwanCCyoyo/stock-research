@@ -674,7 +674,21 @@
                 "scripts/tests/test_lei_bottom_leg_only_v1.py",
                 "scripts/tests/test_lei_bottom_wp2_v1.py"
             ],
-            "consumers": ["lp_support"]
+            "consumers": ["lp_support", "lei_2b_followup"]
+        },
+        "lei_2b_followup": {
+            "paths": [
+                "research_core/lei_2b_followup_v1.py",
+                "research_core/lei_2b_followup_counts_v1.py",
+                "research_core/lei_2b_followup_power_v1.py",
+                "research_core/lei_2b_followup_study_v1.py",
+                "research_core/lei_2b_followup_charts_v1.py",
+                "research_core/study_counting_v1.py",
+                "tasks/20261228-lei-source-reread/counts.py",
+                "tasks/20261228-lei-source-reread/planning_numbers.py",
+                "tasks/20261228-lei-source-reread/detectable_difference.py"
+            ],
+            "tests": ["scripts/tests/test_lei_2b_followup_v1.py"]
         },
         "lp_support": {
             "paths": [
@@ -962,6 +976,7 @@
         "scripts/tests/test_industry_role_runner.py",
         "scripts/tests/test_institutional_flow_v1.py",
         "scripts/tests/test_json_integrity.py",
+        "scripts/tests/test_lei_2b_followup_v1.py",
         "scripts/tests/test_lei_bottom_counts_v1.py",
         "scripts/tests/test_lei_bottom_leg_only_v1.py",
         "scripts/tests/test_lei_bottom_v1.py",
