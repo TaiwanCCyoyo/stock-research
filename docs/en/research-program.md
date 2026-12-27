@@ -17,7 +17,7 @@
 | [老雷底部 2B 與 W 底](../../tasks/20261223-lei-bottom-patterns/report.md)        | 頭條不成立：比同日條件相近的股票 −0.75 與 −2.21 個百分點。2B 離「分不出來」只差 0.03 個百分點，不能說已證明沒用；W 底偏負，但沒到事前訂的 3 個百分點                                                                            |
 | [底部路標（LP）× 支撐壓力](../../tasks/20261226-lp-support-resistance/report.md) | 頭條分不出來：扣掉趨勢與波動後，用前高前低挑的 -0.9 個百分點，已排除 3 個百分點以上的好處；用大量帶挑的 +0.6，範圍 -2.1 到 +3.2，不能確定。這個設計看不太到小的好處（真有 3 個百分點時約 39% 認得出來），不能說支撐壓力普遍沒用 |
 
-**下一題：還沒定。** LP 這題沒有留下可以拿新資料確認的候選。還開放的問題（LS、W 底頸線、2B 站回用同樣兩把尺；突破後回測守住再上）列在 [LP 報告的待解問題](../../tasks/20261226-lp-support-resistance/report.md#待解問題的狀態)，要做哪一題先開方向草稿。
+**下一題：重讀老雷原片後的底部 2B 修正版**（[方向稿](../../tasks/20261228-lei-source-reread/direction-draft.md)）。先只數次數，還沒登記、還沒跑；舊版 2B 的結論不變。LP 這題沒有留下可以拿新資料確認的候選。還開放的問題（LS、W 底頸線、2B 站回用同樣兩把尺；突破後回測守住再上）列在 [LP 報告的待解問題](../../tasks/20261226-lp-support-resistance/report.md#待解問題的狀態)，要做哪一題先開方向草稿。
 
 **再往下做會用到的：** 型態 `research_core/patterns/lei_v1/`、支撐壓力帶 `volume_by_price_v1`、先漲或先跌的結果規則 `lei_bottom_v1`、逐年挑選與判定 `lp_support_model_v1`、共用還原日價 `adjusted-daily-v1`、先計數再看結果的共用步驟 [`study_steps_v1`](artifact-integrity.md#steps-of-one-study-count-first-read-outcomes-later)；規則見[擁有者的精確度標準](research-owner-contract.md#precision-where-the-judgment-is-made--2026-12-20)與[雜湊標準](artifact-integrity.md)。其餘模組多半屬於已結案研究，用到再查[索引](#reusable-research-artifacts)。
 
