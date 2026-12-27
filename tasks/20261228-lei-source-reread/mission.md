@@ -30,7 +30,17 @@
 | 資格   | 可知日是 `daily_qualification` 的 `base_eligible`                                                               |
 | 冷卻   | 每檔從最早的收起，下一筆要相隔**超過 120 個交易日**；之後取消、過期或未知的照樣占用冷卻，不拿後面的補           |
 | J      | 收盤 > SMA20，而且 SMA20 > 前一天的 SMA20。剛好相等不算，只容許 1e-9 的浮點誤差                                 |
-| 第一天 | 昨天 J 不成立、今天成立。昨天或今天算不出來就是未知，不當成「不成立」                                           |
+| 第一天 | 昨天 J 不成立、今天成立。算不出來時照下面的表，不當成「不成立」                                                 |
+
+**今天是不是第一天**，昨天、今天各有三種狀態，九格全部寫死：
+
+| 昨天的 J ＼ 今天的 J | 成立     | 不成立 | 算不出來 |
+| -------------------- | -------- | ------ | -------- |
+| **不成立**           | **是**   | 不是   | 未知     |
+| **成立**             | 不是     | 不是   | 不是     |
+| **算不出來**         | **未知** | 不是   | 未知     |
+
+有兩格只知道一天也判「不是」：今天不成立，或昨天已經成立，另一天不論是什麼，今天都不可能是第一天。反過來，只知道一天永遠不能判「是」。「不是」就繼續等；那天如果缺價，下面第 1 條會先判未知。
 
 從可知日（第 0 天）逐日看到第 20 天，**每天照這個順序，遇到第一個就停**：
 
@@ -51,7 +61,7 @@
 1. `base_eligible`，而且這天也是它的 J 第一天；
 2. t0−20 到 t0 這 21 天，主版本 2B 的可知日**一個都沒有**，而且每一天都是已證明沒有。看冷卻前的狀態；其中一天未知就不能當對照；
 3. ATR14 是正數，五個配對變數和產業都已知；
-4. 同為電子，或同為非電子。
+4. 同為電子，或同為非電子。用的是**計數時 `symbol_meta` 的現行產業**，只是代理，不能證明當時就是這個分類。同一次計數只用一種分類：每檔的分類記在暫存檔，中斷後續跑時，做完的股票只要有一檔換了邊就停下，用新的 run 重數。
 
 它後來才出現 2B、下市或缺價，都不剔除。
 
@@ -184,12 +194,14 @@
 | ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
 | 早就站在均線上，被當成剛轉上              | `test_a_run_that_began_before_the_2b_…`                                                                                     |
 | 同一天既跌破 C 又轉上；剛好碰到 C         | `test_losing_c_comes_before_the_turn_…`                                                                                     |
-| 缺價被跳過，或未知被當成沒有              | `test_a_missing_day_…`、`test_an_unknown_average_…`、`test_a_control_must_be_proven_…`                                      |
+| 缺價被跳過，或未知被當成沒有              | `test_a_missing_day_…`、`test_the_first_day_table_…`、`test_an_unknown_average_…`、`test_a_control_must_be_proven_…`        |
 | 用之後的價格決定事件、對照或停損線        | `test_a_rewritten_future_…`、`test_the_control_stop_…`                                                                      |
 | 對照是任意一天在均線上，不是第一天        | `test_controls_are_on_their_first_j_day_…`                                                                                  |
 | 排除之後分母變小，未知率變好看            | `test_unknown_waits_keep_every_2b_…`、`test_each_unknown_share_stops_alone`                                                 |
 | 只看 1,000 次就放行；套互不相關的樂觀數字 | `test_a_thousand_events_never_pass_…`、`test_repeats_and_clusters_…`、`test_more_gathering_…`、`test_the_formula_matches_…` |
 | 例圖畫到決定日之後，或挑好看的畫          | `test_charts_stop_on_the_day_…`                                                                                             |
+| 續跑混用兩版電子分類                      | `test_a_resumed_run_never_mixes_…`                                                                                          |
+| 看不出對照的停損線；圖用了計數沒用的日子  | `test_a_control_chart_tells_its_stop_price_…`                                                                               |
 | 沒登記比較就讀結果                        | `test_this_study_can_only_count`                                                                                            |
 
 ## F11 不做什麼

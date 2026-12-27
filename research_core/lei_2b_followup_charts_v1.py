@@ -57,10 +57,11 @@ def episode_case(episode: Mapping[str, Any], dates: pd.DatetimeIndex) -> Case:
 
 
 def control_case(control: Mapping[str, Any], dates: pd.DatetimeIndex) -> Case:
-    """The nearest control of a drawn event on the same day, with its mapped stop line."""
+    """The nearest control of a drawn event on the same day, with its mapped stop line; the caption has its price, as a line off the plot is not drawn."""
     day = int(control["t0"])
     caption = (
-        f"對照 {control['code']}，同一天 {dates.strftime('%Y-%m-%d')[day]}；虛線是把事件的風險距離（{float(control['risk_share']):.1%}）換算過來的停損線。"
+        f"對照 {control['code']}，同一天 {dates.strftime('%Y-%m-%d')[day]} 收盤 {float(control['close']):.2f}；"
+        f"換算停損線 {float(control['stop_price']):.2f}，也就是收盤 ×（1 − 事件的風險比例 {float(control['risk_share']):.2%}）。線超出圖的範圍時不會畫出來。"
     )
     return Case(rules.PATTERN, "neg", str(control["code"]), day, day - 99, (), ((float(control["stop_price"]), "換算停損"),), LINES, caption)
 

@@ -45,6 +45,7 @@ PYTHONPATH=. uv run python tasks/20261228-lei-source-reread/counts.py full --gen
 ```
 
 - 中斷了就用**同一行指令**再跑，做完的股票不重算。換了世代或 commit，用新的 `--run-id` 和新資料夾。
+- 續跑時如果說 `electronics side … changed`：做完的股票有人換了電子／非電子分類。不要改暫存檔，用新的 `--run-id` 和新資料夾重數。
 - `--run-id` 小寫，最多 16 個字元；同一天要第二個就加 `-2`，資料夾跟著改。
 - `--out` 裡會有：
 
@@ -67,7 +68,7 @@ PYTHONPATH=. uv run python tasks/20261228-lei-source-reread/counts.py charts --o
 
 - 每種下場用固定種子抽 5 張，配到的事件旁邊附最近的一檔對照。每張圖都停在等待結束那天。不重抽、不另外挑。
 - `charts.html` 留在那個資料夾，不進 Git。把路徑寫進 PR，讓 Jean 可以打開看。
-- 只核對四件事：A、B、C、可知日的位置；決定日是不是剛站上月線；取消是不是收盤跌破 C；對照的停損線。看到不對就停，把代號、日期和哪裡不對寫進 PR。**不寫之後怎麼走。**
+- 只核對四件事：A、B、C、可知日的位置；決定日是不是剛站上月線；取消是不是收盤跌破 C；對照的停損線（圖說有決定日收盤和換算的價格，線超出圖的範圍時不會畫，用圖說核對）。看到不對就停，把代號、日期和哪裡不對寫進 PR。**不寫之後怎麼走。**
 
 ## 5. 寫進 PR 的表（`counts.md`）
 
@@ -98,6 +99,7 @@ PYTHONPATH=. uv run python tasks/20261228-lei-source-reread/counts.py charts --o
 | 狀況                                | 做法                                                      |
 | ----------------------------------- | --------------------------------------------------------- |
 | `RedoStep … use a new folder`       | 那個資料夾是別的 run 或已做完；換新的 `--run-id` 和資料夾 |
+| `electronics side … changed`        | 同上，全部重數，不混用兩版分類                            |
 | `HEAD does not contain the merged…` | 從最新 `origin/main` 重開分支                             |
 | 世代已經被清掉                      | 用現行世代從第 2 步重來；兩份不混用                       |
 

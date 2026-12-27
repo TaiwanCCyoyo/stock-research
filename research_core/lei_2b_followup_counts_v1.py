@@ -138,6 +138,7 @@ def stock_rows(code: str, reference: pd.DataFrame, *, industry: str | None, peri
     candidate, proven = turn == 1, (turn == 1) & (recent == 0)
     valid_days = np.flatnonzero(valid)
     tally: dict[str, Any] = {
+        "electronics": -1 if electronic is None else int(electronic),
         "valid_rows": len(valid_days),
         "last_valid": int(valid_days[-1]) if len(valid_days) else -1,
         "quality_true_bad_ohlc": bad_ohlc,
@@ -398,7 +399,7 @@ def summarize(
     shape_years: Counter[str] = Counter()
     for tally in tallies.values():
         shape_years.update(tally["shape_unknown_by_year"])
-    skip = ("last_valid", "shape_unknown_by_year")
+    skip = ("electronics", "last_valid", "shape_unknown_by_year")
     return {
         "definition": f"{rules.DEFINITION_ID}/counts",
         "outcome_labels_made": False,

@@ -50,9 +50,10 @@ def confirmed(close: _Floats, sma20: _Floats, valid: _Bools) -> _States:
 
 
 def first_days(state: _States) -> _States:
-    """1 on the first day of a run of J, 0 when it is proven not to be one, -1 when it could be.
+    """1 on the first day of a run of J, 0 when one known day proves it is not one, -1 when it cannot be told.
 
-    J unknown on the day, or true with an unknown day before it, is unknown, never "not a first day".
+    J false today, or true the day before, settles it as 0 even when the other day is unknown. Every other day with an
+    unknown one is -1: both unknown, true today after an unknown day, or unknown today after a false day.
     """
     before = np.r_[np.int8(-1), state[:-1]]
     return np.where((state == 0) | (before == 1), 0, np.where((state == 1) & (before == 0), 1, -1)).astype(np.int8)

@@ -25,7 +25,7 @@ import json
 import logging
 import sys
 import time
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any, NamedTuple, cast
 
@@ -36,12 +36,14 @@ from pandas.testing import assert_frame_equal
 from research_core import lei_2b_followup_charts_v1 as charts
 from research_core import lei_2b_followup_counts_v1 as counts
 from research_core import lei_2b_followup_v1 as rules
+from research_core import ma_bull_terrain_v1 as mbt
 from research_core import momentum_only_v1 as mo
 from research_core import study_counting_v1 as shared
 from research_core import study_steps_v1 as steps
 from research_core.lei_2b_followup_study_v1 import CUTOFF, STUDY, TASK_ID
 from research_core.lei_bottom_counts_v1 import Period
 from research_core.live_producer import assert_producer_idle
+from research_core.ma_bull_terrain_counts_v1 import prepared_valid
 from research_core.maintained_adjusted_daily import current_generation
 from research_core.patterns.indicator_frame_v1 import detector_frame
 from research_core.research_measurement_v1 import host_resources, phase_receipt, resource_sample
@@ -89,6 +91,17 @@ def stock_job(job: Job) -> Stock:
     shared.save_text(json.dumps(tally), folder / f"{job.code}.json")
     shared.save_table(episodes, folder / f"{job.code}.parquet")
     return Stock(job.code, None, tally, measurement)
+
+
+def _same_sides(done: Sequence[str], industries: Mapping[str, str | None], folder: Path) -> None:
+    """Stop a resumed run when a finished stock would now be on another electronics side: one pool, one classification."""
+    moved = []
+    for code in done:
+        now = mbt.electronics(industries.get(code))
+        if shared.read_json(folder / f"{code}.json")["electronics"] != (-1 if now is None else int(now)):
+            moved.append(code)
+    if moved:
+        raise steps.RedoStep(f"the electronics side of {moved} changed since this run began: use a new --run-id and a new folder")
 
 
 def _pooled(tables: Sequence[pd.DataFrame]) -> pd.DataFrame:
@@ -160,6 +173,7 @@ def run_full(generation: str, run_id: str, out: Path, workers: int) -> dict[str,
         folder = run.path / "stocks"
         folder.mkdir(exist_ok=True)
         todo = [code for code in codes if not (folder / f"{code}.parquet").is_file()]
+        _same_sides(sorted(set(codes) - set(todo)), industries, folder)
         LOGGER.info("%d stocks, %d to do, %d workers", len(codes), len(todo), workers)
         started = time.perf_counter()
         shared.run_in_chunks(stock_job, [Job(code, generation, industries.get(code), str(folder)) for code in todo], workers, idle=assert_producer_idle)
@@ -206,7 +220,7 @@ def run_charts(out: Path) -> dict[str, Any]:
 
     def frame_of(code: str) -> pd.DataFrame:
         if code not in frames:
-            frames[code] = detector_frame(code, _read(code, generation)[0])
+            frames[code] = detector_frame(code, prepared_valid(_read(code, generation)[0])[0])  # the days the count used
         return frames[code]
 
     about = {"run": str(step.about["run_id"]), "共用資料世代": generation, "計數的 commit": step.commit[:12], "亂數種子": str(charts.SEED)}

@@ -60,6 +60,17 @@ def test_above_a_falling_average_is_not_enough() -> None:
     assert c[-1] > np.mean(c[-20:]) and np.mean(c[-20:]) < np.mean(c[-21:-1]) and state[-1] == 0
 
 
+@pytest.mark.parametrize(
+    ("before", "today", "want"),
+    [(0, 0, 0), (0, 1, 1), (0, -1, -1), (1, 0, 0), (1, 1, 0), (1, -1, 0), (-1, 0, 0), (-1, 1, -1), (-1, -1, -1)],
+)
+def test_the_first_day_table_of_the_registration(before: int, today: int, want: int) -> None:
+    """F1: one known day may prove that today is no first day; it can never prove that it is one."""
+    assert rules.first_days(np.array([before, today], dtype=np.int8))[1] == want
+    possible = {int(a == 0 and b == 1) for a in ({before} if before >= 0 else {0, 1}) for b in ({today} if today >= 0 else {0, 1})}
+    assert want == (possible.pop() if len(possible) == 1 else -1)
+
+
 def test_an_unknown_average_is_never_taken_for_false() -> None:
     assert rules.first_days(np.array([-1, 1, 1, -1, 0, -1, 1, 0, 1], dtype=np.int8)).tolist() == [-1, -1, 0, 0, 0, -1, -1, 0, 1]
     valid = np.ones(60, dtype=bool)
@@ -470,12 +481,9 @@ def runner(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Any:
     return module
 
 
-def test_the_runner_resumes_finishes_one_step_and_draws_it(
-    runner: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, episodes: pd.DataFrame, scanned: Scanned
-) -> None:
-    assert runner.run_probe(GENERATION)["tried"][0]["workers"] == 1
-    out, job = tmp_path / "counts", runner.stock_job
-    done: list[str] = []
+def _cut_after_five(runner: Any, monkeypatch: pytest.MonkeyPatch, out: Path) -> list[str]:
+    """Start a full run that stops after five stocks; their codes."""
+    job, done = runner.stock_job, list[str]()
 
     def breaks(one: Any) -> Any:
         if len(done) == 5:
@@ -487,6 +495,15 @@ def test_the_runner_resumes_finishes_one_step_and_draws_it(
     with pytest.raises(RuntimeError, match="power cut"):
         runner.run_full(GENERATION, "f2b-20990101", out, 1)
     monkeypatch.setattr(runner, "stock_job", job)
+    return done
+
+
+def test_the_runner_resumes_finishes_one_step_and_draws_it(
+    runner: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, episodes: pd.DataFrame, scanned: Scanned
+) -> None:
+    assert runner.run_probe(GENERATION)["tried"][0]["workers"] == 1
+    out = tmp_path / "counts"
+    _cut_after_five(runner, monkeypatch, out)
     runner.run_full(GENERATION, "f2b-20990101", out, 1)
     summary = json.loads((out / "summary.json").read_text(encoding="utf-8"))
     assert summary["stocks_this_time"] == len(STOCKS) - 5 and summary["generation"] == GENERATION and summary["closed"]
@@ -500,6 +517,42 @@ def test_the_runner_resumes_finishes_one_step_and_draws_it(
         runner.run_full(GENERATION, "f2b-20990101", out, 1)  # a finished step is never written over
     page = Path(runner.run_charts(out)["charts"]).read_text(encoding="utf-8")
     assert page.count("<figure") >= len(charts.pick(episodes)) and "事後觀察" not in page
+
+
+def test_a_resumed_run_never_mixes_two_electronics_classifications(runner: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    done = _cut_after_five(runner, monkeypatch, tmp_path / "counts")
+    before = dict.fromkeys(STOCKS, "半導體業")
+    for industry in ("水泥工業", None):  # another side, or no longer classified
+        monkeypatch.setattr(runner.shared, "read_industries", lambda now=industry: {**before, done[2]: now})
+        with pytest.raises(steps.RedoStep, match=rf"\['{done[2]}'\].*new --run-id"):
+            runner.run_full(GENERATION, "f2b-20990101", tmp_path / "counts", 1)
+        assert not (tmp_path / "counts" / "summary.json").exists()
+    runner.run_full(GENERATION, "f2b-20990101-2", tmp_path / "counts-2", 1)  # a new run counts every stock again
+    assert json.loads((tmp_path / "counts-2" / "summary.json").read_text(encoding="utf-8"))["stocks_this_time"] == len(STOCKS)
+    monkeypatch.setattr(runner.shared, "read_industries", lambda: {**before, done[2]: "電子零組件業", "1140": "水泥工業"})
+    runner.run_full(GENERATION, "f2b-20990101", tmp_path / "counts", 1)  # the same side, or a stock not done yet: one classification still
+
+
+def test_a_control_chart_tells_its_stop_price_and_uses_the_days_the_count_used(
+    runner: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, episodes: pd.DataFrame
+) -> None:
+    control = {"code": "1101", "t0": 300, "close": 200.0, "stop_price": 120.0, "risk_share": 0.4}
+    case = charts.control_case(control, CAL)
+    assert "收盤 200.00" in case.caption and "停損線 120.00" in case.caption and "40.00%" in case.caption
+    out = tmp_path / "counts"
+    runner.run_full(GENERATION, "f2b-20990101", out, 1)
+    broken = STOCKS["1101"].copy()
+    broken.iloc[300, broken.columns.get_loc("High")] = float(broken["Low"].iloc[300]) / 2  # Quality is True, the bar is impossible
+    monkeypatch.setattr(runner, "_read", lambda code, generation: (broken if code == "1101" else STOCKS[code], {}))
+    frames: list[pd.DataFrame] = []
+
+    def render(*args: Any) -> str:
+        frames.append(args[3]("1101"))
+        return ""
+
+    monkeypatch.setattr(runner.charts, "render", render)
+    runner.run_charts(out)
+    assert frames[0][["Open", "High", "Low", "Close"]].iloc[300].isna().all() and np.isfinite(frames[0]["Close"].iloc[299])
 
 
 def test_a_run_id_no_scratch_folder_can_carry_leaves_nothing_behind(runner: Any, tmp_path: Path) -> None:
