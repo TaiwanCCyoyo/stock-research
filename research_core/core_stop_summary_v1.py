@@ -146,7 +146,7 @@ def losses(main: pd.DataFrame) -> dict[str, Any]:
 
 
 def _left(values: pd.Series, best: Mapping[str, pd.Index]) -> dict[str, dict[str, Any]]:
-    return {name: {"removed": len(gone), "mean": _mean(values.drop(gone).to_numpy(dtype=np.float64))} for name, gone in best.items()}
+    return {name: {"removed": len(gone), "mean": _mean(values.to_numpy(dtype=np.float64)[~values.index.isin(gone)])} for name, gone in best.items()}
 
 
 def few_events(common: pd.DataFrame) -> dict[str, Any]:
@@ -233,7 +233,7 @@ def summarize(table: pd.DataFrame, calendar: pd.DatetimeIndex) -> dict[str, Any]
         "without_last_sale": without_last_sale(main, common),
         "checks": checks(table, _means(common)),
         "largest_holds": [
-            {"code": r["code"], **{k: str(calendar[r[k]].date()) for k in ("t0", "entry", "exit")}, "net": (r["hold"] - 1) * 100}
+            {"code": r["code"], **{k: str(calendar[r[k]])[:10] for k in ("t0", "entry", "exit")}, "net": (r["hold"] - 1) * 100}
             for r in largest.to_dict("records")
         ],
     }

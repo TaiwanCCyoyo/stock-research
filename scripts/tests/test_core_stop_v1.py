@@ -319,12 +319,12 @@ LONG = pd.bdate_range("2010-01-04", periods=1500)
 
 def test_the_events_are_the_earlier_studys_cooled_core_days_and_know_no_future() -> None:
     first, last = trades.sample_days(LONG)
-    assert LONG[first].year == 2011 and LONG[first - 1].year == 2010 and last + 272 == len(LONG) - 1
+    assert mo.calendar_years(LONG)[first - 1 : first + 1].tolist() == [2010, 2011] and last + 272 == len(LONG) - 1
     stock = _strong(3, LONG)
     events, tally = trades.core_events("1101", stock)
     assert len(events) > 3 and tally["core_days"] >= len(events)
     close, t0 = stock["Close"], events["t0"].to_numpy()
-    average, lowest = close.rolling(240).mean(), close.shift(1).rolling(250).min()
+    average, lowest = cast(pd.Series, close.rolling(240).mean()), cast(pd.Series, close.shift(1).rolling(250).min())
     assert (close.iloc[t0] >= 1.6 * average.iloc[t0]).all() and (close.iloc[t0] >= 2.5 * lowest.iloc[t0]).all()
     assert (np.diff(t0) > 20).all() and events["close0"].tolist() == close.iloc[t0].tolist()
     daily = mo.stock_daily("1101", stock)

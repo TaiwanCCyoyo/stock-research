@@ -126,7 +126,7 @@ def run_count(generation: str, run_id: str, out: Path, workers: int) -> dict[str
     first, last = trades.sample_days(CAL)
     summary = {
         "run_id": run_id, "generation": generation, "commit": commit, "shared_data": record, "workers": workers,
-        "wall_seconds": round(time.perf_counter() - started, 1), "first_t0": str(CAL[first].date()), "last_t0": str(CAL[last].date()),
+        "wall_seconds": round(time.perf_counter() - started, 1), "first_t0": str(CAL[first])[:10], "last_t0": str(CAL[last])[:10],
         "stocks_read": len(codes), "events": len(events), "stocks_with_events": int(events["code"].nunique()),
         "events_by_year": {str(k): int(v) for k, v in events["year"].value_counts().sort_index().items()},
         **{name: sum(tally[name] for _, tally in results) for name in results[0][1]},
