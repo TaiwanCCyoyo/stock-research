@@ -16,6 +16,7 @@ exactly the per-checkout exposure this root exists to avoid.
 
 from __future__ import annotations
 
+import logging
 import os
 import subprocess
 from collections.abc import Mapping
@@ -25,6 +26,9 @@ from research_core.producer_data import ENV_FILE_NAME, REPO_ROOT, primary_checko
 from research_core.research_data_paths import checked_path
 
 ENV_KEY = "STOCK_RESEARCH_SHARED_ROOT"
+LOGGER = logging.getLogger(__name__)
+# Seconds for each attempt at listing the worktrees; only a timeout is tried again.
+WORKTREE_LIST_TIMEOUTS = (30, 60)
 
 
 class SharedRootError(ValueError):
@@ -34,16 +38,24 @@ class SharedRootError(ValueError):
 def _worktrees(primary: Path) -> list[Path]:
     """Every checkout registered with primary's Git object store, primary included."""
     environment = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
-    result = subprocess.run(
-        ["git", "-c", "core.quotePath=false", "-C", str(primary), "worktree", "list", "--porcelain", "-z"],
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        check=False,
-        env=environment,
-        timeout=30,
-        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-    )
+    command = ["git", "-c", "core.quotePath=false", "-C", str(primary), "worktree", "list", "--porcelain", "-z"]
+    for attempt, timeout in enumerate(WORKTREE_LIST_TIMEOUTS, start=1):
+        try:
+            result = subprocess.run(
+                command,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                check=False,
+                env=environment,
+                timeout=timeout,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            )
+            break
+        except subprocess.TimeoutExpired:
+            LOGGER.warning("git worktree list timed out after %ds (attempt %d of %d): %s", timeout, attempt, len(WORKTREE_LIST_TIMEOUTS), primary)
+            if attempt == len(WORKTREE_LIST_TIMEOUTS):
+                raise
     if result.returncode != 0:
         raise SharedRootError(f"cannot list worktrees of {primary}: {result.stderr.strip()}")
     return [Path(field.removeprefix("worktree ")).resolve() for field in result.stdout.split("\0") if field.startswith("worktree ")]
