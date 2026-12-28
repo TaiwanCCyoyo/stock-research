@@ -849,6 +849,15 @@
             "consumers": ["task_records"],
             "frontend": true
         },
+        "research_overview": {
+            "paths": [
+                "tasks/research-overview.json",
+                "research_core/research_overview.py",
+                "research_api/research_overview.py"
+            ],
+            "tests": ["scripts/tests/test_research_overview.py"],
+            "frontend": true
+        },
         "direction_drafts": {
             "paths": [
                 "tasks/*/direction-draft.md",
@@ -1193,6 +1202,7 @@
         "scripts/tests/test_research_measurement_v1.py",
         "scripts/tests/test_research_order_actions.py",
         "scripts/tests/test_research_order_lifecycle.py",
+        "scripts/tests/test_research_overview.py",
         "scripts/tests/test_research_reserved_capacity.py",
         "scripts/tests/test_research_share_claim_attribution.py",
         "scripts/tests/test_research_share_claim_consumers.py",
