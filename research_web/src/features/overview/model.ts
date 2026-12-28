@@ -120,6 +120,46 @@ export function withUnlisted(
     };
 }
 
+/** A task without a readable card or checked reading arrives as a placeholder. */
+export const isReadable = (card: {
+    sourceVerdict?: string;
+    reading?: { edition?: unknown };
+}) => !!card.sourceVerdict || !!card.reading?.edition;
+
+/** What the page cannot vouch for when the study cards were not all read. */
+export function recordsGap(
+    overview: Overview,
+    studies: {
+        cards:
+            | readonly ({ id: string } & Parameters<typeof isReadable>[0])[]
+            | null;
+        loading: boolean;
+        stale: boolean;
+        fallback: boolean;
+    },
+): { text: string; kind: "unchecked" | "reading" | "no_card" } | null {
+    if (studies.fallback || studies.stale)
+        return {
+            text: "這裡是總覽已整理的題目；新增的紀錄暫時無法核對。",
+            kind: "unchecked",
+        };
+    if (studies.loading)
+        return { text: "正在核對有沒有新的紀錄。", kind: "reading" };
+    const listed = new Set(overview.studies.map((study) => study.id));
+    const noCard = (studies.cards ?? []).filter(
+        (card) =>
+            /^\d{8}-/.test(card.id) &&
+            !isReadable(card) &&
+            !listed.has(card.id),
+    ).length;
+    return noCard
+        ? {
+              text: `另有 ${noCard} 個任務還沒有可讀的研究卡片，多半還在規劃，沒有列在這裡。`,
+              kind: "no_card",
+          }
+        : null;
+}
+
 export interface Filter {
     result: Result | null;
     query: string;

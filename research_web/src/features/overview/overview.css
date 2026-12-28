@@ -120,6 +120,13 @@
 .ov-versus b {
     color: var(--ink);
 }
+.ov-gap {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 14px;
+    margin-block: 14px;
+}
 .ov-tiles {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(215px, 1fr));
@@ -300,7 +307,11 @@
     color: var(--muted);
     font-size: 13px;
     white-space: nowrap;
-    transform: translateX(-50%);
+    padding-inline: 4px;
+}
+/* The two marks can sit close together, so their labels point away. */
+.ov-scale div span:first-child {
+    transform: translateX(-100%);
 }
 @media (max-width: 1000px) {
     .ov-page.is-open,

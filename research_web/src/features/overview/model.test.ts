@@ -5,6 +5,7 @@ import {
     barLayout,
     groups,
     readOverview,
+    recordsGap,
     RESULTS,
     withUnlisted,
     type Overview,
@@ -57,6 +58,32 @@ test("a study with a card but no entry is shown as not yet sorted", () => {
     assert.equal(first.name, "還沒整理");
     assert.equal(first.studies[0].result, null);
     assert.equal(withUnlisted(committed, [known]), committed);
+});
+
+test("unchecked or missing cards are said out loud, not passed off as none", () => {
+    const read = {
+        cards: [{ id: committed.studies[0].id, sourceVerdict: "failed" }],
+        loading: false,
+        stale: false,
+        fallback: false,
+    };
+    assert.equal(recordsGap(committed, read), null);
+    for (const failed of [{ stale: true }, { fallback: true, cards: null }])
+        assert.match(
+            recordsGap(committed, { ...read, ...failed })!.text,
+            /無法核對/,
+        );
+    assert.equal(
+        recordsGap(committed, { ...read, cards: null, loading: true })!.kind,
+        "reading",
+    );
+    const noCard = [...read.cards, { id: "20990101-new" }];
+    assert.match(
+        recordsGap(committed, { ...read, cards: noCard })!.text,
+        /1 個任務還沒有可讀的研究卡片/,
+    );
+    const reading = { id: "20990101-new", reading: { edition: {} } };
+    assert.equal(recordsGap(committed, { ...read, cards: [reading] }), null);
 });
 
 test("bars share one zero line and stay inside the plot", () => {

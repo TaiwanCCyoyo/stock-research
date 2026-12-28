@@ -82,12 +82,12 @@ function Ranges({ chart }: { chart: RangeChart }) {
                 <span />
                 <div>
                     <span style={{ left: at(0) }}>沒差別</span>
-                    <span style={{ left: at(chart.useful) }}>值得用</span>
+                    <span style={{ left: at(chart.useful) }}>門檻</span>
                 </div>
             </div>
             <p className="u-muted">
-                橫線是把碰巧算進去之後，可能的範圍。虛線是事前訂的門檻，多{" "}
-                {chart.useful} {chart.unit}。
+                橫線是把碰巧算進去之後，可能的範圍。虛線是事前訂的「有意義的差距」，多{" "}
+                {chart.useful} {chart.unit}；超過了也不代表可以照著買。
             </p>
         </>
     );

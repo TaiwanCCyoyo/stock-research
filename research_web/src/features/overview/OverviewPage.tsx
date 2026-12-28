@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { artifactMode } from "../../api/artifactMode";
 import { useResource } from "../../api/useResource";
 import { SkeletonCards } from "../../components/ui/primitives";
 import { withBack } from "../studies/reading";
@@ -6,7 +7,9 @@ import { useStudyCards } from "../studies/useStudyCards";
 import { StudyChart } from "./Charts";
 import {
     groups,
+    isReadable,
     readOverview,
+    recordsGap,
     RESULTS,
     resultText,
     studyDate,
@@ -25,16 +28,43 @@ const studyHref = (id: string) => `#study/${encodeURIComponent(id)}`;
 
 /** Home page: what past studies asked and found, one study open at the side. */
 export function OverviewPage({ studyId }: { studyId?: string }) {
+    return artifactMode(import.meta.env.VITE_ARTIFACT_MODE) ===
+        "public-synthetic" ? (
+        <DemoOverview />
+    ) : (
+        <SavedOverview studyId={studyId} />
+    );
+}
+
+/** The public demonstration has no real studies, so it says so and lists none. */
+function DemoOverview() {
+    return (
+        <div className="u-page">
+            <p className="u-notice ov-gap">示範資料，不是真實研究結果。</p>
+            <h1 className="u-title">研究總覽</h1>
+            <p className="u-lede">
+                示範版沒有放真實的研究，所以這裡是空的。其他頁面可以用虛構資料試操作。
+            </p>
+            <div className="u-actions ov-gap">
+                <a className="u-btn u-btn-primary" href="#studies">
+                    看示範研究卡片
+                </a>
+                <a className="u-btn" href="#markets">
+                    看市場
+                </a>
+            </div>
+        </div>
+    );
+}
+
+function SavedOverview({ studyId }: { studyId?: string }) {
     const { state, retry } = useResource("research-overview", readOverview);
-    const { cards } = useStudyCards();
+    const studies = useStudyCards();
+    const { cards } = studies;
     const overview = useMemo(
         () =>
             state.status === "loaded"
-                ? withUnlisted(
-                      state.data,
-                      // A placeholder for an unreadable record has no verdict.
-                      (cards ?? []).filter((card) => card.sourceVerdict),
-                  )
+                ? withUnlisted(state.data, (cards ?? []).filter(isReadable))
                 : null,
         [state, cards],
     );
@@ -61,6 +91,8 @@ export function OverviewPage({ studyId }: { studyId?: string }) {
         <LoadedOverview
             overview={overview}
             studyId={studyId}
+            gap={recordsGap(overview, studies)}
+            onRetry={studies.retry}
             reports={
                 new Map((cards ?? []).map((card) => [card.id, card.reportHref]))
             }
@@ -71,10 +103,14 @@ export function OverviewPage({ studyId }: { studyId?: string }) {
 function LoadedOverview({
     overview,
     studyId,
+    gap,
+    onRetry,
     reports,
 }: {
     overview: Overview;
     studyId?: string;
+    gap: ReturnType<typeof recordsGap>;
+    onRetry: () => void;
     reports: Map<string, string | null>;
 }) {
     const [filter, setFilter] = useState<Filter>({
@@ -125,6 +161,20 @@ function LoadedOverview({
                     題沒過關，
                     {count("有線索")} 題留下線索但還沒確認。
                 </p>
+                {gap &&
+                    (gap.kind === "unchecked" ? (
+                        <div className="u-notice ov-gap" role="status">
+                            {gap.text}
+                            <button className="u-btn" onClick={onRetry}>
+                                重新讀取
+                            </button>
+                            <a href="#studies">看研究卡片清單</a>
+                        </div>
+                    ) : (
+                        <p className="u-muted ov-gap" role="status">
+                            {gap.text}
+                        </p>
+                    ))}
                 <div className="ov-tools">
                     <button
                         aria-pressed={!filter.result}

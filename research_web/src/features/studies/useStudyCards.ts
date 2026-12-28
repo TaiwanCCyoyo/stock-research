@@ -111,6 +111,7 @@ export function useStudyCards() {
         hidden: studies.data ? hiddenCount(studies.data) : 0,
         partial: fallback && !history.data && !!history.error && !!cards,
         stale: studies.stale,
+        fallback,
         synthetic: history.data?.source?.mode === "public-synthetic",
         source: fallback ? history.data?.source : undefined,
         loading: !studies.data && (!fallback || history.loading),
