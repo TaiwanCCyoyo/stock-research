@@ -14,12 +14,8 @@ import { StrategyDetailPage } from "../features/strategies/StrategyDetailPage";
 import { StrategyComparePage } from "../features/strategies/StrategyComparePage";
 import { StudiesPage } from "../features/studies/StudiesPage";
 import { ComparisonPage } from "../features/condition-comparison/ComparisonPage";
-import {
-    DirectionDetailPage,
-    DirectionListPage,
-} from "../features/direction-discussion/DirectionDiscussionPage";
 import { ReportViewer } from "../features/report-library/ReportViewer";
-import { DevelopmentPreviews } from "../features/development-previews/DevelopmentPreviews";
+import { PreviewReturn } from "../features/development-previews/PreviewReturn";
 import {
     LegacyStockResolver,
     StockCoverageDetail,
@@ -53,8 +49,6 @@ const NAV: {
             "strategy",
             "compare",
             "report",
-            "directions",
-            "direction",
             "condition-comparison",
         ],
     },
@@ -232,7 +226,7 @@ export default function Studio() {
                     <span className="shell-theme-dot" />
                     主題
                 </button>
-                <DevelopmentPreviews />
+                <PreviewReturn />
             </header>
             {settings && (
                 <dialog
@@ -352,13 +346,6 @@ export default function Studio() {
                 {page === "studies" && <StudiesPage />}
                 {page === "condition-comparison" && <ComparisonPage />}
                 {page === "dataset" && <DatasetDetailPage />}
-                {page === "directions" && <DirectionListPage />}
-                {page === "direction" && route.directionId && (
-                    <DirectionDetailPage
-                        key={route.directionId}
-                        taskId={route.directionId}
-                    />
-                )}
                 {page === "overview" && (
                     <DataOverviewPage stocks={route.overviewTab === "stocks"} />
                 )}

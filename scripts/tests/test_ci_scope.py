@@ -1720,6 +1720,32 @@ def test_changed_node_consumer_test_retains_frontend_build() -> None:
     assert "opportunity" not in plan["domains"]
 
 
+@pytest.mark.parametrize("status", ["A", "M", "D", "R"])
+@pytest.mark.parametrize(
+    "path",
+    [
+        "research_core/report_reading.py",
+        "research_api/studies.py",
+        "tasks/20991231-new-study/reading.json",
+        "tasks/20991231-new-study/reading-report.md",
+    ],
+)
+def test_report_reading_changes_keep_reader_and_frontend_coverage(status: str, path: str) -> None:
+    plan = ci_scope.make_plan([(status, path)])
+    assert not plan["full"] and plan["frontend"]
+    assert "scripts/tests/test_report_reading.py" in plan["python_tests"]
+    assert "scripts/tests/test_study_cards.py" in plan["python_tests"]
+
+
+def test_report_reading_test_is_reviewed_without_reverse_domain_selection() -> None:
+    path = "scripts/tests/test_report_reading.py"
+    assert path in ci_scope.load_manifest()["reviewed_tests"]
+    plan = ci_scope.make_plan([("M", path)])
+    assert not plan["full"] and plan["frontend"]
+    assert path in plan["python_tests"]
+    assert "opportunity" not in plan["domains"]
+
+
 def test_importer_closure_retains_build_prerequisite_without_unrelated_consumers(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     sources = {
         "test_fixture.py": "def shared(): pass\n",
@@ -1754,23 +1780,6 @@ def test_prettier_uses_an_exact_node_runtime_for_reusable_hook_cache() -> None:
 
 
 DIRECTION_DRAFT_TEST = "scripts/tests/test_direction_drafts.py"
-
-
-@pytest.mark.parametrize(
-    "path",
-    [
-        "research_core/direction_discussions.py",
-        "research_api/direction_discussions.py",
-        "research_api/main.py",
-        "tasks/20991231-new-study/preview/direction-discussion.json",
-    ],
-)
-def test_direction_discussion_sources_select_the_reader_and_frontend(path: str) -> None:
-    plan = ci_scope.make_plan([("M", path)])
-    assert not plan["full"]
-    assert plan["frontend"]
-    assert "scripts/tests/test_direction_discussions.py" in plan["python_tests"]
-    assert "tests/test_research_api.py" in plan["python_tests"]
 
 
 @pytest.mark.parametrize("status", ["A", "M"])

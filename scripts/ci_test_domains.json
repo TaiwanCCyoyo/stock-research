@@ -202,6 +202,7 @@
                 "research_core/saved_research_studio.py",
                 "research_core/study_presentation.py",
                 "research_core/study_cards.py",
+                "research_core/report_reading.py",
                 "research_api/studies.py",
                 "research_core/strategy_map_capture.py",
                 "scripts/*opportunity*",
@@ -234,6 +235,7 @@
                 "scripts/tests/test_dashboard_identity.py",
                 "scripts/tests/test_study_presentation.py",
                 "scripts/tests/test_study_cards.py",
+                "scripts/tests/test_report_reading.py",
                 "tests/test_*opportunity*.py",
                 "tests/test_research_api*.py",
                 "tests/test_development_previews.py",
@@ -423,7 +425,7 @@
         "research_api_app": {
             "paths": ["research_api/main.py", "research_api/__main__.py"],
             "tests": ["scripts/tests/test_windows_viewer_launcher.py"],
-            "consumers": ["opportunity", "direction_discussions"]
+            "consumers": ["opportunity"]
         },
         "annual": {
             "paths": [
@@ -614,6 +616,17 @@
             "paths": ["research_core/study_steps_v1.py"],
             "tests": ["scripts/tests/test_study_steps_v1.py"]
         },
+        "study_kit": {
+            "paths": [
+                "research_core/kit/*.py",
+                "scripts/check_kit_core_stop.py"
+            ],
+            "tests": [
+                "scripts/tests/test_kit_compare.py",
+                "scripts/tests/test_kit_market.py",
+                "scripts/tests/test_kit_trades.py"
+            ]
+        },
         "research_registry": {
             "paths": [
                 "docs/en/research-registry.json",
@@ -699,7 +712,7 @@
                 "tasks/20261228-core-stop-net-return/detectable_difference.py"
             ],
             "tests": ["scripts/tests/test_core_stop_v1.py"],
-            "consumers": ["core_entry"]
+            "consumers": ["core_entry", "study_kit"]
         },
         "core_entry": {
             "paths": [
@@ -819,10 +832,13 @@
         "study_card_records": {
             "paths": [
                 "tasks/*/study.json",
+                "tasks/*/reading.json",
+                "tasks/*/reading-report.md",
                 "tasks/20261024-data-homes-and-scratch/study-card-v2.schema.json"
             ],
             "tests": [
                 "scripts/tests/test_study_cards.py",
+                "scripts/tests/test_report_reading.py",
                 "scripts/tests/test_study_presentation.py",
                 "tests/test_dashboard_task_index.py",
                 "tests/test_dashboard_presentation.py",
@@ -831,21 +847,6 @@
                 "scripts/tests/test_direction_drafts.py"
             ],
             "consumers": ["task_records"],
-            "frontend": true
-        },
-        "direction_discussions": {
-            "paths": [
-                "research_core/direction_discussions.py",
-                "research_api/direction_discussions.py",
-                "research_core/artifact_store.py",
-                "tasks/*/direction-draft.md",
-                "tasks/*/preview/direction-discussion.json",
-                "docs/en/direction-discussion-ui.md"
-            ],
-            "tests": [
-                "scripts/tests/test_direction_discussions.py",
-                "tests/test_research_api.py"
-            ],
             "frontend": true
         },
         "direction_drafts": {
@@ -936,7 +937,6 @@
         "scripts/tests/test_derived_features_chunk_v2.py",
         "scripts/tests/test_derived_features_selective_v1.py",
         "scripts/tests/test_desktop_launch_feedback.py",
-        "scripts/tests/test_direction_discussions.py",
         "scripts/tests/test_direction_drafts.py",
         "scripts/tests/test_entry_window_assembly_v1.py",
         "scripts/tests/test_entry_window_bootstrap_v1.py",
@@ -998,6 +998,9 @@
         "scripts/tests/test_industry_role_runner.py",
         "scripts/tests/test_institutional_flow_v1.py",
         "scripts/tests/test_json_integrity.py",
+        "scripts/tests/test_kit_compare.py",
+        "scripts/tests/test_kit_market.py",
+        "scripts/tests/test_kit_trades.py",
         "scripts/tests/test_lei_2b_followup_v1.py",
         "scripts/tests/test_lei_bottom_counts_v1.py",
         "scripts/tests/test_lei_bottom_leg_only_v1.py",
@@ -1158,6 +1161,7 @@
         "scripts/tests/test_rebuild_saved_opportunity_catalog.py",
         "scripts/tests/test_registered_jobs.py",
         "scripts/tests/test_report_preview.py",
+        "scripts/tests/test_report_reading.py",
         "scripts/tests/test_research_attempt_stress.py",
         "scripts/tests/test_research_attribution.py",
         "scripts/tests/test_research_attribution_inputs.py",

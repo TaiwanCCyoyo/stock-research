@@ -17,7 +17,7 @@ const check=(value,message)=>{if(!value)throw Error(message)};
 const selection=()=>new URLSearchParams(location.hash.split("?")[1]);
 try {
  const refreshed=location.hash.startsWith("#condition-comparison");
- if(!refreshed){await wait(()=>document.querySelector(".direction-entrance"));document.querySelector(".direction-entrance").click();}
+ if(!refreshed){await wait(()=>document.querySelector(".cc-entrance"));document.querySelector(".cc-entrance").click();}
  await wait(()=>document.querySelectorAll(".cc-card").length===5);
  check(document.querySelectorAll("tbody tr").length===8,"Lost unavailable partitions");
  check(!document.querySelector("[data-comparison-event]"),"Trace reference became case reader");
@@ -34,7 +34,7 @@ try {
    history.back();await wait(()=>selection().get("group")==="all");
    history.forward();await wait(()=>location.hash===saved);
    for(let i=0;i<2;i++){
-     document.querySelector('a[href^="#studies"]').click();await wait(()=>document.querySelector(".direction-entrance")===document.activeElement);
+     document.querySelector('a[href^="#studies"]').click();await wait(()=>document.querySelector(".cc-entrance")===document.activeElement);
      history.back();await wait(()=>location.hash===saved && document.querySelector('[data-comparison-group="both"]')?.getAttribute("aria-pressed")==="true");
    }
    check(document.querySelectorAll("tbody tr").length===8,"Return lost unavailable partitions");
