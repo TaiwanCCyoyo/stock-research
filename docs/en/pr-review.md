@@ -17,7 +17,10 @@ this observation does not authorize changing them. See [PR setup](pr-setup.md).
   whitespace, YAML, large-file, secret, encoding and Ruff checks remain enabled.
 - `scripts/ci_scope.py` selects Python tests by domain from
   `scripts/ci_test_domains.json`. New files route like modified ones, by the
-  domain that owns their location. A changed test file runs itself and every test that directly or
+  domain that owns their location. A changed Python module also runs every test that
+  imports it, directly or through other code. So a new study in `research_core/studies/`
+  and its tests need no manifest entry; list a new test only when it imports nothing
+  from this repository. A changed test file runs itself and every test that directly or
   indirectly imports it, retaining their frontend build prerequisites without
   treating the test as a source change to every domain it verifies. Study-card
   records select their reader, API and dashboard contracts plus frontend checks;

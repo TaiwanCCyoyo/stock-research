@@ -616,6 +616,10 @@
             "paths": ["research_core/study_steps_v1.py"],
             "tests": ["scripts/tests/test_study_steps_v1.py"]
         },
+        "studies": {
+            "paths": ["research_core/studies/*"],
+            "tests": []
+        },
         "study_kit": {
             "paths": [
                 "research_core/kit/*.py",
