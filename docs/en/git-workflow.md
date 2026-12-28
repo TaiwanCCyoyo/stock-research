@@ -74,14 +74,13 @@ what is known and unknown in the new change.
 Most do not: bug fixes, refactors, tooling, configuration, docs, dependencies, tests, and
 execution inside an already-authorized scope. The PR description saying _why_ is enough.
 
-A **major direction change** (a new research direction, a product direction change, overturning
-an agreed direction) is written in plain words in the PR body: what changed, why, and what was
-given up, so the owner can see what happened. Before merge Jean asks the owner (or the owner reads
-it and merges). Unsure whether it counts? Ask the owner in one sentence.
+A research direction is agreed by its author and Jean, and Jean merges it. The PR body says in
+plain words what changed, why, and what was given up, so the owner can see it at any time.
 
-Once a direction PR is merged, the study may start: the agent writes its own
-mission/preregistration (acceptance rules fixed before seeing results) and runs, with no further
-owner step.
+Ask the owner before merge only when a PR **spends money, deletes something that cannot be
+recovered, or changes the long-term direction** (owner delegation in conversation, 2026-12-21).
+Ask one plain question. After the merge the study may start, with its acceptance rules fixed
+before any result is read; see [two routes](direction-drafts.md#two-routes).
 
 **Looking back.** An implementation PR links its direction PR, so later work can be compared
 with what was originally said it would do.
