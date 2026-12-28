@@ -88,6 +88,20 @@ def test_price_reader_change_runs_the_kit_that_reads_through_it() -> None:
     assert {"scripts/tests/test_kit_market.py", "scripts/tests/test_kit_trades.py"} <= set(plan["python_tests"])
 
 
+def test_study_change_also_runs_the_check_against_borrowing() -> None:
+    assert ci_scope.load_manifest()["domains"]["studies"]["tests"] == ["scripts/tests/test_study_folders.py"]
+
+
+def test_importing_test_that_needs_the_built_pages_gets_them(two_studies: Path) -> None:
+    changes = [("M", "research_core/studies/beta/rule.py")]
+    assert not ci_scope.make_plan(changes, root=two_studies)["frontend"]
+    manifest = ci_scope.load_manifest()
+    manifest["domains"]["pages"] = {"paths": [], "tests": ["scripts/tests/test_beta.py"], "frontend": True}
+    plan = ci_scope.make_plan(changes, root=two_studies)
+    assert plan["frontend"] and not plan["full"]
+    assert plan["python_tests"] == ["scripts/tests/test_beta.py"]
+
+
 def test_borrowing_from_another_study_is_named(two_studies: Path) -> None:
     assert _borrowed(two_studies) == []
     _write(

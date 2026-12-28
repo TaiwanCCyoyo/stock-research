@@ -283,7 +283,10 @@ def make_plan(changes: list[tuple[str, str]], *, root: Path = ROOT, force_full: 
         reasons.append("Empty diff: repository and selector contracts remain checked")
     selected_domains = consumer_closure(selected_domains, manifest)
     patterns = [pattern for name in selected_domains for pattern in manifest["domains"][name]["tests"]]
-    selected = inventory if full else [path for path in inventory if matches(path, patterns) or path in changed_tests | importing_tests]
+    listed = {path for path in inventory if matches(path, patterns) or path in changed_tests}
+    # A test that only an import brought in still needs what its own domain builds first.
+    frontend = frontend or any(manifest["domains"][name].get("frontend", False) for test in importing_tests - listed for name in domain_owners(test, manifest))
+    selected = inventory if full else sorted(listed | importing_tests)
     frontend = full or frontend or any(manifest["domains"][name].get("frontend", False) for name in selected_domains)
     if not selected and not frontend:
         full = True

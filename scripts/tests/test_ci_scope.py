@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from typing import Any
 
 import pytest
 import yaml
@@ -23,6 +24,13 @@ FORWARD_V2_TESTS = {
 
 
 FORWARD_V3_TEST = "scripts/tests/test_momentum_forward_publication_v3.py"
+
+
+def import_adds_page_test(plan: dict[str, Any], listed: set[str]) -> bool:
+    """Whether a test selected only through an import belongs to a domain that needs the built pages."""
+    manifest = ci_scope.load_manifest()
+    added = set(plan["importing_tests"]) - listed
+    return any(manifest["domains"][name].get("frontend", False) for test in added for name in ci_scope.domain_owners(test, manifest))
 
 
 @pytest.mark.parametrize("status", ["A", "M"])
@@ -88,9 +96,10 @@ def test_forward_v3_upstreams_preserve_exact_existing_unions(status: str, source
     inventory = ci_scope.test_inventory(ci_scope.ROOT, manifest)
     plan = ci_scope.make_plan([(status, source)])
     expected = {test for domain in expected_domains for test in inventory if ci_scope.matches(test, manifest["domains"][domain]["tests"])}
-    assert not plan["full"] and not plan["frontend"]
+    assert not plan["full"]
     assert set(plan["domains"]) == expected_domains
     assert set(plan["python_tests"]) == expected | set(plan["importing_tests"])
+    assert plan["frontend"] == import_adds_page_test(plan, expected)
     assert {FORWARD_V3_TEST, "scripts/tests/test_momentum_forward_v1.py", *FORWARD_V2_TESTS} <= expected
 
 
@@ -273,9 +282,10 @@ def test_forward_upstreams_select_exact_consumers_and_v2_suites(status: str, sou
     plan = ci_scope.make_plan([(status, source)])
     expected_tests = {test for name in expected_domains for test in inventory if ci_scope.matches(test, manifest["domains"][name]["tests"])}
 
-    assert not plan["full"] and not plan["frontend"]
+    assert not plan["full"]
     assert set(plan["domains"]) == expected_domains
     assert set(plan["python_tests"]) == expected_tests | set(plan["importing_tests"])
+    assert plan["frontend"] == import_adds_page_test(plan, expected_tests)
     assert FORWARD_V2_TESTS | {"scripts/tests/test_momentum_forward_v1.py"} <= expected_tests
     assert "scripts/tests/test_research_ledger.py" not in expected_tests
 
@@ -438,8 +448,8 @@ def test_tenbagger_dependencies_propagate_to_exact_consumer_tests(source: str, e
     assert not plan["full"]
     assert set(plan["domains"]) == expected_domains
     assert set(plan["python_tests"]) == expected_tests | set(plan["importing_tests"])
+    assert plan["frontend"] == (source == "research_core/hhhl_variants_run.py" or import_adds_page_test(plan, expected_tests))
     assert TENBAGGER_TESTS <= expected_tests
-    assert plan["frontend"] == (source == "research_core/hhhl_variants_run.py")
 
 
 @pytest.mark.parametrize(
@@ -574,8 +584,8 @@ def test_feature_block_upstreams_select_research_data_consumers(path: str) -> No
         test for test in ci_scope.test_inventory(ci_scope.ROOT, manifest) if ci_scope.matches(test, manifest["domains"]["pattern_scan"]["tests"])
     }
     assert set(plan["python_tests"]) == expected_tests | set(plan["importing_tests"])
+    assert plan["frontend"] == import_adds_page_test(plan, expected_tests)
     assert "scripts/tests/test_pattern_scan_shared_v1.py" in plan["python_tests"]
-    assert not plan["frontend"]
     assert "scripts/tests/test_research_ledger.py" not in plan["python_tests"]
 
 
@@ -828,7 +838,7 @@ def test_unreviewed_future_test_keeps_full_inventory_fallback(tmp_path: Path, mo
 def test_ci_only_changes_select_ci_contracts_without_full_suite(changes: list[tuple[str, str]]) -> None:
     plan = ci_scope.make_plan(changes)
     assert not plan["full"]
-    assert not plan["frontend"]
+    assert plan["frontend"] == import_adds_page_test(plan, set(CI_CONTRACT_TESTS))
     assert set(CI_CONTRACT_TESTS) <= set(plan["python_tests"])
     if all(path != "scripts/tests/test_ci_scope.py" for _status, path in changes):
         assert set(plan["python_tests"]) == set(CI_CONTRACT_TESTS) | set(plan["importing_tests"])
@@ -1686,7 +1696,8 @@ def test_changed_domain_test_does_not_reverse_source_dependencies(status: str, p
 
 def test_scratch_change_selects_card_progress_consumer_without_opportunity_bucket() -> None:
     plan = ci_scope.make_plan([("M", "research_core/scratch_runs.py")])
-    assert not plan["full"] and not plan["frontend"]
+    assert not plan["full"]
+    assert plan["frontend"] == import_adds_page_test(plan, {"scripts/tests/test_study_cards.py"})
     assert "scripts/tests/test_study_cards.py" in plan["python_tests"]
     assert "opportunity" not in plan["domains"]
     assert "scripts/tests/test_opportunity_artifact_publication.py" not in plan["python_tests"]
