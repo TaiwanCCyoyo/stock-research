@@ -159,7 +159,7 @@ def test_an_event_that_no_longer_matches_is_unknown_and_keeps_its_place() -> Non
 
 def purchases(rows: list[tuple[int, int, int, float]]) -> pd.DataFrame:
     """`(hot, year, month, excess in points)`; 0050 stands still, so excess is also the net result."""
-    table = pd.DataFrame(rows, columns=["hot", "year", "month", "points"])
+    table = pd.DataFrame(rows, columns=pd.Index(["hot", "year", "month", "points"]))
     table = table.assign(code=[str(1101 + i % 61) for i in range(len(table))], t0=range(len(table)), up=table["hot"], comparable=True, industry="steel")
     return table.assign(
         month=table["year"] * 12 + table["month"],
