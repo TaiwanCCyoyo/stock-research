@@ -1,8 +1,9 @@
 # Dashboard development previews
 
-The Dashboard's **開發預覽** button lists explicitly registered development
-checkouts. Selecting a project opens its page in a separate tab. The normal
-desktop shortcut continues to use the primary checkout; it never points at a
+`python -m scripts.development_preview list` shows explicitly registered
+development checkouts, and `open` starts one and prints its page address. The
+Dashboard itself has no preview button (removed 2026-12-28); only a page running
+as a preview shows its name and **返回正式版**. The normal desktop shortcut continues to use the primary checkout; it never points at a
 temporary worktree.
 
 ## Ownership and data
@@ -33,15 +34,14 @@ python -m scripts.development_preview open --id report-editor
 python -m scripts.development_preview retire --id report-editor
 ```
 
-The `open` CLI is also available for first-use verification before the new
-Dashboard entry reaches main. A registration needs no PR number until one exists.
+A registration needs no PR number until one exists.
 Once a single-PR preview has a PR, rerun `register` with the same ID, worktree,
 title and route plus `--pr <number>`. Verify the number in `list` before handoff.
 An integrated preview has no single PR: list all linked PR numbers in its title
 and record their purpose and retirement condition in the task's delivery record.
 Do not assign the PR of an earlier task merely because its worktree was reused.
 
-Use the Dashboard button to open the registered project. A GET of the list never
+Use the `open` command to open the registered project. A GET of the list never
 starts a process. Only the explicit open action may start its standard launcher.
 The launcher uses development mode, separate loopback ports, and the same data
 configuration. It must identify the frontend and API before presenting a ready

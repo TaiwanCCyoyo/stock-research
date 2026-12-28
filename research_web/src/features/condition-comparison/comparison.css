@@ -126,3 +126,12 @@
         padding: 0.75rem;
     }
 }
+.cc-entrance {
+    display: grid;
+    gap: 6px;
+    margin: 22px 0;
+    text-decoration: none;
+}
+.cc-entrance span {
+    color: var(--muted);
+}
