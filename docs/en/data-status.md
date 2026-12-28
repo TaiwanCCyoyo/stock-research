@@ -225,6 +225,13 @@ seconds, including one `changed_during_read` retry, so on a cold cache it is
 still close to the 120-second deadline. Institutional data took 11.0 seconds.
 The first scheduled daily run on the new code is 2026-11-02.
 
+Release `d8cea06` (producer PR #25, 2026-12-28) drops that retry for SQLite
+artifacts. Their reads run in one transaction, so a backfill committing meanwhile
+leaves the numbers consistent as of the start of the read; previously two changed
+reads published the last run's official-price numbers as `stale`. Only
+`price_daily` can still report `changed_during_read`. Fields and statuses are
+unchanged.
+
 ## Security coverage and stock navigation
 
 See [the coverage contract](security-coverage.md). Saved per-security summaries are maintained separately from the metadata-only overview. Presence, historical completeness, freshness and unknown reads remain distinct. Name and industry dates label observations; frozen study entries are fixed versions. The new coverage family reports summary-cell counts through the overview, rather than pretending they are raw market rows. Legacy data links resolve to the stock list or explicit identity candidates.
