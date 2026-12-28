@@ -296,17 +296,21 @@ def _load(name: str, monkeypatch: pytest.MonkeyPatch) -> Any:
 
 def test_luck_takes_the_real_number_and_share_of_every_year(monkeypatch: pytest.MonkeyPatch) -> None:
     show = _load("what_would_show", monkeypatch)
-    year = np.repeat([0, 1], [10, 4])
-    chosen = show.hottest(np.arange(14.0), year, np.array([0.3, 0.0]))
-    assert np.flatnonzero(chosen).tolist() == [7, 8, 9]
+    year, value = np.repeat([0, 1, 2], [10, 4, 5]), np.arange(19.0)
+    state = show.split(np.random.default_rng(0), value, year, np.array([[3, 7, 0], [0, 0, 4], [1, 2, 2]]))
+    assert np.flatnonzero(state[:14] == 1).tolist() == [7, 8, 9] and (state[10:14] == -1).all()  # a year that cannot be told is not "off"
+    last = state[14:]
+    assert [int((last == s).sum()) for s in (1, 0, -1)] == [1, 2, 2] and value[14:][last == 1].min() > value[14:][last == 0].max()
 
-    def counts(on: int, off: int) -> dict[str, Any]:
+    def counts(on: int, off: int, unknown: int = 0) -> dict[str, Any]:
         years = [str(y) for y in range(2011, 2026)]
-        return {name: {"comparable_by_year": dict.fromkeys(years, n)} for name, n in (("on", on), ("off", off), ("unknown", 0))}
+        return {name: {"comparable_by_year": dict.fromkeys(years, n)} for name, n in (("on", on), ("off", off), ("unknown", unknown))}
 
-    found = show.luck_alone({"hot": counts(12, 28), "up": counts(30, 10)}, worlds=4)
+    found = show.luck_alone({"hot": counts(12, 28), "up": counts(20, 10, 10)}, worlds=4)
     assert found["comparable_trades"] == 15 * 40 and set(found["hot"]) == {"on_minus_off", "same_month"} and set(found["up"]) == {"on_minus_off"}
     assert all(low < high for low, high in found["hot"].values()) and set(found["rule_passes_with_a_true_gap_of"]) == set(show.SCENARIOS)
+    with pytest.raises(ValueError, match="not about the same trades"):
+        show.luck_alone({"hot": counts(12, 28), "up": counts(20, 10)}, worlds=1)
     with pytest.raises(ValueError, match="outside 2011 to 2025"):
         show.luck_alone({"hot": {k: {"comparable_by_year": {"2026": 1}} for k in ("on", "off", "unknown")}, "up": counts(1, 1)}, worlds=1)
 

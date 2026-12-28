@@ -21,8 +21,8 @@ years are not applied, the shares of trades are invented, and real strong stocks
 Run: ``uv run python tasks/20261228-core-entry-conditions/what_would_show.py`` (about a minute)
 
 ``--counts <summary.json of the count> --out <luck.json>`` puts the real shares in (C4 of the draft): each year has its
-real number of comparable trades and its real share of trades that meet each condition, taken from the trades whose
-industry or market is hottest that year. It reads counts only and says how far apart luck alone puts the groups.
+real numbers of comparable trades that meet each condition, do not, and cannot be told; the hottest industries and markets
+of the year meet it, and the trades that cannot be told stay out of both groups. It reads counts only and says how far apart luck alone puts the groups.
 """
 
 from __future__ import annotations
@@ -62,19 +62,23 @@ def walk(rng: np.random.Generator, vol: float, shape: tuple[int, ...]) -> Floats
     return np.cumsum(daily * rng.standard_normal(shape) - daily**2 / 2, axis=-1)
 
 
-def hottest(value: Floats, year: NDArray[np.int64], shares: Floats) -> Bools:
-    """In every year, that year's share of its trades: the ones with the highest value."""
-    chosen = np.zeros(len(value), dtype=bool)
-    for y, share in enumerate(shares):
-        rows = np.flatnonzero(year == y)
-        chosen[rows[np.argsort(value[rows])[len(rows) - round(share * len(rows)) :]]] = True
-    return chosen
+def split(rng: np.random.Generator, value: Floats, year: NDArray[np.int64], counts: NDArray[np.int64]) -> NDArray[np.int64]:
+    """1, 0 or -1 for every trade. `counts` holds each year's trades that meet the condition, do not, and cannot be told.
+
+    Which ones cannot be told has nothing to do with the value; of the others, the highest meet the condition.
+    """
+    state = np.full(len(value), -1, dtype=np.int64)
+    for y, (on, off, _) in enumerate(counts):
+        known = rng.permutation(np.flatnonzero(year == y))[: on + off]
+        known = known[np.argsort(value[known])]
+        state[known[:off]], state[known[off:]] = 0, 1
+    return state
 
 
 def world(
-    rng: np.random.Generator, own: float, theme: float, per_year: tuple[int, ...] = PER_YEAR, shares: Mapping[str, Floats] | None = None
-) -> tuple[Floats, Floats, NDArray[np.int64], NDArray[np.int64], dict[str, Bools]]:
-    """Every trade's money from the stock and from 0050, its year and month, and which trades meet each condition."""
+    rng: np.random.Generator, own: float, theme: float, per_year: tuple[int, ...] = PER_YEAR
+) -> tuple[Floats, Floats, NDArray[np.int64], NDArray[np.int64], dict[str, Bools], dict[str, Floats]]:
+    """Every trade's money from the stock and from 0050, its year and month, which trades meet each condition, and how hot each was."""
     days = PAST + len(PER_YEAR) * SESSIONS + HORIZON + 1
     grown = np.log(FUND / COST_FUND) / HORIZON * np.arange(days)
     market = walk(rng, MARKET_VOL, (days,)) + grown
@@ -105,12 +109,8 @@ def world(
     moves = market[end] - market[t0] + strong[end] - strong[t0] + industry[group, end] - industry[group, t0] + stock[group, code, end] - stock[group, code, t0]
     hold = COST_HOLD * np.exp(moves + drift)
     session, heat = t0 - PAST, past_industry[group, t0]
-    year_of = session // SESSIONS
-    if shares is None:
-        conditions = {"0050 up": level[t0] > average[t0], "industry strong": heat > 0.75, "industry very strong": heat > 1.5}
-    else:
-        conditions = {"hot": hottest(heat, year_of, shares["hot"]), "up": hottest(level[t0] / average[t0], year_of, shares["up"])}
-    return hold, fund, year_of, session // 21, conditions
+    conditions = {"0050 up": level[t0] > average[t0], "industry strong": heat > 0.75, "industry very strong": heat > 1.5}
+    return hold, fund, session // SESSIONS, session // 21, conditions, {"hot": heat, "up": level[t0] / average[t0]}
 
 
 def passes(excess: Floats, years: NDArray[np.int64]) -> bool:
@@ -136,17 +136,16 @@ def luck_alone(known: Mapping[str, Any], worlds: int = WORLDS) -> dict[str, Any]
     """`known` is the count's report. The middle nine tenths of worlds in points, the wider end of both scenarios."""
     first, last = 2011, 2010 + len(PER_YEAR)
 
-    def yearly(condition: str, name: str) -> Floats:
-        counts = known[condition][name]["comparable_by_year"]
-        if beyond := [y for y in counts if not first <= int(y) <= last]:
+    def yearly(condition: str) -> NDArray[np.int64]:
+        counts = [known[condition][name]["comparable_by_year"] for name in ("on", "off", "unknown")]
+        if beyond := sorted({y for part in counts for y in part if not first <= int(y) <= last}):
             raise ValueError(f"trades outside {first} to {last}: {beyond}")
-        return np.array([counts.get(str(y), 0) for y in range(first, last + 1)], dtype=np.float64)
+        return np.array([[part.get(str(y), 0) for part in counts] for y in range(first, last + 1)], dtype=np.int64)
 
-    per_year = tuple(int(n) for n in np.sum([yearly("hot", name) for name in ("on", "off", "unknown")], axis=0))
-    shares: dict[str, Floats] = {}
-    for condition in ("hot", "up"):
-        on, off = yearly(condition, "on"), yearly(condition, "off")
-        shares[condition] = np.divide(on, on + off, out=np.zeros(len(on)), where=on + off > 0)
+    real = {condition: yearly(condition) for condition in ("hot", "up")}
+    totals = real["hot"].sum(axis=1)
+    if (totals != real["up"].sum(axis=1)).any():
+        raise ValueError("the two conditions are not about the same trades")
     ends: dict[str, dict[str, list[tuple[float, float]]]] = {"hot": {}, "up": {}}
     passed = {}
     for label, (own, theme) in SCENARIOS.items():
@@ -154,20 +153,21 @@ def luck_alone(known: Mapping[str, Any], worlds: int = WORLDS) -> dict[str, Any]
         found: dict[tuple[str, str], list[float]] = {}
         rule: list[list[bool]] = []
         for _ in range(worlds):
-            hold, fund, year, month, conditions = world(rng, own, theme, per_year, shares)
+            hold, fund, year, month, _, value = world(rng, own, theme, tuple(int(n) for n in totals))
             excess = hold - fund
             excess += KNOWN - excess.mean()
-            for name, group in conditions.items():
-                found.setdefault((name, "on_minus_off"), []).append(float(excess[group].mean() - excess[~group].mean()))
-            group = conditions["hot"]
-            gap = same_month(excess, month, group)
+            state = {name: split(rng, value[name], year, counts) for name, counts in real.items()}
+            for name, group in state.items():
+                found.setdefault((name, "on_minus_off"), []).append(float(excess[group == 1].mean() - excess[group == 0].mean()))
+            on, told = state["hot"] == 1, state["hot"] >= 0
+            gap = same_month(excess[told], month[told], on[told])
             found.setdefault(("hot", "same_month"), []).append(gap)
-            rule.append([passes(excess[group] + true * (1 - group.mean()), year[group]) and gap + true > 0 for true in GAPS])
+            rule.append([passes(excess[on] + true * (1 - on.mean()), year[on]) and gap + true > 0 for true in GAPS])
         for (name, what), values in found.items():
             ends[name].setdefault(what, []).append((100 * float(np.quantile(values, 0.05)), 100 * float(np.quantile(values, 0.95))))
         passed[label] = {f"{100 * true:.0f} points": float(rate) for true, rate in zip(GAPS, np.mean(rule, axis=0), strict=True)}
     wide = {name: {what: [min(low for low, _ in pairs), max(high for _, high in pairs)] for what, pairs in whats.items()} for name, whats in ends.items()}
-    return {**wide, "rule_passes_with_a_true_gap_of": passed, "worlds": worlds, "comparable_trades": sum(per_year)}
+    return {**wide, "rule_passes_with_a_true_gap_of": passed, "worlds": worlds, "comparable_trades": int(totals.sum())}
 
 
 def with_real_shares(counts: Path, out: Path) -> dict[str, Any]:
@@ -194,7 +194,7 @@ def main() -> None:
         passed: dict[str, list[list[bool]]] = {}
         quantiles, yearly = [], []
         for _ in range(WORLDS):
-            hold, fund, year, month, conditions = world(rng, own, theme)
+            hold, fund, year, month, conditions, _ = world(rng, own, theme)
             quantiles.append(np.quantile(hold - 1, (0.1, 0.5, 0.9)))
             yearly.append(np.std([hold[year == y].mean() for y in range(len(PER_YEAR))]))
             excess = hold - fund
