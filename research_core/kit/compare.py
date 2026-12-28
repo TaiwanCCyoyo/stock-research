@@ -86,7 +86,8 @@ def average(rows: pd.DataFrame) -> Average:
 
 
 def same_month(picked: pd.DataFrame, others: pd.DataFrame) -> SameMonth:
-    if pd.concat([picked, others]).groupby("month")["year"].nunique().gt(1).any():
+    pairs = {(month, year) for rows in (picked, others) for month, year in zip(rows["month"], rows["year"], strict=True)}
+    if len(pairs) > len({month for month, _ in pairs}):
         raise ValueError("a month must belong to one year, such as 201503")
     shared = set(picked["month"]) & set(others["month"])
     mine, rest = (cast(pd.DataFrame, rows.loc[rows["month"].isin(sorted(shared))]) for rows in (picked, others))
