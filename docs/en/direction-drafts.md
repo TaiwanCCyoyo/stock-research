@@ -36,10 +36,9 @@ authorization, CI and branch protection, security settings, and anything irrever
   say so in ①; never fill one in.
 - `owner_purpose_confirmed` and `fake_headline_approved` hold the link to the review that agreed
   the draft. They do not claim a new owner confirmation.
-- When one of the three does apply, ask the owner one plain question. If comparing the options
-  helps, use the [interactive kit](direction-discussion-ui.md)
-  ([2026-11-02 clarification](decision-records/2026-11-02-interactive-direction-discussion.md)).
-  Clicks are not approval. Between agents, a written draft is enough.
+- When one of the three does apply, ask the owner one plain question in conversation. A draft needs
+  no interactive page
+  ([2026-12-28 decision](decision-records/2026-12-28-dashboard-is-a-research-overview.md)).
 
 ## Two routes
 

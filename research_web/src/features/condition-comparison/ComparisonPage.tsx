@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import { ComparisonDiscussionHandoff } from "./ComparisonDiscussionHandoff";
 import { ConditionComparison } from "./ConditionComparison";
 import {
     comparisonBack,
@@ -26,7 +25,7 @@ export function ComparisonEntrance({ back }: { back: string }) {
     return (
         <a
             ref={entrance}
-            className="u-card direction-entrance"
+            className="u-card cc-entrance"
             href={comparisonEntryHref(registered.value, back)}
             onClick={(event) => {
                 if (
@@ -81,13 +80,11 @@ function resolve(
 export function ComparisonPage() {
     const [hash, setHash] = useState(() => location.hash);
     const [question, setQuestion] = useState<QuestionRequest>();
-    const [handoff, setHandoff] = useState(false);
     const region = useRef<HTMLDivElement>(null);
     useEffect(() => {
         const change = () => {
             setHash(location.hash);
             setQuestion(undefined);
-            setHandoff(false);
         };
         window.addEventListener("hashchange", change);
         return () => window.removeEventListener("hashchange", change);
@@ -194,7 +191,6 @@ export function ComparisonPage() {
                             // browser has not yet delivered hashchange.
                             setHash(href);
                             setQuestion(undefined);
-                            setHandoff(false);
                         }
                     }}
                     onOpenCase={(request) => {
@@ -204,10 +200,7 @@ export function ComparisonPage() {
                             request.item.eventId,
                         );
                     }}
-                    onDiscuss={(next) => {
-                        setQuestion(next);
-                        setHandoff(false);
-                    }}
+                    onDiscuss={setQuestion}
                 />
             )}
             {question && (
@@ -222,17 +215,7 @@ export function ComparisonPage() {
                         {question.source.settingsVersion} · H
                         {question.selection.horizon}
                     </p>
-                    <p>
-                        匯出或選擇既有方向草稿的確切版本繼續討論；不會建立、批准或執行研究。
-                    </p>
-                    <button onClick={() => setHandoff(!handoff)}>
-                        {handoff
-                            ? "關閉交接（清除未匯出修改）"
-                            : "選擇同版本方向討論"}
-                    </button>
-                    {handoff && (
-                        <ComparisonDiscussionHandoff request={question} />
-                    )}
+                    <p>匯出後帶回對話討論；不會建立、批准或執行研究。</p>
                     <button onClick={exportQuestion}>
                         匯出問題與來源 JSON
                     </button>
