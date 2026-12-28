@@ -228,7 +228,9 @@ def test_money_moved_to_0050_pays_one_more_round_trip_and_waits_for_an_open() ->
     waits = pytest.approx(0.88 * ROUND_TRIP * 60 / 54 * FUND_TRIP)
     assert run(stock, frame(rising, flat=50.0, gone=(T0 + 31,)))["S02_fund"] == waits
     assert run(stock, frame(rising, flat=50.0), trades.CHECKS["fund_next_open"])["S02_fund"] == waits
-    assert run(stock, frame(rising, flat=50.0, gone=tuple(range(T0 + 31, X))))["S02_fund"] == row["S02"]  # never moved: cash
+    for last in (X, X + 1):  # never moved: cash, also when 0050 has no open on the last day either
+        assert run(stock, frame(rising, flat=50.0, gone=tuple(range(T0 + 31, last))))["S02_fund"] == row["S02"]
+    assert math.isnan(run(stock, frame(rising, flat=50.0, gone=(X,)))["S02_fund"])  # bought, and its last open is unknown
     with pytest.raises(ValueError, match="split"):
         trades.fund_opens(frame(span(T0 + 50, N - 1, 12.5), flat=50.0, gone=tuple(range(T0 + 45, T0 + 50))))
     for missing in (E1, X):
@@ -397,13 +399,13 @@ def test_a_sample_that_is_known_well_enough_gets_the_agreed_sentence_and_never_a
     text = told["headline"]["text"]
     assert text.startswith("過去買進強勢股抱滿一年，平均每筆淨報酬 +") and text.endswith("沒有判斷哪種有用。")
     assert "跌一成、跌破季線、從高點回落兩成就賣的" in text
-    assert "可比" not in told["headline"]["sample"]
+    assert "，同期 0050 是 -0.6%；" in text and "可比" not in text
     fewer = table.assign(fund=table["fund"].where(table["code"].ne("4")))  # 0050 has no quote for one of the two that doubled
     apart = report.summarize(fewer.loc[~fewer["code"].isin(["8", "9"])], CAL)
     assert apart["groups"]["hold"]["mean"] == told["groups"]["hold"]["mean"]
     same = apart["groups"]["hold"]["same_events_as_fund"]
     assert same["n"] == 6 and same["mean"] < told["groups"]["hold"]["mean"]
-    assert apart["headline"]["sample"].endswith(f"0050 只有 6 筆有報價可比，同一批抱滿一年平均 {same['mean']:+.1f}%。")
+    assert f"（0050 有報價可比的 6 筆：抱滿一年 {same['mean']:+.1f}%，同期 0050 -0.6%）；" in apart["headline"]["text"]
     assert not any(word in json.dumps(told, ensure_ascii=False) for word in ("最好", "有幫助", "候選", "p_value"))
 
 

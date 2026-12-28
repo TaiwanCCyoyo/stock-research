@@ -264,11 +264,12 @@ def headline(known: Mapping[str, Any], p1: Mapping[str, Any], early: Mapping[str
         f"價格接不起來 {rows['jump']:,}、沒結算 {rows['unsettled']:,}。"
     )
     same = p1["hold"]["same_events_as_fund"]
-    if same["n"] < rows["complete"]:  # the two averages of the sentence are then not about the same trades
-        sample += f"0050 只有 {same['n']:,} 筆有報價可比，同一批抱滿一年平均 {_signed(same['mean'])}。"
+    beside = f"，同期 0050 是 {fund}"
+    if same["n"] < rows["complete"]:  # the two averages would not be about the same trades
+        beside = f"（0050 有報價可比的 {same['n']:,} 筆：抱滿一年 {_signed(same['mean'])}，同期 0050 {fund}）"
     if known["not_known"]["within_limit"]:
         text = (
-            f"過去買進強勢股抱滿一年，平均每筆淨報酬 {hold}，同期 0050 是 {fund}；{names}就賣的，各是 {stops}"
+            f"過去買進強勢股抱滿一年，平均每筆淨報酬 {hold}{beside}；{names}就賣的，各是 {stops}"
             f"（次要：一年內翻倍的，各有 {'、'.join(_share(early[stop]) for stop in STOPS)} 在翻倍前被賣掉）。這是過去的描述，沒有判斷哪種有用。"
         )
     else:

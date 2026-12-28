@@ -295,10 +295,12 @@ def evaluate(p: Prices, t0: int, rules: Rules = MAIN) -> dict[str, Any]:
 
 def _moved(p: Prices, cash: float, start: int, exit_: int | None, fund_ok: bool, slippage: float) -> float:
     """The sale's money after 0050 from the first usable open of `start` on until the hold's last sale."""
-    if exit_ is None or not fund_ok:
+    if exit_ is None:
         return math.nan
     switch = _first(p.fund_valid, start, exit_ - 1)
-    return cash if switch is None else cash * growth(float(p.fund_open[switch]), float(p.fund_open[exit_]), slippage, FUND_TAX)
+    if switch is None:
+        return cash  # 0050 was never bought, so its open on the last day does not matter
+    return cash * growth(float(p.fund_open[switch]), float(p.fund_open[exit_]), slippage, FUND_TAX) if fund_ok else math.nan
 
 
 # --- the table of one stock --------------------------------------------------------------------------------------------------
