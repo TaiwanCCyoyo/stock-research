@@ -17,7 +17,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from research_core.kit.market import Bools, Prices, prices
+from research_core.kit.market import Bools, Prices, level_changes, prices
 
 FEE, TAX, FUND_TAX = 0.001425, 0.003, 0.001
 SLIPPAGE = 0.001  # each way
@@ -34,9 +34,9 @@ def growth(bought: float, sold: float, tax: float = TAX, slippage: float = SLIPP
 
 
 def fund_prices(reference: pd.DataFrame) -> Prices:
-    """0050's prices. It split in June 2025 behind five sessions without a quote, so its level is checked."""
+    """0050's prices. It split in June 2025 behind five sessions without a quote, so its closes are checked; a flag alone is none."""
     fund = prices(reference)
-    if fund.jumps.any():
+    if level_changes(fund.close).any():
         raise ValueError("0050 changes its price level: the split is not in these prices")
     return fund
 

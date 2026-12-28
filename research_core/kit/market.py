@@ -94,11 +94,15 @@ def prices(reference: pd.DataFrame) -> Prices:
         usable &= (low <= opened + slack) & (opened <= high + slack) & (low <= close + slack) & (close <= high + slack) & (low <= high)
     valid = usable & reference["Quality"].eq(True).fillna(False).to_numpy(dtype=bool)
     opened, high, low, close = (np.where(valid, values, np.nan) for values in (opened, high, low, close))
-    before = pd.Series(close).ffill().shift(1).to_numpy(dtype=np.float64)  # over any gap: a gap may hide the change
-    jumps = np.abs(np.nan_to_num(close / before - 1)) >= JUMP
-    jumps |= np.fromiter((_unexplained(reason) for reason in reference["quality_reason"]), dtype=np.bool_, count=len(reference))
+    jumps = level_changes(close) | np.fromiter((_unexplained(reason) for reason in reference["quality_reason"]), dtype=np.bool_, count=len(reference))
     with np.errstate(invalid="ignore"):
         return Prices(opened, high, low, close, valid, valid & (high > low), jumps)
+
+
+def level_changes(close: Floats) -> Bools:
+    """Closes too far from the valid close before them, over any gap: a gap may hide the change."""
+    before = pd.Series(close).ffill().shift(1).to_numpy(dtype=np.float64)
+    return np.asarray(np.abs(np.nan_to_num(close / before - 1)) >= JUMP)
 
 
 def _unexplained(reason: object) -> bool:

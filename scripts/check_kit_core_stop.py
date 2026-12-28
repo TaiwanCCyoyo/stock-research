@@ -1,10 +1,11 @@
 """Do the shared trades give the CORE stop study's own rows? Reads only results that study has already published.
 
-    uv run python -m scripts.check_kit_core_stop --trades <folder with trades.parquet> --workers 4
+    uv run python -m scripts.check_kit_core_stop --trades <the study's trades-core-20261228 folder> --workers 4
 
-Same generation, same events, same stocks: every purchase day, sale day, state and amount of the saved table is compared
-with `research_core.kit.trades`, then the averages with the published summary. Writes nothing. When the generation is
-gone the read stops with an error: that is the end of this check, not a reason to use newer prices.
+Only the published run is accepted: its run, generation, cutoff, and its 5,503 events once each. Every purchase day,
+sale day, state and amount of the saved table is compared with `research_core.kit.trades`, then the averages with the
+published summary. Writes nothing. When the generation is gone the read stops with an error: that is the end of this
+check, not a reason to use newer prices.
 """
 
 from __future__ import annotations
@@ -12,6 +13,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from collections.abc import Mapping
 from functools import partial
 from pathlib import Path
 from typing import Any
@@ -19,12 +21,14 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from research_core import study_steps_v1 as steps
+from research_core.core_stop_study_v1 import STUDY
 from research_core.kit import market, trades
 from research_core.live_producer import assert_producer_idle
 from research_core.run_receipt import REPO_ROOT
 from research_core.study_counting_v1 import run_in_chunks
 
-RESULTS = REPO_ROOT / "tasks/20261228-core-stop-net-return/results/summary.json"
+RESULTS = REPO_ROOT / "tasks/20261228-core-stop-net-return/results"
 # the study calls a finished purchase `undecided` when one of its stops cannot be told; the kit has no stops
 SAME_STATUS = {"undecided": trades.COMPLETE}
 
@@ -41,16 +45,27 @@ def differences(saved: pd.DataFrame, found: pd.DataFrame) -> dict[str, int]:
     return {"keys": 0, **text, **whole, **money}
 
 
+def saved_trades(folder: Path, published: Mapping[str, Any], known: Mapping[str, Any]) -> pd.DataFrame:
+    """The main-rule rows of the published run, all of them; its own step record is checked by `study_steps_v1`."""
+    step = steps.read_steps(STUDY, {steps.LABELS: folder})[steps.LABELS]
+    if differs := [key for key in steps.SAME if not step.about[key] == published[key] == known[key]]:
+        raise SystemExit(f"{folder} is not the published run: {differs} differ")
+    table = step.table("trades")
+    saved = table.loc[table["rules"].eq("main"), ["code", "t0", "status", "entry", "exit", "hold", "fund"]]
+    if (len(saved), len(set(saved["code"]))) != (known["events"], known["stocks"]) or saved.duplicated(["code", "t0"]).any():
+        raise SystemExit(f"{folder} does not hold the {known['events']} published events once each")
+    return saved
+
+
 def _again(generation: str, fund: market.Prices, job: tuple[str, tuple[int, ...]]) -> pd.DataFrame:
     code, days = job
     return trades.trade_stock(code, market.read_stock(code, generation, market.calendar())[0], fund, days)
 
 
 def compare(folder: Path, workers: int) -> dict[str, Any]:
-    published = json.loads(RESULTS.read_text(encoding="utf-8"))
+    published = json.loads((RESULTS / "summary.json").read_text(encoding="utf-8"))
     generation = str(published["generation"])
-    table = pd.read_parquet(folder / "trades.parquet")
-    saved = table.loc[table["rules"].eq("main"), ["code", "t0", "status", "entry", "exit", "hold", "fund"]]
+    saved = saved_trades(folder, published, json.loads((RESULTS / "known.json").read_text(encoding="utf-8")))
     fund = trades.fund_prices(market.read_stock(market.FUND, generation, market.calendar())[0])
     jobs = [(str(code), tuple(int(day) for day in part["t0"])) for code, part in saved.groupby("code")]
     found = pd.concat(run_in_chunks(partial(_again, generation, fund), jobs, workers, idle=assert_producer_idle), ignore_index=True)
