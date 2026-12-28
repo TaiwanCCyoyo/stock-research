@@ -130,9 +130,13 @@ function LoadedOverview({
         const target = open?.id ?? lastOpen.current;
         lastOpen.current = open?.id;
         if (!target) return;
-        list.current
-            ?.querySelector(`[data-study="${CSS.escape(target)}"]`)
-            ?.scrollIntoView({ block: "nearest" });
+        const tile = list.current?.querySelector(
+            `[data-study="${CSS.escape(target)}"]`,
+        );
+        // On a narrow screen the open study replaces the list: start at its top.
+        if (tile?.getClientRects().length)
+            tile.scrollIntoView({ block: "nearest" });
+        else if (open?.id) window.scrollTo(0, 0);
     }, [open?.id]);
     useEffect(() => {
         if (!open) return;
