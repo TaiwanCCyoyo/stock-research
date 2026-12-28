@@ -11,6 +11,8 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
+import yaml
+
 from research_core.artifact_store import read_json, safe_path
 
 LOGGER = logging.getLogger(__name__)
@@ -20,6 +22,7 @@ REVISION_RE = re.compile(r"^[a-fA-F0-9]{40}$")
 QUESTION_REFERENCE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*#Q[1-9][0-9]*$")
 CHOICE_ID_RE = re.compile(r"^C[1-9][0-9]*$")
 OPTION_ID_RE = re.compile(r"^[a-z][a-z0-9-]*$")
+FRONT_MATTER_RE = re.compile(r"\A\ufeff?---[ \t]*\r?\n(.*?)\r?\n---[ \t]*(?:\r?\n|\Z)", re.DOTALL)
 BRANCH_IDS = {"supports", "does-not-support", "unclear"}
 MAX_DRAFT_BYTES = 256 * 1024
 MAX_MODEL_BYTES = 256 * 1024
@@ -43,6 +46,19 @@ class _UnsafeArtifact(ValueError):
 
 def _nonempty_text(value: object) -> bool:
     return isinstance(value, str) and bool(value.strip())
+
+
+def _draft_title(markdown: str | None) -> str | None:
+    """The `title` a draft declares in its own front matter, on one line; None when it has none."""
+    match = FRONT_MATTER_RE.match(markdown or "")
+    if match is None:
+        return None
+    try:
+        front = yaml.safe_load(match.group(1))
+    except yaml.YAMLError:
+        return None
+    title = front.get("title") if isinstance(front, dict) else None
+    return " ".join(title.split()) if isinstance(title, str) and title.strip() else None
 
 
 def _unique_strings(values: list[Any]) -> bool:
@@ -321,7 +337,7 @@ class DirectionDiscussionReader:
                 except (OSError, ValueError, _UnsafeArtifact):
                     continue
             item = {key: detail[key] for key in ("taskId", "status", "revision", "message")}
-            item["title"] = detail["model"]["ownerPurpose"] if detail["model"] is not None else "方向草稿"
+            item["title"] = detail["model"]["ownerPurpose"] if detail["model"] is not None else _draft_title(detail["draftMarkdown"]) or "方向草稿"
             items.append(item)
         return sorted(items, key=lambda item: item["taskId"])
 
