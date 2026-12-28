@@ -698,7 +698,17 @@
                 "tasks/20261228-core-stop-net-return/run.py",
                 "tasks/20261228-core-stop-net-return/detectable_difference.py"
             ],
-            "tests": ["scripts/tests/test_core_stop_v1.py"]
+            "tests": ["scripts/tests/test_core_stop_v1.py"],
+            "consumers": ["core_entry"]
+        },
+        "core_entry": {
+            "paths": [
+                "research_core/core_entry_conditions_v1.py",
+                "research_core/core_entry_summary_v1.py",
+                "tasks/20261228-core-entry-conditions/run.py",
+                "tasks/20261228-core-entry-conditions/what_would_show.py"
+            ],
+            "tests": ["scripts/tests/test_core_entry_v1.py"]
         },
         "lp_support": {
             "paths": [
@@ -916,6 +926,7 @@
         "scripts/tests/test_close_review_source_modules.py",
         "scripts/tests/test_closeout_web_report.py",
         "scripts/tests/test_commit_hook_entrypoint.py",
+        "scripts/tests/test_core_entry_v1.py",
         "scripts/tests/test_core_stop_v1.py",
         "scripts/tests/test_correct_hhhl_v4_noise_first.py",
         "scripts/tests/test_daily_conditions_v1.py",
