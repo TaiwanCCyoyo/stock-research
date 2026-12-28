@@ -84,6 +84,8 @@ StockProject/analytics/lab_report.md
 # already back in.
 tasks/*
 !tasks/*/
+# One line of plain answer per study, read by the dashboard and in conversation.
+!tasks/research-overview.json
 tasks/*/**
 !tasks/*/*.md
 !tasks/*/*.py
