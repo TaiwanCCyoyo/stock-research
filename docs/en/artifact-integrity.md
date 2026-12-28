@@ -44,6 +44,10 @@ new work.
 
 ### Steps of one study (count first, read outcomes later)
 
+This is for confirming a frozen version on data nobody has read. A study whose whole outcome
+window has already been read takes [the short route](direction-drafts.md#two-routes) and needs
+none of these steps.
+
 For a study that counts before it reads outcomes and compares fixed sides whose rows the
 counts already know, `research_core/study_steps_v1.py` and a runbook from
 [the template](templates/study-runbook.md) do the steps. Another design keeps the same guards

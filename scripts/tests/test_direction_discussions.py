@@ -190,6 +190,40 @@ def test_matching_committed_model_is_ready_and_listing_is_sorted(tmp_path: Path,
     assert listing.json()["items"][1]["title"] == model["ownerPurpose"]
 
 
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ('---\nschema: direction-draft.v1\ntitle: "均線糾結後，照著買有沒有贏？"\n---\n\n# 內文\n', "均線糾結後，照著買有沒有贏？"),
+        ("---\r\ntitle: 停損會不會太早賣？\r\n---\r\n內文\r\n", "停損會不會太早賣？"),
+        ('---\ntitle: "第一行\n    第二行"\n---\n內文\n', "第一行 第二行"),
+        ("---\nschema: direction-draft.v1\n---\n內文\n", "方向草稿"),
+        ("---\ntitle: 2026\n---\n內文\n", "方向草稿"),
+        ("---\ntitle: [壞掉的\n---\n內文\n", "方向草稿"),
+        ("---\ntitle: 沒有結尾的開頭\n內文\n", "方向草稿"),
+        ("內文\n---\ntitle: 不在開頭\n---\n", "方向草稿"),
+    ],
+)
+def test_listing_uses_the_title_the_draft_declares(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, text: str, expected: str) -> None:
+    repo, task, _ = make_repo(tmp_path)
+    (task / "direction-draft.md").write_bytes(text.encode("utf-8"))
+
+    listing = api_client(repo, monkeypatch).get("/direction-drafts").json()
+
+    assert listing["items"][0]["title"] == expected
+    assert listing["items"][0]["status"] == "draft-only"
+
+
+def test_mismatched_model_never_supplies_the_title(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    repo, task, revision = make_repo(tmp_path)
+    write_model(task, valid_model(revision=revision))
+    (task / "direction-draft.md").write_text("---\ntitle: 草稿自己的標題\n---\n改過的內文\n", encoding="utf-8", newline="\n")
+
+    item = api_client(repo, monkeypatch).get("/direction-drafts").json()["items"][0]
+
+    assert item["status"] == "unavailable"
+    assert item["title"] == "草稿自己的標題"
+
+
 def test_dirty_draft_mismatch_hides_model_but_keeps_safe_raw_draft(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     repo, task, revision = make_repo(tmp_path)
     write_model(task, valid_model(revision=revision))

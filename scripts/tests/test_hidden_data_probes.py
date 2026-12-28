@@ -3,6 +3,7 @@ from __future__ import annotations
 import subprocess
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Any
 
 import pytest
 
@@ -39,6 +40,25 @@ def test_shared_worktree_probe_is_hidden_and_keeps_parsing(monkeypatch: pytest.M
     assert isinstance(environment, dict)
     assert environment["VISIBLE_SETTING"] == "kept"
     assert "GIT_DIR" not in environment
+
+
+@pytest.mark.parametrize("timeouts", [1, 2])
+def test_shared_worktree_probe_retries_one_timeout_with_a_longer_limit(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, timeouts: int) -> None:
+    limits: list[float] = []
+
+    def fake_run(command: list[str], **kwargs: Any) -> SimpleNamespace:
+        limits.append(kwargs["timeout"])
+        if len(limits) <= timeouts:
+            raise subprocess.TimeoutExpired(command, kwargs["timeout"])
+        return SimpleNamespace(returncode=0, stdout=f"worktree {tmp_path}\0", stderr="")
+
+    monkeypatch.setattr(shared_data.subprocess, "run", fake_run)
+    if timeouts == 1:
+        assert shared_data._worktrees(tmp_path) == [tmp_path.resolve()]
+    else:  # still fails closed: an unlisted worktree is never treated as "no overlap"
+        with pytest.raises(subprocess.TimeoutExpired):
+            shared_data._worktrees(tmp_path)
+    assert limits == [30, 60]
 
 
 @pytest.mark.parametrize("flag_present", [True, False])
