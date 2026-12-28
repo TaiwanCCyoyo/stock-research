@@ -1,12 +1,15 @@
-"""How small a "stop minus hold" gap could the CORE stop study see? Invented prices only.
+"""Rough scale of the "stop minus hold" gap the CORE stop study could see. Invented prices only.
 
-Nothing here reads market data. Every price path is made up and has no built-in edge: whatever a stop
-does, its expected gap against holding is about zero. Paths share one market series, may share one of a few
-themes, and add their own noise. Each world has 15 years of 350 events (about the 5,282 cooled CORE events
-with a known one-year outcome that an earlier study published). The spread of the average gap across many
-worlds says how large a true gap must be to be found 80% of the time at the first Holm step for three tests.
+Nothing here reads market data. Every invented price is a martingale: its daily shocks are normal or a mix of
+two normals, so the expected change can be removed exactly. A stop that leaves the money in cash therefore has
+no expected gain or loss against holding. Moving the money to the market fund costs one more round trip, so
+that version is expected to lose a little even though no stop has any skill.
 
-Two uses of the money after a stop are compared: idle cash, and the market until the common settlement day.
+Paths share one market series, may share one of a few themes, and add their own noise. Each world has 15 years
+of 350 events, the order of magnitude of the 5,282 cooled CORE events an earlier study published. The spread of
+the average gap over 60 worlds is turned into a planning number: the true gap a normal approximation would find
+80% of the time at the first Holm step for three tests. It is a scale for planning. It is not the tested power
+of any interval or test, and says nothing about how often a resampling method raises a false alarm.
 
 Run: ``uv run python tasks/20261228-core-stop-net-return/detectable_difference.py``
 """
@@ -23,6 +26,7 @@ HORIZON = 252  # closes 1..252 are watched; everything still held is sold on day
 HISTORY = 59  # closes before day 0 that the 60-day average needs
 WORLDS = 60
 MARKET_VOL = 0.18
+CALM_SHARE, CALM, ROUGH = 0.9, 0.75, float(np.sqrt((1 - 0.9 * 0.75**2) / 0.1))  # daily market volatility multiples
 THEMES = 6
 FEE, SLIPPAGE, STOCK_TAX, FUND_TAX = 0.001425, 0.001, 0.003, 0.001
 TESTS, ALPHA, POWER = 3, 0.05, 0.80
@@ -43,9 +47,15 @@ def kept(tax: float) -> float:
     return (1 - SLIPPAGE) * (1 - FEE - tax) / ((1 + SLIPPAGE) * (1 + FEE))
 
 
-def prices(log_returns: Floats, yearly_variance: float) -> Floats:
-    """Cumulative prices from 1.0 whose expected change is about zero."""
-    paths = np.exp(np.cumsum(log_returns - yearly_variance / 2 / SESSIONS, axis=1))
+def log_growth(exposure: float) -> float:
+    """Exact daily log expected growth of ``exp(exposure * market shock)``, to be taken out of the path."""
+    variance = (exposure * MARKET_VOL) ** 2 / SESSIONS
+    return float(np.log(CALM_SHARE * np.exp(CALM**2 * variance / 2) + (1 - CALM_SHARE) * np.exp(ROUGH**2 * variance / 2)))
+
+
+def prices(log_returns: Floats, daily_growth: float) -> Floats:
+    """Cumulative prices from 1.0 with no expected change."""
+    paths = np.exp(np.cumsum(log_returns - daily_growth, axis=1))
     return np.concatenate((np.ones((len(paths), 1)), paths), axis=1)
 
 
@@ -53,13 +63,13 @@ def world(rng: np.random.Generator, own: float, beta: float, theme: float) -> di
     """For each stop and use of the money: average gap, spread of single gaps, share of events the stop sold early."""
     n, days = YEARS * PER_YEAR, YEARS * SESSIONS + HORIZON + 1
     daily = 1 / np.sqrt(SESSIONS)
-    market = MARKET_VOL * daily * rng.standard_t(5, days) * np.sqrt(3 / 5)
+    market = MARKET_VOL * daily * rng.standard_normal(days) * np.where(rng.random(days) < CALM_SHARE, CALM, ROUGH)
     themes = theme * daily * rng.standard_normal((THEMES, days))
     start = np.repeat(np.arange(YEARS), PER_YEAR) * SESSIONS + rng.integers(0, SESSIONS, n)
     window = start[:, None] + np.arange(HORIZON + 1)
     shared = beta * market[window] + themes[rng.integers(0, THEMES, n)[:, None], window]
-    stock = prices(shared + own * daily * rng.standard_normal(window.shape), (beta * MARKET_VOL) ** 2 + theme**2 + own**2)
-    fund = prices(market[window], MARKET_VOL**2)
+    stock = prices(shared + own * daily * rng.standard_normal(window.shape), log_growth(beta) + (theme**2 + own**2) / 2 / SESSIONS)
+    fund = prices(market[window], log_growth(1.0))
 
     rising = np.exp(np.linspace(-0.5, 0, HISTORY + 1))[:-1]  # a stock that has already run up
     total = np.cumsum(np.concatenate((np.zeros((n, 1)), np.tile(rising, (n, 1)), stock), axis=1), axis=1)
@@ -93,7 +103,7 @@ def main() -> None:
             error = means.std(ddof=1)
             inflation = (error / (spreads.mean() / np.sqrt(YEARS * PER_YEAR))) ** 2
             print(
-                f"  {name}: smallest gap {100 * z * error:4.1f} points, average {100 * means.mean():+.1f}, "
+                f"  {name}: planning gap {100 * z * error:4.1f} points, average {100 * means.mean():+.1f}, "
                 f"single-event spread {100 * spreads.mean():.0f}, variance inflation {inflation:.0f}, sold early {early.mean():.0%}"
             )
 
