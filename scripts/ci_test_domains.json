@@ -674,7 +674,7 @@
                 "scripts/tests/test_lei_bottom_leg_only_v1.py",
                 "scripts/tests/test_lei_bottom_wp2_v1.py"
             ],
-            "consumers": ["lp_support", "lei_2b_followup"]
+            "consumers": ["lp_support", "lei_2b_followup", "core_stop"]
         },
         "lei_2b_followup": {
             "paths": [
@@ -689,6 +689,16 @@
                 "tasks/20261228-lei-source-reread/detectable_difference.py"
             ],
             "tests": ["scripts/tests/test_lei_2b_followup_v1.py"]
+        },
+        "core_stop": {
+            "paths": [
+                "research_core/core_stop_trades_v1.py",
+                "research_core/core_stop_summary_v1.py",
+                "research_core/core_stop_study_v1.py",
+                "tasks/20261228-core-stop-net-return/run.py",
+                "tasks/20261228-core-stop-net-return/detectable_difference.py"
+            ],
+            "tests": ["scripts/tests/test_core_stop_v1.py"]
         },
         "lp_support": {
             "paths": [
@@ -906,6 +916,7 @@
         "scripts/tests/test_close_review_source_modules.py",
         "scripts/tests/test_closeout_web_report.py",
         "scripts/tests/test_commit_hook_entrypoint.py",
+        "scripts/tests/test_core_stop_v1.py",
         "scripts/tests/test_correct_hhhl_v4_noise_first.py",
         "scripts/tests/test_daily_conditions_v1.py",
         "scripts/tests/test_dashboard_identity.py",

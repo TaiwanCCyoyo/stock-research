@@ -11,11 +11,15 @@ the average gap over 60 worlds is turned into a planning number: the true gap a 
 80% of the time at the first Holm step for three tests. It is a scale for planning. It is not the tested power
 of any interval or test, and says nothing about how often a resampling method raises a false alarm.
 
-Run: ``uv run python tasks/20261228-core-stop-net-return/detectable_difference.py``
+``--interval`` answers that last question for the one interval the direction draft allows: draw whole years again,
+95% of the draws. It prints how often such an interval holds the true average of the same invented worlds.
+
+Run: ``uv run python tasks/20261228-core-stop-net-return/detectable_difference.py [--interval]``
 """
 
 from __future__ import annotations
 
+import argparse
 from statistics import NormalDist
 
 import numpy as np
@@ -59,8 +63,8 @@ def prices(log_returns: Floats, daily_growth: float) -> Floats:
     return np.concatenate((np.ones((len(paths), 1)), paths), axis=1)
 
 
-def world(rng: np.random.Generator, own: float, beta: float, theme: float) -> dict[str, tuple[float, float, float]]:
-    """For each stop and use of the money: average gap, spread of single gaps, share of events the stop sold early."""
+def trades(rng: np.random.Generator, own: float, beta: float, theme: float) -> tuple[NDArray[np.int64], Floats, dict[str, tuple[Floats, NDArray[np.bool_]]]]:
+    """One invented world: the start session of every event, its money after holding, and per stop its gap to that and whether it sold early."""
     n, days = YEARS * PER_YEAR, YEARS * SESSIONS + HORIZON + 1
     daily = 1 / np.sqrt(SESSIONS)
     market = MARKET_VOL * daily * rng.standard_normal(days) * np.where(rng.random(days) < CALM_SHARE, CALM, ROUGH)
@@ -78,7 +82,7 @@ def world(rng: np.random.Generator, own: float, beta: float, theme: float) -> di
 
     row, last, entry = np.arange(n), HORIZON + 1, stock[:, 1]
     hold = kept(STOCK_TAX) * stock[:, last] / entry
-    found: dict[str, tuple[float, float, float]] = {}
+    found: dict[str, tuple[Floats, NDArray[np.bool_]]] = {}
     for name, signal in signals.items():
         watched = signal[:, 1:last]
         leave = np.where(watched.any(axis=1), watched.argmax(axis=1) + 2, last)  # sold one day after the signal
@@ -86,12 +90,38 @@ def world(rng: np.random.Generator, own: float, beta: float, theme: float) -> di
         cash = kept(STOCK_TAX) * stock[row, leave] / entry
         moved = np.where(early, cash * kept(FUND_TAX) * fund[row, last] / fund[row, leave], cash)
         for use, money in (("cash", cash), ("fund", moved)):
-            gap = money - hold
-            found[f"{name} {use}"] = (float(gap.mean()), float(gap.std()), float(early.mean()))
-    return found
+            found[f"{name} {use}"] = (money - hold, early)
+    return start, hold, found
+
+
+def world(rng: np.random.Generator, own: float, beta: float, theme: float) -> dict[str, tuple[float, float, float]]:
+    """For each stop and use of the money: average gap, spread of single gaps, share of events the stop sold early."""
+    _, _, found = trades(rng, own, beta, theme)
+    return {name: (float(gap.mean()), float(gap.std()), float(early.mean())) for name, (gap, early) in found.items()}
+
+
+def interval_coverage(worlds: int = 300, rounds: int = 1000) -> None:
+    """How often "draw whole years again" holds the true average, which is known here: no price is expected to change."""
+    for label, (own, beta, theme) in SCENARIOS.items():
+        rng = np.random.default_rng(SEED)
+        held: dict[str, int] = {}
+        for _ in range(worlds):
+            start, hold, found = trades(rng, own, beta, theme)
+            columns = {"hold": hold - kept(STOCK_TAX), **{name: gap for name, (gap, _) in found.items() if name.endswith("cash")}}  # true average 0
+            years, drawn = start // SESSIONS, rng.integers(0, YEARS, (rounds, YEARS))
+            size = np.bincount(years, minlength=YEARS)[drawn].sum(axis=1)
+            for name, values in columns.items():
+                low, high = np.quantile(np.bincount(years, weights=values, minlength=YEARS)[drawn].sum(axis=1) / size, (0.025, 0.975))
+                held[name] = held.get(name, 0) + int(low <= 0 <= high)
+        print(f"{label}: " + ", ".join(f"{name} {count / worlds:.0%}" for name, count in held.items()))
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--interval", action="store_true", help="coverage of the whole-year resampling interval instead of the planning gaps")
+    if parser.parse_args().interval:
+        interval_coverage()
+        return
     normal = NormalDist()
     z = normal.inv_cdf(1 - ALPHA / TESTS / 2) + normal.inv_cdf(POWER)
     rng = np.random.default_rng(SEED)
