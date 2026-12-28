@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
 
-export type DirectionResource<T> =
+export type Resource<T> =
     | { status: "loading" }
     | { status: "error"; message: string }
     | { status: "loaded"; data: T };
 
-export function useDirectionResource<T>(
+export function useResource<T>(
     requestKey: string,
     load: (signal: AbortSignal) => Promise<T>,
 ) {
@@ -13,7 +13,7 @@ export function useDirectionResource<T>(
     const [stored, setStored] = useState<{
         requestKey: string;
         attempt: number;
-        state: DirectionResource<T>;
+        state: Resource<T>;
     } | null>(null);
     useEffect(() => {
         const controller = new AbortController();
@@ -38,7 +38,7 @@ export function useDirectionResource<T>(
                             message:
                                 error instanceof Error
                                     ? error.message
-                                    : "方向草稿暫時無法讀取。",
+                                    : "資料暫時無法讀取。",
                         },
                     });
             });
@@ -48,7 +48,7 @@ export function useDirectionResource<T>(
         };
     }, [requestKey, attempt, load]);
     // A prop/retry change hides the old view immediately, before effect cleanup runs.
-    const state: DirectionResource<T> =
+    const state: Resource<T> =
         stored?.requestKey === requestKey && stored.attempt === attempt
             ? stored.state
             : { status: "loading" };

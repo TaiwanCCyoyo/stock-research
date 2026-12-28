@@ -7,7 +7,6 @@ import { filterStudies, groupByMonth, type StudyFilter } from "./model";
 import { StudiesRefreshNotice } from "./StudiesRefreshNotice";
 import { StudyCardView } from "./StudyCardView";
 import { useStudyCards } from "./useStudyCards";
-import { DirectionEntrance } from "../direction-discussion/DirectionDiscussionPage";
 import { ComparisonEntrance } from "../condition-comparison/ComparisonPage";
 import { comparisonRequestsSourceFocus } from "../condition-comparison/journey";
 import "./studies.css";
@@ -288,7 +287,6 @@ export function StudiesPage() {
             )}
             <section className="st-research-tools" aria-label="研究規劃與工具">
                 <h2>研究規劃與工具</h2>
-                <DirectionEntrance />
                 <ComparisonEntrance back={currentStudyHash() || "#studies"} />
             </section>
         </div>
