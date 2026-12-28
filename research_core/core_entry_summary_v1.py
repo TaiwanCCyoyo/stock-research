@@ -117,7 +117,7 @@ def judge(known: Mapping[str, Any], on: Mapping[str, Any], month_gap: float | No
 
 def _against_fund(item: Mapping[str, Any]) -> str:
     value = item.get("excess_mean")
-    return "沒有數字" if value is None else f"{'多' if value > 0 else '少'} {abs(value):.1f} 個百分點"
+    return "算不出來" if value is None else f"{'多' if value > 0 else '少'} {abs(value):.1f} 個百分點"
 
 
 def headline(branch: str, reasons: list[str], groups: Mapping[str, Mapping[str, Any]]) -> str:
@@ -139,7 +139,7 @@ def headline(branch: str, reasons: list[str], groups: Mapping[str, Mapping[str, 
 
 
 def summarize(table: pd.DataFrame, known: Mapping[str, Any], trades: pd.DataFrame, luck: Mapping[str, Any]) -> dict[str, Any]:
-    """Everything the report may use. `luck[condition][gap]` is the middle nine tenths of worlds where the condition is worth nothing."""
+    """Everything the report may use. `luck[condition][gap]` is the middle nine tenths of worlds where the condition is worth nothing, or None."""
     comparable = join_money(table, trades)
     groups = {condition: {name: describe(group(comparable, condition, name)) for name in STATES} for condition in CONDITIONS}
     gaps: dict[str, Any] = {}
@@ -149,8 +149,8 @@ def summarize(table: pd.DataFrame, known: Mapping[str, Any], trades: pd.DataFram
     month_gap = same_month(comparable)
     gaps["hot"]["same_month"] = month_gap
     branch, reasons = judge(known, groups["hot"]["on"], month_gap)
-    high = luck["hot"]["same_month"][1]
-    clue = branch != PASS and known["hot"]["same_month"]["enough"] and month_gap is not None and month_gap > high
+    chance = luck["hot"]["same_month"]  # None where luck could not be estimated: then nothing is a clue
+    clue = branch != PASS and known["hot"]["same_month"]["enough"] and chance is not None and month_gap is not None and month_gap > chance[1]
     return {
         "headline": {"branch": branch, "reasons": reasons, "text": headline(branch, reasons, groups)},
         "clue_kept_not_a_candidate": bool(clue),

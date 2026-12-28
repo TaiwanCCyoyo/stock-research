@@ -315,6 +315,29 @@ def test_luck_takes_the_real_number_and_share_of_every_year(monkeypatch: pytest.
         show.luck_alone({"hot": {k: {"comparable_by_year": {"2026": 1}} for k in ("on", "off", "unknown")}, "up": counts(1, 1)}, worlds=1)
 
 
+@pytest.mark.parametrize("rows", [[(-1, 1.0), (-1, 2.0)], [(1, 1.0), (1, 2.0)], [(0, 1.0), (-1, 2.0)], [(1, 1.0), (0, 2.0)]])
+def test_groups_that_cannot_be_compared_are_described_and_stop_nothing(rows: list[tuple[int, float]], monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """All unknown, one group empty, or both groups but never in the same month."""
+    show = _load("what_would_show", monkeypatch)
+    table = purchases([(hot, 2015, 1 + i, points) for i, (hot, points) in enumerate(rows)])
+    known = entry.known_report(table)
+    (tmp_path / "counts.json").write_text(json.dumps({"run_id": "r", "known": known}), encoding="utf-8")
+    monkeypatch.setattr(show, "luck_alone", partial(show.luck_alone, worlds=3))
+    show.with_real_shares(tmp_path / "counts.json", tmp_path / "luck.json")
+    chance = json.loads((tmp_path / "luck.json").read_text(encoding="utf-8"))
+    states = {hot for hot, _ in rows}
+    assert (chance["hot"]["on_minus_off"] is not None) == ({0, 1} <= states)
+    found = report.summarize(table.drop(columns=["hold", "fund"]), known, table, chance)
+    assert found["headline"]["branch"] == "分不出來" and "筆數不夠" in found["headline"]["reasons"] and not found["clue_kept_not_a_candidate"]
+    assert found["gaps"]["hot"]["same_month"] is None and found["all"]["trades"] == 2
+    json.dumps(found, allow_nan=False)
+    assert show.same_month(np.array([1.0, 2.0]), np.array([0, 1]), np.array([True, False])) is None
+    enough = {**known, "hot": {**known["hot"], "same_month": {**known["hot"]["same_month"], "enough": True}}}
+    assert not report.summarize(table.drop(columns=["hold", "fund"]), enough, table, {**chance, "hot": {**chance["hot"], "same_month": None}})[
+        "clue_kept_not_a_candidate"
+    ]
+
+
 STOCKS = {**{str(1101 + i): strong(i) for i in range(8)}, "0050": frame(np.full(len(LONG), 50.0))}
 CODES = [code for code in STOCKS if code != "0050"]
 SMALL = replace(STUDY, counting=STUDY.counting[-1:], programs=STUDY.programs[:1])  # every reviewed file costs Git calls
