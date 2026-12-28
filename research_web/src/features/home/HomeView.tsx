@@ -6,7 +6,7 @@ import type { latestMarketSummary } from "./model";
 
 type Summary = ReturnType<typeof latestMarketSummary>;
 
-/** Market block of the home page: counts, industries and the strongest names. */
+/** Market block of the market page: counts, industries and the strongest names. */
 export function MarketOverview({
     summary,
     date,
@@ -19,7 +19,7 @@ export function MarketOverview({
     if (!summary.count) {
         return (
             <div className="u-card hm-state" role="status">
-                <p>這個日期沒有符合首頁門檻的股票。</p>
+                <p>這個日期沒有符合門檻的股票。</p>
                 <a className="u-btn" href={marketCaptureLink(date)}>
                     到地圖選其他日期或調整門檻
                 </a>

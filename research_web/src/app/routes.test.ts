@@ -70,3 +70,13 @@ test("retired direction-draft addresses open the research page", () => {
         assert.equal(studioRoute(hash).page, "studies");
     assert.equal(studioRoute("#directionsX").page, "home");
 });
+
+test("a study address opens the overview with that study beside it", () => {
+    assert.deepEqual(studioRoute("#study/20261218-volume-terrain"), {
+        page: "home",
+        runId: null,
+        studyId: "20261218-volume-terrain",
+    });
+    assert.equal(studioRoute("#study/..%2Fsecret").studyId, undefined);
+    assert.equal(studioRoute("#markets").page, "markets");
+});
