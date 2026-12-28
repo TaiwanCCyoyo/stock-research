@@ -1,0 +1,57 @@
+{
+    "schema": "study-card.v2",
+    "task_id": "20261228-lei-source-reread",
+    "kind": "study",
+    "question": "老雷的底部 2B 改成等均線確認才進場、跌破低點就走，每冒 1 元風險會不會拿回比較多？",
+    "answer": "分不出來，停在數次數。3,063 次 2B 裡有 1,892 次等到均線確認，但 42.48% 找不到夠像的股票來比，大賺型的差別也看不清楚。沒有看之後的漲跌，所以不是有用，也不是沒用。",
+    "verdict": "not_evaluated",
+    "data_period": {
+        "from": "2010-01-04",
+        "to": "2026-10-12"
+    },
+    "key_numbers": [
+        {
+            "label": "底部 2B 出現",
+            "value": 3063,
+            "unit": "count",
+            "highlight": false,
+            "source_excerpt": "| 冷卻後的全部 2B    | 3,063 |  100% |"
+        },
+        {
+            "label": "等到均線確認",
+            "value": 1892,
+            "unit": "count",
+            "highlight": false,
+            "source_excerpt": "| 等到了             | 1,892 | 61.8% |"
+        },
+        {
+            "label": "找得到對照",
+            "value": 1055,
+            "unit": "count",
+            "highlight": false,
+            "source_excerpt": "| 配到 3 到 5 檔對照     | 1,055 |"
+        },
+        {
+            "label": "找不到夠像的對照",
+            "value": 42.48,
+            "unit": "percent",
+            "highlight": true,
+            "source_excerpt": "| **三、配不到**           | **42.48%**（779 ÷ 1,834）            | ≤ 20%           | **否** |"
+        }
+    ],
+    "limitation": "只數了次數，沒有看漲跌；等均線確認是我們選的單一代理，不是老雷整套方法，也沒有改變舊版 2B 的結論。",
+    "report": {
+        "web_report": "web-report/index.html",
+        "markdown": "report.md"
+    },
+    "account_run": null,
+    "delivery_state": "research_complete",
+    "scratch_run": null,
+    "provenance": {
+        "answer_source": "找不到夠像的對照的有 42.48%，上限是 20%；而且剩下的次數，照登記的算法，還看不清楚大賺型多拿回 0.5 元的差別。",
+        "report_sha256": null,
+        "publication": null,
+        "shared_data": ["adjusted-daily-v1"],
+        "legacy_history_id": null
+    }
+}
