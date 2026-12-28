@@ -1,0 +1,323 @@
+.ov-page {
+    display: grid;
+    gap: 28px;
+    align-items: start;
+    padding: 28px 0 48px;
+}
+.ov-page.is-open {
+    grid-template-columns: minmax(0, 1fr) minmax(440px, 540px);
+}
+.ov-page p {
+    margin: 0;
+}
+@media (min-width: 1001px) {
+    /* This page is wider than the others; keep the header on the same edges. */
+    .shell-header:has(~ main .ov-page) {
+        padding-inline: calc(max(0px, (100% - 1560px) / 2) + 32px);
+    }
+}
+.ov-tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin: 22px 0 14px;
+}
+.studio .ov-tools button,
+.ov-tools input,
+.studio .ov-panel-top button,
+.ov-panel-top a {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-height: 36px;
+    padding: 0 13px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-pill);
+    background: var(--surface);
+    color: var(--ink);
+    font-size: 15px;
+    white-space: nowrap;
+    text-decoration: none;
+}
+.studio .ov-tools button:hover,
+.studio .ov-panel-top button:hover {
+    border-color: var(--accent);
+}
+.studio .ov-tools button[aria-pressed="true"] {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    font-weight: 700;
+}
+.ov-tools input {
+    width: 220px;
+}
+.ov-space {
+    flex: 1;
+}
+.ov-tag {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 5px;
+    font-size: 14px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+.ov-icon {
+    flex: none;
+    width: 15px;
+    height: 15px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+/* Results are words with an icon; the color only helps scanning. */
+.ov-clue {
+    color: var(--accent);
+}
+.ov-fail {
+    color: #8d4334;
+}
+.ov-open {
+    color: #7a4a06;
+}
+.ov-plain {
+    color: var(--muted);
+}
+.studio[data-appearance="dark"] .ov-fail {
+    color: #edb6a1;
+}
+.studio[data-appearance="dark"] .ov-open {
+    color: #f0c27a;
+}
+.ov-group {
+    display: grid;
+    grid-template-columns: 300px minmax(0, 1fr);
+    gap: 28px;
+    margin-bottom: 12px;
+    padding: 20px 22px;
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+}
+.is-open .ov-group {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+}
+.studio .ov-group h2 {
+    margin: 0;
+    font-size: 19px;
+}
+.ov-group p + p {
+    margin-top: 8px;
+}
+.ov-versus {
+    color: var(--muted);
+    font-size: 14px;
+}
+.ov-versus b {
+    color: var(--ink);
+}
+.ov-tiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(215px, 1fr));
+    gap: 8px;
+    align-content: start;
+}
+.ov-tiles a {
+    scroll-margin-block: 90px 24px;
+    display: grid;
+    grid-template-columns: 16px minmax(0, 1fr);
+    gap: 8px;
+    padding: 9px 11px;
+    border: 1px solid transparent;
+    border-radius: var(--radius-md);
+    background: var(--paper);
+    text-decoration: none;
+}
+.ov-tiles a:hover,
+.ov-tiles a[aria-current] {
+    border-color: var(--accent);
+}
+.ov-tiles a[aria-current] {
+    background: var(--accent-soft);
+}
+.ov-tiles .ov-icon {
+    margin-top: 4px;
+}
+.ov-tiles span {
+    color: var(--ink);
+    font-size: 15px;
+    line-height: 1.45;
+}
+.ov-tiles small {
+    display: block;
+    color: var(--muted);
+    font-size: 13px;
+}
+.ov-panel {
+    position: sticky;
+    top: calc(var(--shell-header-h) + 16px);
+    max-height: calc(100dvh - var(--shell-header-h) - 32px);
+    overflow: auto;
+    padding: 20px 24px 26px;
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+}
+.ov-panel:focus {
+    outline: 0;
+}
+.ov-panel-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+.ov-panel-top > span:nth-child(2) {
+    flex: 1;
+    font-size: 14px;
+}
+.studio .ov-panel h2 {
+    margin: 10px 0 8px;
+    font-size: 22px;
+}
+.studio .ov-panel h3 {
+    margin: 22px 0 6px;
+    font-size: 15px;
+}
+.ov-panel .ov-answer {
+    font-size: 17.5px;
+    font-weight: 700;
+    line-height: 1.6;
+}
+.ov-panel ul {
+    margin: 0;
+    padding-left: 1.2em;
+}
+.ov-panel li {
+    margin: 4px 0;
+}
+.ov-panel .ov-period {
+    margin-top: 18px;
+    font-size: 14px;
+}
+.ov-panel > .u-btn {
+    margin-top: 22px;
+}
+.ov-chart {
+    margin: 20px 0 0;
+    padding-top: 16px;
+    border-top: 1px solid var(--line);
+}
+.ov-chart figcaption {
+    margin-bottom: 8px;
+    font-weight: 700;
+}
+.ov-chart p {
+    margin-top: 8px;
+    font-size: 14px;
+}
+.ov-bar {
+    display: grid;
+    grid-template-columns: 8em minmax(0, 1fr);
+    align-items: center;
+    gap: 8px;
+    margin: 7px 0;
+    font-size: 14px;
+}
+.ov-track {
+    position: relative;
+    height: 24px;
+}
+.ov-track i {
+    position: absolute;
+    top: 4px;
+    bottom: 4px;
+    border-radius: 0 4px 4px 0;
+    background: var(--accent);
+}
+.ov-track i.is-negative {
+    border-radius: 4px 0 0 4px;
+}
+.ov-track i.is-base {
+    background: color-mix(in srgb, var(--muted) 62%, var(--surface));
+}
+.ov-zero {
+    position: absolute;
+    top: -4px;
+    bottom: -4px;
+    width: 1px;
+    background: var(--muted);
+}
+.ov-track b {
+    position: absolute;
+    top: 1px;
+    margin-left: 6px;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+.ov-range .ov-track {
+    height: 34px;
+}
+.ov-range .ov-track i {
+    top: 15px;
+    bottom: auto;
+    height: 4px;
+    border-radius: 2px;
+}
+.ov-range .ov-track u {
+    position: absolute;
+    top: 10px;
+    width: 14px;
+    height: 14px;
+    margin-left: -7px;
+    border: 2px solid var(--surface);
+    border-radius: 50%;
+    background: var(--accent);
+}
+.ov-range .ov-track b {
+    top: -9px;
+    margin: 0;
+    padding: 0 3px;
+    background: var(--surface);
+    line-height: 1.3;
+    transform: translateX(-50%);
+}
+.ov-useful {
+    position: absolute;
+    top: -4px;
+    bottom: -4px;
+    border-left: 2px dashed var(--highlight);
+}
+.ov-scale div {
+    position: relative;
+    height: 20px;
+}
+.ov-scale div span {
+    position: absolute;
+    color: var(--muted);
+    font-size: 13px;
+    white-space: nowrap;
+    transform: translateX(-50%);
+}
+@media (max-width: 1000px) {
+    .ov-page.is-open,
+    .ov-group {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .ov-group {
+        gap: 14px;
+        padding: 16px;
+    }
+    .ov-page.is-open .ov-main,
+    .ov-space {
+        display: none;
+    }
+    .ov-panel {
+        position: static;
+        max-height: none;
+        padding: 16px;
+    }
+}

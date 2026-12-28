@@ -99,7 +99,18 @@ export function readingLink(id: string, back = "#studies"): string {
 
 export function studiesBack(hash: string): string {
     const value = new URLSearchParams(hash.split("?")[1] ?? "").get("back");
-    return value && /^#studies(?:\?|$)/.test(value) ? value : "#studies";
+    return value &&
+        /^#(?:studies(?:\?|$)|study\/[0-9]{8}-[a-z0-9-]+$)/.test(value)
+        ? value
+        : "#studies";
+}
+
+/** The same report link, returning to where the reader opened it. */
+export function withBack(href: string, back: string): string {
+    const [page, query = ""] = href.split("?");
+    const params = new URLSearchParams(query);
+    params.set("back", back);
+    return `${page}?${params}`;
 }
 
 /** Explicit editorial acceptance is independent of verdict and original-card pins. */

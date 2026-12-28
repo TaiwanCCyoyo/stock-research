@@ -10,6 +10,7 @@ import {
     withReportEntry,
     readingLink,
     studiesBack,
+    withBack,
     withReading,
     type ReadingRecord,
 } from "./reading.ts";
@@ -260,5 +261,24 @@ test("an explicit collection wins and other filters keep the reports default", (
     assert.equal(
         requestedCollection(new URLSearchParams("filter=no_edge")),
         "ready",
+    );
+});
+
+test("a report opened from the overview returns to that study", () => {
+    const back = "#study/20260904-book-size";
+    for (const href of [
+        "#report/20260904-book-size",
+        readingLink("20260904-book-size"),
+    ]) {
+        const link = withBack(href, back);
+        assert.equal(studiesBack(link), back);
+        assert.equal(
+            link.includes("view=reading"),
+            href.includes("view=reading"),
+        );
+    }
+    assert.equal(
+        studiesBack(withBack("#report/x", "#study/../evil")),
+        "#studies",
     );
 });

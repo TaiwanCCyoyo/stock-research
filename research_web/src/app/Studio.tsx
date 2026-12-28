@@ -8,7 +8,8 @@ import { ResearchLibraryPage } from "../features/research/ResearchLibraryPage";
 import { FundsPage } from "../features/funds/FundsPage";
 import { WaveLabPage } from "../features/wave-lab/WaveLabPage";
 import { sendHeartbeat } from "../api/client";
-import { HomePage } from "../features/home/HomePage";
+import { MarketHomePage } from "../features/home/MarketHomePage";
+import { OverviewPage } from "../features/overview/OverviewPage";
 import { StrategyOverviewPage } from "../features/strategies/StrategyOverviewPage";
 import { StrategyDetailPage } from "../features/strategies/StrategyDetailPage";
 import { StrategyComparePage } from "../features/strategies/StrategyComparePage";
@@ -31,20 +32,12 @@ import "./themes.css";
 import "./shell.css";
 import "./ui.css";
 
-const NAV: {
-    id: StudioPage;
-    label: string;
-    icon: string;
-    also?: StudioPage[];
-    /** Left out of the phone tab bar; reached from the home page. */
-    desktopOnly?: boolean;
-}[] = [
-    { id: "home", label: "首頁", icon: "M4 11.5 12 5l8 6.5V20h-5v-5H9v5H4z" },
+const NAV: { id: StudioPage; label: string; also: StudioPage[] }[] = [
     {
-        id: "studies",
-        label: "研究",
-        icon: "M6 4h9l3 3v13H6zM9 10h6M9 14h6M9 18h4",
+        id: "home",
+        label: "研究總覽",
         also: [
+            "studies",
             "strategies",
             "strategy",
             "compare",
@@ -53,21 +46,9 @@ const NAV: {
         ],
     },
     {
-        id: "market",
-        label: "飆股地圖",
-        icon: "M8 15a3 3 0 1 0 0-.01M15 9a4 4 0 1 0 0-.01M17 18a2 2 0 1 0 0-.01",
-    },
-    {
-        id: "overview",
-        label: "資料總覽",
-        also: ["data", "stock", "dataset"],
-        icon: "M5 6c0-1.1 3.1-2 7-2s7 .9 7 2-3.1 2-7 2-7-.9-7-2zM5 6v12c0 1.1 3.1 2 7 2s7-.9 7-2V6M5 12c0 1.1 3.1 2 7 2s7-.9 7-2",
-    },
-    {
-        id: "funds",
-        label: "ETF 圖鑑",
-        icon: "M5 8h14l-1.5 11h-11zM9 8a3 3 0 0 1 6 0",
-        desktopOnly: true,
+        id: "markets",
+        label: "看市場",
+        also: ["market", "overview", "data", "stock", "dataset", "funds"],
     },
 ];
 
@@ -77,14 +58,6 @@ function readSetting(key: string, fallback: string) {
     } catch {
         return fallback;
     }
-}
-
-function Icon({ d }: { d: string }) {
-    return (
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d={d} />
-        </svg>
-    );
 }
 
 export default function Studio() {
@@ -157,24 +130,24 @@ export default function Studio() {
         setRoute(studioRoute(p));
         window.scrollTo({ top: 0, behavior: "instant" });
     };
-    const current = (item: (typeof NAV)[number]) =>
-        page === item.id || item.also?.includes(page) ? "page" : undefined;
-    const navItems = (className: string, phone = false) =>
-        NAV.filter((item) => !(phone && item.desktopOnly)).map((item) => (
-            <a
-                key={item.id}
-                className={className}
-                href={`#${item.id}`}
-                aria-current={current(item)}
-                onClick={(event) => {
-                    event.preventDefault();
-                    navigate(item.id);
-                }}
-            >
-                <Icon d={item.icon} />
-                <span>{item.label}</span>
-            </a>
-        ));
+    const navItems = NAV.map((item) => (
+        <a
+            key={item.id}
+            className="shell-nav-link"
+            href={`#${item.id}`}
+            aria-current={
+                page === item.id || item.also.includes(page)
+                    ? "page"
+                    : undefined
+            }
+            onClick={(event) => {
+                event.preventDefault();
+                navigate(item.id);
+            }}
+        >
+            {item.label}
+        </a>
+    ));
     return (
         <div
             className="studio"
@@ -214,7 +187,7 @@ export default function Studio() {
                     <span>STOCK 研究室</span>
                 </a>
                 <nav className="shell-nav" aria-label="主選單">
-                    {navItems("shell-nav-link")}
+                    {navItems}
                 </nav>
                 <button
                     className="shell-theme-button"
@@ -342,7 +315,8 @@ export default function Studio() {
                 tabIndex={-1}
                 ref={mainContent}
             >
-                {page === "home" && <HomePage />}
+                {page === "home" && <OverviewPage studyId={route.studyId} />}
+                {page === "markets" && <MarketHomePage />}
                 {page === "studies" && <StudiesPage />}
                 {page === "condition-comparison" && <ComparisonPage />}
                 {page === "dataset" && <DatasetDetailPage />}
@@ -404,15 +378,13 @@ export default function Studio() {
             <footer className="shell-footer">
                 <span>歷史統計，不是買賣訊號。</span>
                 <span className="shell-footer-links">
+                    <a href="#studies">研究卡片清單</a>
                     <a href="#research">研究者工具</a>
                     <a href="?legacy=1" target="_blank" rel="noreferrer">
                         舊版 K 線工作台 ↗
                     </a>
                 </span>
             </footer>
-            <nav className="shell-tabbar" aria-label="主選單（手機）">
-                {navItems("shell-tab", true)}
-            </nav>
         </div>
     );
 }

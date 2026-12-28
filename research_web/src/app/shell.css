@@ -1,4 +1,4 @@
-/* Page frame: header, theme panel, footer and the phone tab bar. */
+/* Page frame: header, theme panel and footer. */
 .studio {
     --shell-header-h: 64px;
     position: relative;
@@ -53,9 +53,6 @@
     text-decoration: none;
     font-weight: 500;
     white-space: nowrap;
-}
-.shell-nav-link svg {
-    display: none;
 }
 .shell-nav-link:hover {
     color: var(--ink) !important;
@@ -169,9 +166,6 @@
 .shell-footer a {
     color: var(--muted);
 }
-.shell-tabbar {
-    display: none;
-}
 
 /* Page bars that stick to the top must stay below the sticky header. */
 .studio .rv-bar,
@@ -187,8 +181,14 @@
         padding: 0 16px;
         justify-content: space-between;
     }
+    .shell-header {
+        flex-wrap: wrap;
+        height: auto;
+        min-height: var(--shell-header-h);
+        padding-block: 8px;
+    }
     .shell-nav {
-        display: none;
+        flex: none;
     }
     .shell-theme-panel {
         top: auto;
@@ -204,47 +204,35 @@
         padding-bottom: 24px !important;
     }
     .shell-footer {
-        padding: 20px 16px calc(96px + env(safe-area-inset-bottom));
+        padding: 20px 16px calc(20px + env(safe-area-inset-bottom));
     }
-    .shell-tabbar {
-        position: fixed;
-        z-index: 25;
-        left: 0;
-        right: 0;
-        bottom: 0;
-        display: grid;
-        grid-auto-flow: column;
-        grid-auto-columns: minmax(0, 1fr);
-        padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
-        background: color-mix(in srgb, var(--surface) 90%, transparent);
-        backdrop-filter: blur(14px);
-        border-top: 1px solid var(--line);
+}
+@media (max-width: 650px) {
+    /* Brand, menu and theme share the first row; the stock search is below. */
+    .studio .shell-header:has(.coverage-search) {
+        grid-template-columns: auto 1fr auto;
+        height: auto;
+        padding-inline: 12px;
+        gap: 4px 6px;
     }
-    .shell-tab {
-        display: grid;
-        justify-items: center;
-        gap: 2px;
-        padding: 6px 0;
-        border-radius: var(--radius-md);
-        color: var(--muted) !important;
-        text-decoration: none;
-        font-size: 11px;
-        font-weight: 500;
+    .studio .shell-header .shell-brand {
+        gap: 6px;
+        font-size: 15px;
     }
-    .shell-tab svg {
-        width: 24px;
-        height: 24px;
-        fill: none;
-        stroke: currentColor;
-        stroke-width: 1.8;
-        stroke-linecap: round;
-        stroke-linejoin: round;
+    .studio .shell-header .shell-nav {
+        grid-column: 2;
+        grid-row: 1;
+        gap: 0;
     }
-    .shell-tab[aria-current="page"] {
-        color: var(--accent) !important;
-        font-weight: 700;
+    .studio .shell-header .shell-nav-link {
+        padding: 7px 8px;
+        font-size: 14px;
     }
-    .shell-tab[aria-current="page"] svg {
-        fill: var(--accent-soft);
+    .studio .shell-header .shell-theme-button {
+        grid-column: 3;
+        grid-row: 1;
+        gap: 0;
+        padding: 9px;
+        font-size: 0;
     }
 }

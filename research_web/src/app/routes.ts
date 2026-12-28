@@ -2,6 +2,7 @@ export type StudioPage =
     | "condition-comparison"
     | "dataset"
     | "home"
+    | "markets"
     | "market"
     | "strategies"
     | "strategy"
@@ -22,6 +23,8 @@ export function studioRoute(hash: string): {
     page: StudioPage;
     runId: string | null;
     reportId?: string;
+    /** The study open beside the overview on the home page. */
+    studyId?: string;
     code?: string;
     securityKey?: string;
     overviewTab?: "stocks";
@@ -65,6 +68,12 @@ export function studioRoute(hash: string): {
             return { page: "data", runId: null };
         }
     }
+    if (value.startsWith("study/")) {
+        const studyId = value.slice("study/".length);
+        return /^[0-9]{8}-[a-z0-9-]+$/.test(studyId)
+            ? { page: "home", runId: null, studyId }
+            : { page: "home", runId: null };
+    }
     if (value.startsWith("report/")) {
         try {
             const reportId = decodeURIComponent(value.slice("report/".length));
@@ -87,6 +96,7 @@ export function studioRoute(hash: string): {
     }
     const pages = new Set<StudioPage>([
         "home",
+        "markets",
         "market",
         "strategies",
         "compare",
