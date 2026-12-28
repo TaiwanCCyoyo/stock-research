@@ -247,8 +247,9 @@ def check_structure(draft: Draft) -> list[str]:
     steps = [rows for header, rows in tables(first) if header and header[0] == "步驟"]
     if not (steps and steps[0]) and "0 步" not in first:
         errors.append("PURPOSE: ① needs a 步驟 table with a row, or '0 步' with a reason")
-    if "起點 100 元" not in draft.sections.get("④", ""):
-        errors.append("LEGEND: ④ must keep the fixed condition-versus-outcome legend (起點 100 元)")
+    multiples = draft.front.get("outcome_multiples") or {}
+    if (multiples.get("primary") or multiples.get("secondary")) and "起點 100 元" not in draft.sections.get("④", ""):
+        errors.append("LEGEND: ④ must keep the fixed condition-versus-outcome legend (起點 100 元) when outcome multiples are declared")
     return errors
 
 
@@ -547,6 +548,15 @@ def test_template_has_every_field_and_section() -> None:
     assert table_rows(draft.sections["⑪"], LOG_COLUMNS) is not None
     assert table_rows(draft.sections["⑫"], QUESTION_COLUMNS) is not None
     assert draft.front["stage"] == "discussing"
+
+
+@pytest.mark.parametrize(("multiples", "needs_legend"), [("[2]", True), ("[]", False)])
+def test_legend_is_required_only_with_outcome_multiples(tmp_path: Path, multiples: str, needs_legend: bool) -> None:
+    text = TEMPLATE.read_text(encoding="utf-8").replace("起點 100 元", "")
+    text = re.sub(r"^outcome_multiples:.*$", f"outcome_multiples: {{ primary: {multiples}, secondary: [] }}", text, flags=re.M)
+    path = tmp_path / "direction-draft.md"
+    path.write_text(text, encoding="utf-8")
+    assert ("LEGEND" in codes(check_structure(load_draft(path)))) is needs_legend
 
 
 def report_link_errors(report: Path) -> list[str]:
