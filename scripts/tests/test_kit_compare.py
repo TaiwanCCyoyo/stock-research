@@ -101,6 +101,29 @@ def test_the_three_answers_exclude_each_other(picked: pd.DataFrame, others: pd.D
     assert found == answer and ((reason in reasons) if reason else not reasons), reasons
 
 
+def test_large_stocks_are_not_compared_with_small_ones_when_the_study_asks_for_it() -> None:
+    """Picked purchases are mostly large and large ones do better: the month alone says better, the same size says worse."""
+    picked = rows([5.0] * 9 + [-3.0], [0] * 10).assign(large=[True] * 9 + [False])
+    others = rows([6.0] + [-2.0] * 9, [0] * 10).assign(large=[True] + [False] * 9)
+    assert compare.same_month(picked, others).gap == pytest.approx(4.2 + 1.2)
+    sized = compare.same_month(picked, others, ("month", "large"))
+    assert sized.gap == pytest.approx(-1.0) and sized.cover == 1.0
+    only_large = compare.same_month(picked, others.iloc[:1], ("month", "large"))
+    assert only_large.cover == 0.9 and (only_large.picked.trades, only_large.others.trades) == (9, 1)  # the cell without others drops out
+    with pytest.raises(ValueError, match="needs the month"):
+        compare.same_month(picked, others, ("large",))
+
+
+def test_a_thin_month_stops_the_answer_only_where_the_registration_says_so() -> None:
+    picked, few = spread(-3.0), spread(0.0, n=240, seed=1)
+    assert compare.reading(picked, few) == ("short_of_useful", ())
+    assert compare.reading(picked, few, month_needed=True) == ("cannot_tell", (compare.THIN_MONTH,))
+    enough = spread(0.0, seed=1)
+    assert compare.reading(picked, enough, month_needed=True) == ("short_of_useful", ())
+    large, small = picked.assign(large=True), enough.assign(large=False)
+    assert compare.reading(large, small, within=("month", "large"), month_needed=True)[0] == "cannot_tell"
+
+
 def test_the_same_month_of_two_years_is_not_the_same_month() -> None:
     table = rows([1.0, 2.0], [0, 12])
     with pytest.raises(ValueError, match="one year"):

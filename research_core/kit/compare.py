@@ -12,9 +12,9 @@ average about 97% of the time (`tasks/20261228-ma-squeeze-breakout/detectable_di
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any, cast
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -25,6 +25,7 @@ MIN_MONTH_COVER = 0.5  # of the picked purchases, how many must sit in months th
 USEFUL = 1.0  # points a trade: less than this is lost by one poor fill
 TOP = 10
 WORTH_CONFIRMING, SHORT_OF_USEFUL, CANNOT_TELL = "worth_confirming", "short_of_useful", "cannot_tell"
+THIN_MONTH = "too few to compare inside a month"
 # Student t, two-sided 99%, by degrees of freedom from 1
 _T99 = (63.657, 9.925, 5.841, 4.604, 4.032, 3.707, 3.499, 3.355, 3.250, 3.169, 3.106, 3.055, 3.012, 2.977, 2.947, 2.921, 2.898, 2.878, 2.861, 2.845)
 
@@ -53,7 +54,7 @@ class Average:
 
 @dataclass(frozen=True)
 class SameMonth:
-    """Picked minus others inside each month that has both, weighted by the picked purchases of the month."""
+    """Picked minus others inside each month that has both, or each finer cell, weighted by the picked purchases in it."""
 
     gap: float | None
     cover: float
@@ -85,17 +86,21 @@ def average(rows: pd.DataFrame) -> Average:
     return Average(mean, mean - reach, mean + reach)
 
 
-def same_month(picked: pd.DataFrame, others: pd.DataFrame) -> SameMonth:
+def same_month(picked: pd.DataFrame, others: pd.DataFrame, within: Sequence[str] = ("month",)) -> SameMonth:
+    """`within`: the columns two purchases must share to be compared; add one, such as a size class, where the groups differ in it."""
+    if "month" not in within:
+        raise ValueError("a comparison inside a month needs the month")
     pairs = {(month, year) for rows in (picked, others) for month, year in zip(rows["month"], rows["year"], strict=True)}
     if len(pairs) > len({month for month, _ in pairs}):
         raise ValueError("a month must belong to one year, such as 201503")
-    shared = set(picked["month"]) & set(others["month"])
-    mine, rest = (cast(pd.DataFrame, rows.loc[rows["month"].isin(sorted(shared))]) for rows in (picked, others))
+    inside, outside = (_cells(rows, within) for rows in (picked, others))
+    shared = sorted(set(inside) & set(outside))
+    mine, rest = (rows.iloc[[row for cell in shared for row in cells[cell]]] for rows, cells in ((picked, inside), (others, outside)))
     cover = len(mine) / len(picked) if len(picked) else 0.0
     if not shared:
         return SameMonth(None, cover, support(mine), support(rest))
-    inside, outside = _by(mine, "month", _gap(mine)), _by(rest, "month", _gap(rest))
-    gap = sum(len(inside[month]) * float(inside[month].mean() - outside[month].mean()) for month in sorted(shared)) / len(mine)
+    own, other = _gap(picked), _gap(others)
+    gap = sum(len(inside[cell]) * float(own[inside[cell]].mean() - other[outside[cell]].mean()) for cell in shared) / len(mine)
     return SameMonth(gap, cover, support(mine), support(rest))
 
 
@@ -113,22 +118,30 @@ def by_year(rows: pd.DataFrame) -> dict[int, dict[str, Any]]:
     return {year: {"trades": len(part), "mean": float(part.mean())} for year, part in _by(rows, "year", _gap(rows)).items()}
 
 
-def reading(picked: pd.DataFrame, others: pd.DataFrame, useful: float = USEFUL) -> tuple[str, tuple[str, ...]]:
+def reading(
+    picked: pd.DataFrame, others: pd.DataFrame, useful: float = USEFUL, within: Sequence[str] = ("month",), *, month_needed: bool = False
+) -> tuple[str, tuple[str, ...]]:
     """One of three answers, and the reasons when it cannot be told.
 
     `worth_confirming`: at least `useful` points on average, the range above zero, and better than the rest of the month.
     `short_of_useful`: the whole range is below `useful`; it may still be a small gain. Anything else cannot be told.
+
+    What a registration says of a comparison inside the month that is too small differs, so the study states it:
+    `month_needed=False` only bars `worth_confirming` (20261228-ma-squeeze-breakout); True means nothing can be told
+    (20261228-institutional-flow-condition).
     """
     if not support(picked).enough:
         return CANNOT_TELL, ("too few purchases",)
-    known, month = average(picked), same_month(picked, others)
+    known, month = average(picked), same_month(picked, others, within)
     assert known.mean is not None and known.low is not None and known.high is not None  # five years or more
+    if month_needed and not month.enough:
+        return CANNOT_TELL, (THIN_MONTH,)
     if known.high < useful:
         return SHORT_OF_USEFUL, ()
     failed: Mapping[str, bool] = {
         "the range holds zero": known.low <= 0,
         "the average is below the useful gap": known.mean < useful,
-        "too few to compare inside a month": not month.enough,
+        THIN_MONTH: not month.enough,
         "not better than the rest of its month": month.enough and (month.gap is None or month.gap <= 0),
     }
     reasons = tuple(name for name, holds in failed.items() if holds)
@@ -145,6 +158,14 @@ def _gap(rows: pd.DataFrame) -> _Floats:
 def _by(rows: pd.DataFrame, name: str, values: _Floats) -> dict[int, _Floats]:
     keys, row = np.unique(rows[name].to_numpy(dtype=np.int64), return_inverse=True)
     return {int(key): values[row == k] for k, key in enumerate(keys)}
+
+
+def _cells(rows: pd.DataFrame, within: Sequence[str]) -> dict[tuple[Any, ...], list[int]]:
+    """Row positions by the values of `within`."""
+    cells: dict[tuple[Any, ...], list[int]] = {}
+    for row, cell in enumerate(zip(*(rows[name] for name in within), strict=True)):
+        cells.setdefault(cell, []).append(row)
+    return cells
 
 
 def _mean(values: _Floats) -> float | None:
