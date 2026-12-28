@@ -14,18 +14,16 @@ import "./studies.css";
 import {
     currentStudyHash,
     READING_LABELS,
+    requestedCollection,
     studyCollection,
     type ReadingState,
 } from "./reading";
 
 function selection() {
     const params = new URLSearchParams(currentStudyHash().split("?")[1] ?? "");
-    const value = params.get("collection");
     const outcome = params.get("filter") ?? params.get("outcome");
     return {
-        collection: (value === "in_progress" || value === "history"
-            ? value
-            : "ready") as ReadingState,
+        collection: requestedCollection(params),
         query: params.get("q") ?? "",
         filter: (Object.hasOwn(VERDICT_LABELS, outcome ?? "")
             ? outcome

@@ -59,6 +59,17 @@ export function studyCollection(card: StudyCard): ReadingState {
     return "ready";
 }
 
+/** Links shared before collections existed carry only a verdict filter. */
+export function requestedCollection(params: URLSearchParams): ReadingState {
+    const value = params.get("collection");
+    if (value === "ready" || value === "in_progress" || value === "history")
+        return value;
+    const outcome = params.get("filter") ?? params.get("outcome");
+    if (outcome === "running") return "in_progress";
+    if (outcome === "archived") return "history";
+    return "ready";
+}
+
 /** Every nonarchived identity has an honest web entry, even with source gaps. */
 export function withReportEntry(card: StudyCard): StudyCard {
     if (card.reportHref)
