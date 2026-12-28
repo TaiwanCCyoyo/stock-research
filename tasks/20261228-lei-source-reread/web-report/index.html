@@ -1,0 +1,682 @@
+<!doctype html>
+<html lang="zh-Hant">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>底部 2B 等均線確認：收尾報告</title>
+        <script type="application/ld+json">
+            {
+                "@context": "https://schema.org",
+                "@type": "Report",
+                "identifier": "20261228-lei-source-reread",
+                "name": "底部 2B 等均線確認：收尾報告",
+                "dateCreated": "2026-12-28",
+                "citation": "../research-lineage.md",
+                "isBasedOn": [
+                    {
+                        "@type": "CreativeWork",
+                        "identifier": "20261223-lei-bottom-patterns",
+                        "name": "lei-bottom-patterns",
+                        "description": "直接基線：底部 2B 主版本與 120 日冷卻、同日配對、未知與覆蓋的標準；承接它的 Q4，沒有改變它的結論",
+                        "url": "https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261223-lei-bottom-patterns/report.md"
+                    },
+                    {
+                        "@type": "CreativeWork",
+                        "identifier": "20261105-pattern-stops-high-multiples",
+                        "name": "pattern-stops-high-multiples",
+                        "description": "方法來源：型態公式、均線轉向的公式、1,942 檔母體；承接它的 Q3",
+                        "url": "https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261105-pattern-stops-high-multiples/mission.md"
+                    }
+                ]
+            }
+        </script>
+        <style>
+            body {
+                font-family:
+                    system-ui,
+                    -apple-system,
+                    "Noto Sans TC",
+                    sans-serif;
+                line-height: 1.6;
+                max-width: 960px;
+                margin: 0 auto;
+                padding: 1rem 1.25rem 3rem;
+                color: #1f2328;
+                background: #fff;
+            }
+            h1 {
+                font-size: 1.6rem;
+            }
+            h2 {
+                font-size: 1.25rem;
+                border-bottom: 1px solid #d0d7de;
+                padding-bottom: 0.25rem;
+                margin-top: 2rem;
+            }
+            h3 {
+                font-size: 1.05rem;
+            }
+            table {
+                border-collapse: collapse;
+                display: block;
+                overflow-x: auto;
+                font-size: 0.9rem;
+            }
+            th,
+            td {
+                border: 1px solid #d0d7de;
+                padding: 0.3rem 0.5rem;
+            }
+            th {
+                background: #f6f8fa;
+            }
+            blockquote {
+                margin: 0;
+                padding: 0.5rem 1rem;
+                border-left: 4px solid #0969da;
+                background: #f6f8fa;
+            }
+            code {
+                font-size: 0.85em;
+                background: #f6f8fa;
+                padding: 0 0.2rem;
+            }
+            pre {
+                overflow-x: auto;
+                background: #f6f8fa;
+                padding: 0.5rem;
+            }
+            .source {
+                font-size: 0.85rem;
+                color: #59636e;
+            }
+            @media (prefers-color-scheme: dark) {
+                body {
+                    color: #e6edf3;
+                    background: #0d1117;
+                }
+                th,
+                blockquote,
+                code,
+                pre {
+                    background: #161b22;
+                }
+                th,
+                td {
+                    border-color: #30363d;
+                }
+                .source {
+                    color: #9198a1;
+                }
+            }
+        </style>
+    </head>
+    <body>
+        <main>
+            <h1 id="底部-2b-等均線確認收尾報告">
+                底部 2B 等均線確認：收尾報告
+            </h1>
+            <p>
+                擁有者原話目的：也想看看是不是老雷的用法，做一點修正就可能可以？
+            </p>
+            <p>
+                狀態：<strong>研究結束，停在計數。</strong> 計數由 Jean
+                審過並合併（<a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/pull/242"
+                    >#242</a
+                >，<code>48d1ed5f</code>）。五關有兩關沒過，照登記不做比較，所以<strong>沒有看過任何一筆決定日之後的漲跌</strong>。本報告只整理已保存的紀錄，沒有重跑、沒有讀價格、沒有改門檻。
+            </p>
+            <p>
+                規則與紀錄：<a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261228-lei-source-reread/direction-draft.md"
+                    >方向草稿</a
+                >（<code>stage: agreed</code>）、<a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261228-lei-source-reread/source-comparison.md"
+                    >原片對照</a
+                >、<a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261228-lei-source-reread/mission.md"
+                    >計數登記</a
+                >、<a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261228-lei-source-reread/counts.md"
+                    >計數結果</a
+                >、<a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261228-lei-source-reread/research-lineage.md"
+                    >研究脈絡</a
+                >、<a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261228-lei-source-reread/web-report/index.html"
+                    >web report</a
+                >。
+            </p>
+            <h2 id="30-秒回顧">30 秒回顧</h2>
+            <ul>
+                <li>
+                    <strong>在問什麼：</strong> 老雷說底部 2B
+                    只是提醒，後面還要看均線。如果等均線確認了才進場、跌破低點就走，每冒
+                    1 元風險會不會拿回比較多？
+                </li>
+                <li>
+                    <strong>用到的詞：</strong>
+                    <ul>
+                        <li>
+                            <strong>底部 2B</strong
+                            >：跌破前一個低點之後，又站回來。形狀和舊研究用的一字不差。
+                        </li>
+                        <li>
+                            <strong>C</strong>：這個 2B
+                            的最低點。等待時收盤跌破它，這筆就取消。
+                        </li>
+                        <li>
+                            <strong>月線</strong>：最近 20
+                            個交易日收盤的平均（SMA20）。
+                        </li>
+                        <li>
+                            <strong>等到了</strong>：2B 可知後的 20
+                            個交易日內，第一次由「不滿足」變成「滿足」下面兩件事：收盤高於月線，而且月線比前一天高。<strong>不一定是股價當天從下面穿過月線</strong>；也可能股價早就在月線上，那天是月線才開始往上。
+                        </li>
+                        <li>
+                            <strong>對照</strong
+                            >：同一天也剛滿足那兩件事、條件相近，但含當天的最近
+                            21 個交易日都沒有 2B 的股票。
+                        </li>
+                    </ul>
+                </li>
+                <li>
+                    <strong>結論：</strong>
+                    「<strong>分不出來</strong>」。找不到夠像的對照的有
+                    42.48%，上限是
+                    20%；而且剩下的次數，照登記的算法，還看不清楚大賺型多拿回
+                    0.5 元的差別。
+                </li>
+                <li>
+                    <strong
+                        >這句話不能讀成「修正版沒用」，也不能讀成「有用」：</strong
+                    >
+                    漲跌根本沒有看。說的是這種比法、這段資料，回答不了這個問題。
+                </li>
+                <li>
+                    <strong>也不是老雷整套方法的評價：</strong>
+                    「等均線確認」是我們選的單一代理。原片也容許 2B
+                    出現時先小量試單；大跌的前提、離長均線的距離、低一級別的確認都沒有放進來。
+                </li>
+                <li>
+                    <strong>下一步決定：</strong>
+                    停在這裡，不做比較，也不提第二個修正版。詳見<a
+                        href="#%E6%8E%A5%E4%B8%8B%E4%BE%86"
+                        >接下來</a
+                    >。
+                </li>
+            </ul>
+            <h2 id="頭條">頭條</h2>
+            <blockquote>
+                <p>
+                    分不出來：底部 2B 修正版配不到夠多的對照（42.48%，上限
+                    20%），大賺型看得到的最小差別也太大（0.625 元，上限 0.5
+                    元）。沒有看漲跌。
+                </p>
+            </blockquote>
+            <p>
+                方向草稿寫明，只做到計數就不寫漲跌的頭條，所以這裡沒有差距，也沒有範圍，只有停下來的原因。
+            </p>
+            <h2 id="頭條發布確認">頭條發布確認</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>項目</th>
+                        <th>內容</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>形狀</td>
+                        <td>
+                            「分不出來」。<a
+                                href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261228-lei-source-reread/direction-draft.md"
+                                >方向草稿</a
+                            >
+                            C5
+                            事先寫死：有一項不過就停，寫「分不出來」。不是新的形狀，沒有
+                            amendment
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>和假頭條不同</td>
+                        <td>
+                            假頭條「分不出來」那一句要填範圍；這次沒有讀結果，沒有範圍可填，改寫停止原因。沒有拿別的數字代替
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>結果證據</td>
+                        <td>
+                            <a
+                                href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261228-lei-source-reread/counts.md"
+                                >counts.md</a
+                            >
+                            開頭的表與第 9 節；<a
+                                href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261228-lei-source-reread/counts/summary.json"
+                                ><code>counts/summary.json</code></a
+                            >
+                            的 <code>gates</code> 與 <code>closed</code>；Jean
+                            在 #242 的<a
+                                href="https://github.com/TaiwanCCyoyo/stock-research/pull/242#issuecomment-8133215655"
+                                >審查</a
+                            >獨立核對了逐股統計、事件與對照表，重算了標準化差、配不到的比例和最小差別
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>假頭條確認</td>
+                        <td>
+                            Jean 依分工接受的寫法（<a
+                                href="https://github.com/TaiwanCCyoyo/stock-research/pull/240#issuecomment-8131992458"
+                                >#240 複審</a
+                            >，草稿 <code>fake_headline_approved</code>）
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>判定規則來源</td>
+                        <td>
+                            <a
+                                href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261228-lei-source-reread/mission.md"
+                                >登記 F5–F7</a
+                            >：五關都要過；任何一關沒過就停
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+            <h2 id="主要結果數到幾次">主要結果：數到幾次</h2>
+            <p>
+                2B 可知日從 2011-01-03 到 2026-04-17，每檔兩筆相隔超過 120
+                個交易日。
+            </p>
+            <table>
+                <thead>
+                    <tr>
+                        <th>2B 的下場</th>
+                        <th style="text-align: right">次數</th>
+                        <th style="text-align: right">占比</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>冷卻後的全部 2B</td>
+                        <td style="text-align: right">3,063</td>
+                        <td style="text-align: right">100%</td>
+                    </tr>
+                    <tr>
+                        <td>等到了</td>
+                        <td style="text-align: right">1,892</td>
+                        <td style="text-align: right">61.8%</td>
+                    </tr>
+                    <tr>
+                        <td>先收盤跌破 C，取消</td>
+                        <td style="text-align: right">1,083</td>
+                        <td style="text-align: right">35.4%</td>
+                    </tr>
+                    <tr>
+                        <td>等滿 20 天，過期</td>
+                        <td style="text-align: right">76</td>
+                        <td style="text-align: right">2.5%</td>
+                    </tr>
+                    <tr>
+                        <td>等待中缺價，未知</td>
+                        <td style="text-align: right">12</td>
+                        <td style="text-align: right">0.4%</td>
+                    </tr>
+                </tbody>
+            </table>
+            <table>
+                <thead>
+                    <tr>
+                        <th>等到了的怎麼分</th>
+                        <th style="text-align: right">次數</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>配到 3 到 5 檔對照</td>
+                        <td style="text-align: right">1,055</td>
+                    </tr>
+                    <tr>
+                        <td>找不到 3 檔夠像的</td>
+                        <td style="text-align: right">779</td>
+                    </tr>
+                    <tr>
+                        <td>決定日不符合交易資格</td>
+                        <td style="text-align: right">58</td>
+                    </tr>
+                    <tr>
+                        <td>ATR 或配對變數算不出來</td>
+                        <td style="text-align: right">0</td>
+                    </tr>
+                </tbody>
+            </table>
+            <p>
+                占比四捨五入，加起來會差一點。逐年和逐日的表在
+                <a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261228-lei-source-reread/counts.md#3-2b-%E7%AD%89%E5%88%B0%E5%B9%BE%E6%AC%A1"
+                    >counts.md 第 3 節</a
+                >。3,063 次和舊研究的次數剛好相同，沒有為此調整任何東西。
+            </p>
+            <h2 id="五關過了三關">五關過了三關</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>關卡</th>
+                        <th>數到什麼</th>
+                        <th>標準</th>
+                        <th>過關</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>一、未知</td>
+                        <td>五個比例最高 1.18%</td>
+                        <td>各 ≤ 10%</td>
+                        <td>是</td>
+                    </tr>
+                    <tr>
+                        <td>二、筆數</td>
+                        <td>配到 1,055 次；兩側的檔數與年份都夠</td>
+                        <td>≥ 1,000 次</td>
+                        <td>是</td>
+                    </tr>
+                    <tr>
+                        <td><strong>三、配不到</strong></td>
+                        <td><strong>42.48%</strong>（779 ÷ 1,834）</td>
+                        <td>≤ 20%</td>
+                        <td><strong>否</strong></td>
+                    </tr>
+                    <tr>
+                        <td>四、兩側夠像</td>
+                        <td>八項最大 0.188，列「有限制」</td>
+                        <td>每項 ≤ 0.25</td>
+                        <td>是</td>
+                    </tr>
+                    <tr>
+                        <td><strong>五、看得到的最小差別</strong></td>
+                        <td>
+                            小賺型 0.356 元；<strong>大賺型 0.625 元</strong>
+                        </td>
+                        <td>兩種都 ≤ 0.5 元</td>
+                        <td><strong>否</strong></td>
+                    </tr>
+                </tbody>
+            </table>
+            <ul>
+                <li>
+                    <strong>為什麼配不到：</strong> 同一天剛滿足條件、又沒有 2B
+                    的股票，中位數有 46
+                    檔；但漲跌、離高點多遠、波動、成交額五項都要接近，中位數就只剩
+                    3 檔。少於 3 檔就算配不到，不放寬。
+                </li>
+                <li>
+                    <strong>為什麼看不清楚：</strong>
+                    大賺型是假設「少數幾筆賺很多」的賺賠形狀，本來就起伏大。這一關只用假設的形狀和實際數到的配對結構算，沒有讀任何結果。
+                </li>
+                <li>
+                    <strong>第五關靠一條事先寫死的規則才沒過：</strong>
+                    登記規定起伏至少放大 4 倍來算。實際配對結構算出來是 2.35
+                    倍；如果不套這個下限，大賺型是 0.479 元，會低於
+                    0.5。這條下限在計數前就寫死，所以照登記是沒過。就算這關過了，第三關還是沒過，結論一樣是停。
+                </li>
+            </ul>
+            <h2 id="限制">限制</h2>
+            <ul>
+                <li>
+                    <strong>沒有回答原本的問題。</strong>
+                    等均線確認之後會不會拿回比較多，這次沒有答案。
+                </li>
+                <li>
+                    <strong>只是一種代理。</strong> 20
+                    天、月線、嚴格大於、用收盤價判斷跌破，都是我們的選擇。點名的原例是美股，2B
+                    那個還是週線。
+                </li>
+                <li>
+                    <strong>配得到的那 1,055 次不能單獨拿來看漲跌。</strong>
+                    四成多的事件找不到對照，剩下的不代表全部。
+                </li>
+                <li>
+                    <strong>歷史已經看過。</strong> 2010 到 2026-10-12
+                    的價格早就被前作看過；這次又看過幾次等到、幾次取消、幾次過期。之後不論登記什麼，都要寫明這件事。
+                </li>
+                <li>
+                    兩側列「有限制」：離月線、離長均線的排名標準化差超過
+                    0.10，但都在 0.25 以內。
+                </li>
+                <li>
+                    產業用現在的分類；母體的下市股不完整，不能排除存活偏差；停牌認不出來，算缺價。
+                </li>
+                <li>四支原片只讀了逐字稿，畫面看不到，圖形沒有核對。</li>
+            </ul>
+            <h2 id="舊版的結論不變">舊版的結論不變</h2>
+            <p>
+                <a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261223-lei-bottom-patterns/report.md"
+                    >老雷底部 2B 與 W 底</a
+                >的頭條仍是「不成立」。那是從型態成立那天算起、看先漲或先跌；本研究的時間點和問題都不同，沒有補強它，也沒有推翻它。
+            </p>
+            <h2 id="承諾-vs-交付">承諾 vs 交付</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>承諾</th>
+                        <th>實際交付</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>修正版等到、取消、過期、未知各幾次，配得到幾次</td>
+                        <td>
+                            <a
+                                href="#%E4%B8%BB%E8%A6%81%E7%B5%90%E6%9E%9C%E6%95%B8%E5%88%B0%E5%B9%BE%E6%AC%A1"
+                                >數到幾次</a
+                            >：等到 1,892、取消 1,083、過期 76、未知 12；配到
+                            1,055
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>過了 C5，才另外登記比較每冒 1 元風險拿回多少</td>
+                        <td>
+                            未交付：C5 沒過（<a
+                                href="#%E4%BA%94%E9%97%9C%E9%81%8E%E4%BA%86%E4%B8%89%E9%97%9C"
+                                >五關</a
+                            >），照登記不登記、不比較。問題本身留在<a
+                                href="#%E5%BE%85%E8%A7%A3%E5%95%8F%E9%A1%8C%E7%9A%84%E7%8B%80%E6%85%8B"
+                                >待解問題</a
+                            >的「新增，未排入」
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>兩側各自的賺賠分布，不只報差距</td>
+                        <td>
+                            未交付：沒有讀結果，所以沒有賺賠可以報。同樣留在<a
+                                href="#%E5%BE%85%E8%A7%A3%E5%95%8F%E9%A1%8C%E7%9A%84%E7%8B%80%E6%85%8B"
+                                >待解問題</a
+                            >的「新增，未排入」
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+            <h2 id="待解問題的狀態">待解問題的狀態</h2>
+            <p>方向草稿已凍結，狀態只寫在這裡。</p>
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>狀態</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>20261223-lei-bottom-patterns#Q4</td>
+                        <td>
+                            部分回答，仍開放：2B 有明文，C
+                            守不住就離開（〈2B結構〉9:50–10:22）；用收盤還是盤中、怎麼成交沒說。W
+                            底的停損和兩種型態真正的獲利出場還沒找到。見<a
+                                href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261228-lei-source-reread/source-comparison.md"
+                                >原片對照</a
+                            >。
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>20261105-pattern-stops-high-multiples#Q3</td>
+                        <td>
+                            部分回答，仍開放：乖離、均線方向已有時間點；〈關鍵性波動〉等幾支還沒讀，交易流程表在付費網站。
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>Q1</td>
+                        <td>
+                            仍開放：他的方法能不能用在台股日
+                            K。這次的「分不出來」不是答案。
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>Q2</td>
+                        <td>
+                            仍開放：他當時公開的判斷，成功和失敗各有多少。讀到的內容裡完整的例子是
+                            0 個，覆蓋不足，無法判斷。
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>Q3</td>
+                        <td>
+                            仍開放：低一級別也轉多有沒有用。專案沒有小時線。
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>新增，未排入</td>
+                        <td>
+                            2B 之後等均線確認，每冒 1
+                            元風險會不會拿回比較多？這次沒有答到。要再問，就得換一個比法、另開方向，而且寫明這些次數已經看過；不能把這次的卡尺、20%、4
+                            倍或 0.5 元放寬後重來。
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+            <h2 id="資料與產物在哪裡">資料與產物在哪裡</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>內容</th>
+                        <th>位置</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>計數彙總</td>
+                        <td>
+                            本任務的
+                            <a
+                                href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261228-lei-source-reread/counts/summary.json"
+                                ><code>counts/summary.json</code></a
+                            >，整理成表在
+                            <a
+                                href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261228-lei-source-reread/counts.md"
+                                >counts.md</a
+                            >
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>事件表、對照表與例圖</td>
+                        <td>
+                            研究資料根目錄
+                            <code
+                                >tasks/20261228-lei-source-reread/counts-f2b-20261228/</code
+                            >；<code>planned</code> 表是空的
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>共用資料</td>
+                        <td>
+                            <code>adjusted-daily-v1</code> 的世代
+                            <code>2026-12-24-20261225T123048Z</code>，讀到
+                            2026-10-12；取得方式見<a
+                                href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/docs/en/research-derived-data.md"
+                                >資料契約</a
+                            >
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>定義與程式</td>
+                        <td>
+                            <a
+                                href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/docs/en/research-program.md"
+                                >研究總覽</a
+                            >的 <code>lei-2b-followup.v1</code>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>結果曝光紀錄</td>
+                        <td>沒有。這個研究沒有讀結果，所以沒有登記曝光</td>
+                    </tr>
+                </tbody>
+            </table>
+            <p>
+                研究資料根目錄是
+                <code>STOCK_RESEARCH_SHARED_ROOT</code>。這個研究沒有 hold
+                資料世代，那個世代之後可能被清掉；彙總不受影響，但要從價格重算就得用當時的世代重數。
+            </p>
+            <h2 id="接下來">接下來</h2>
+            <ul>
+                <li>
+                    停在這裡。不看漲跌，不做停損、部位或帳戶回測，也不開新資料確認。
+                </li>
+                <li>
+                    不因為配不到太多，就放寬卡尺、上限、4 倍下限或 0.5
+                    元，也不改等待天數再數一次。
+                </li>
+                <li>底部 2B 不再提第二個修正版。</li>
+                <li>
+                    能重用的留著：<a
+                        href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/docs/en/research-program.md#reusable-research-artifacts"
+                        >計數步驟的共用程式</a
+                    >
+                    <code>study-counting.v1</code
+                    >，以及先用計數和假設的賺賠形狀估「看得到多小的差別」、不夠就不開結果的做法。
+                </li>
+                <li>#185、#187、#188 維持暫緩，本研究不依賴它們。</li>
+            </ul>
+            <h2 id="讀了什麼">讀了什麼</h2>
+            <p>
+                本報告只整理已保存的紀錄：<a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261228-lei-source-reread/direction-draft.md"
+                    >direction-draft.md</a
+                >、<a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261228-lei-source-reread/source-comparison.md"
+                    >source-comparison.md</a
+                >、<a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261228-lei-source-reread/mission.md"
+                    >mission.md</a
+                >、<a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261228-lei-source-reread/counts.md"
+                    >counts.md</a
+                >、<code>counts/summary.json</code> 與 #240 到 #242
+                的審查留言。沒有讀價格，沒有打開事件表或例圖，也沒有讀
+                2026-10-12 以後的資料。<a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261228-lei-source-reread/mission.md"
+                    >mission.md</a
+                >
+                和
+                <a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261228-lei-source-reread/runbook.md"
+                    >runbook.md</a
+                >
+                是計數前的文件，合併後不再編輯；裡面的「剛站上月線」都是指上面「等到了」的意思。
+            </p>
+            <p class="source">
+                本頁由
+                <a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261228-lei-source-reread/build_web_report.py"
+                    >build_web_report.py</a
+                >
+                從
+                <a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261228-lei-source-reread/report.md"
+                    >report.md</a
+                >
+                產生，內容以 report.md 為準；連到其他檔案的連結開啟 GitHub 上
+                main 的版本。
+            </p>
+        </main>
+    </body>
+</html>
