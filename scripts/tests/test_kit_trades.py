@@ -53,6 +53,22 @@ def test_a_year_at_one_price_costs_one_round_trip() -> None:
     assert run(frame(path({T0 + 21: 110.0})), hold=20)["net"] == pytest.approx(1.1 * ROUND_TRIP)  # sold at the open of t0+21
 
 
+def test_a_purchase_is_never_sold_at_its_own_open() -> None:
+    late = frame(one_price=range(FIRST, FIRST + 4))
+    row = run(late, hold=trades.ENTRY_WAIT)
+    assert (row["entry"], row["exit"]) == (T0 + 5, T0 + 6)
+    with pytest.raises(ValueError, match="hold"):
+        run(late, hold=trades.ENTRY_WAIT - 1)
+
+
+def test_a_list_without_a_day_is_told_as_no_event() -> None:
+    nothing, one = (trades.trade_stock("1101", frame(), FUND, days) for days in ([], [T0]))
+    assert list(nothing.columns) == list(one.columns) and nothing.dtypes.equals(one.dtypes)
+    told = trades.beside_fund(nothing)
+    assert (told["events"], told["stocks"], told["compared"], told["minus_fund_mean"]) == (0, 0, 0, None)
+    assert trades.beside_fund(pd.concat([nothing, one]))["events"] == 1
+
+
 def test_a_locked_day_is_not_bought_or_sold_and_waiting_ends() -> None:
     assert run(frame(one_price=range(FIRST, FIRST + 4)))["entry"] == T0 + 5
     never = run(frame(one_price=range(FIRST, FIRST + 5)))

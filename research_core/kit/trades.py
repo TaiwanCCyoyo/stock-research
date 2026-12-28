@@ -25,6 +25,7 @@ YEAR = 252
 ENTRY_WAIT, EXIT_WAIT = 5, 20
 COMPLETE, NO_BUY, JUMPED, UNSETTLED = "complete", "no_buy", "jump", "unsettled"
 STATUSES = (COMPLETE, NO_BUY, JUMPED, UNSETTLED)
+COLUMNS = {"code": object, "t0": np.int64, "status": object, "entry": np.int64, "exit": np.int64, "net": np.float64, "fund": np.float64}
 
 
 def growth(bought: float, sold: float, tax: float = TAX, slippage: float = SLIPPAGE) -> float:
@@ -46,6 +47,8 @@ def buy_and_hold(stock: Prices, fund: Prices, t0: int, hold: int = YEAR) -> dict
     `status`: `complete`; `no_buy`, no tradable open in five sessions; `jump`, the price level changes before the sale
     without a known reason; `unsettled`, no tradable open to sell at. `fund` can be missing on a complete row.
     """
+    if hold < ENTRY_WAIT:
+        raise ValueError(f"hold must be at least {ENTRY_WAIT}: a late purchase could otherwise be sold at its own open")
     if not stock.valid[t0]:
         raise ValueError("t0 needs a valid close")
     end = t0 + hold + EXIT_WAIT
@@ -66,9 +69,10 @@ def buy_and_hold(stock: Prices, fund: Prices, t0: int, hold: int = YEAR) -> dict
 
 
 def trade_stock(code: str, reference: pd.DataFrame, fund: Prices, days: Iterable[int], hold: int = YEAR) -> pd.DataFrame:
-    """Every purchase of one stock, one row per day of `days`."""
+    """Every purchase of one stock, one row per day of `days`; no day gives the same columns without a row."""
     stock = prices(reference)
-    return pd.DataFrame([{"code": code, **buy_and_hold(stock, fund, int(t0), hold)} for t0 in days])
+    rows = [{"code": code, **buy_and_hold(stock, fund, int(t0), hold)} for t0 in days]
+    return pd.DataFrame(rows, columns=pd.Index(COLUMNS)).astype(COLUMNS)
 
 
 def beside_fund(trades: pd.DataFrame) -> dict[str, Any]:
