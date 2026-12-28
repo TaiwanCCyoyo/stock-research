@@ -391,6 +391,26 @@
                 "cutoff": "2026-10-12"
             },
             "note": "Recorded before the first outcome of the preregistered lp-support.v1 study. Fixed before any outcome was read: the events and both rulers' cells of the finished counts (26626 events after the cooldown, 49352 planned rows). Outcome: first close 4 ATR14 above or below the t0 close within 120 sessions. Lists for 2014-2026 learn only from events whose window ended before the year. Main comparisons: the picked third of each ruler against all events of the same month, beyond an eight-input baseline; Holm over two at 0.05; helpful needs 3 pp and 1.5 pp in both 2014-2017 and 2018-2026; stock-by-year resampling, 10,000 rounds, seed 20261226, widened 1.19 times. Unknown outcomes over 10% in any registered group stop everything. Already seen: all prices of the window, by earlier studies, three of whose reports were read before this direction was chosen; the counts of #177 on how many bottom landmarks of every kind were closed below within 20 sessions; ten example charts of LP days, which end at t0. No LP result by support or resistance was seen. So results describe history and confirm nothing. Dates after 2026-10-12 are not read."
+        },
+        {
+            "id": "20261228-core-stop-net-return-exposure-core-20261228",
+            "kind": "exposure",
+            "scope": "taiwan-price-strategy",
+            "state": "viewed",
+            "window": {
+                "start": "2011-01-03",
+                "end": "2026-10-12"
+            },
+            "recorded_on": "2026-12-28",
+            "source": "tasks/20261228-core-stop-net-return/mission.md",
+            "run": {
+                "task": "20261228-core-stop-net-return",
+                "definition": "core-stop-net-return.v1",
+                "run_id": "core-20261228",
+                "generation": "2026-12-24-20261225T123048Z",
+                "cutoff": "2026-10-12"
+            },
+            "note": "Describes only: net result of buying cooled CORE events and holding a year, or selling by S02, S05 or S11, beside 0050. No test, no ranking, no candidate. Already seen before: all prices of the window; that CORE was chosen on it; the shares of later doublers that had shown an S02 or S05 signal first (20261024-strength-weakening-flags). Not seen: any purchase, sale or net result of these events. Dates after 2026-10-12 are not read."
         }
     ]
 }
