@@ -15,7 +15,8 @@ Two questions:
    beats 0050 on average, still does without its best year and without its ten best trades, and (industry only) beats
    the other CORE trades of the same month.
 
-A scale for planning. It is not tested power, and real strong stocks crowd into fewer themes than these do.
+A scale for planning. It is not tested power or a false-alarm rate, the draft's minimum numbers of trades, stocks and
+years are not applied, the shares of trades are invented, and real strong stocks crowd into fewer themes than these do.
 
 Run: ``uv run python tasks/20261228-core-entry-conditions/what_would_show.py`` (about a minute)
 """
@@ -93,7 +94,7 @@ def world(rng: np.random.Generator, own: float, theme: float) -> tuple[Floats, F
 
 
 def passes(excess: Floats, years: NDArray[np.int64]) -> bool:
-    """The draft's rule for one group."""
+    """The draft's rule for one group; its best year is the one that adds the most in total."""
     if excess.mean() <= 0 or np.sort(excess)[:-10].mean() <= 0:
         return False
     best = np.bincount(years, weights=excess, minlength=len(PER_YEAR)).argmax()
