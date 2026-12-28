@@ -27,8 +27,9 @@ from research_core.research_data_paths import checked_path
 
 ENV_KEY = "STOCK_RESEARCH_SHARED_ROOT"
 LOGGER = logging.getLogger(__name__)
-# Seconds for each attempt at listing the worktrees; only a timeout is tried again.
-WORKTREE_LIST_TIMEOUTS = (30, 60)
+# Seconds; only a timed-out listing is tried again, once.
+WORKTREE_LIST_TIMEOUT = 30
+WORKTREE_LIST_RETRY_TIMEOUT = 60
 
 
 class SharedRootError(ValueError):
@@ -38,24 +39,24 @@ class SharedRootError(ValueError):
 def _worktrees(primary: Path) -> list[Path]:
     """Every checkout registered with primary's Git object store, primary included."""
     environment = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
-    command = ["git", "-c", "core.quotePath=false", "-C", str(primary), "worktree", "list", "--porcelain", "-z"]
-    for attempt, timeout in enumerate(WORKTREE_LIST_TIMEOUTS, start=1):
-        try:
-            result = subprocess.run(
-                command,
-                capture_output=True,
-                text=True,
-                encoding="utf-8",
-                check=False,
-                env=environment,
-                timeout=timeout,
-                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-            )
-            break
-        except subprocess.TimeoutExpired:
-            LOGGER.warning("git worktree list timed out after %ds (attempt %d of %d): %s", timeout, attempt, len(WORKTREE_LIST_TIMEOUTS), primary)
-            if attempt == len(WORKTREE_LIST_TIMEOUTS):
-                raise
+
+    def listing(timeout: float) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            ["git", "-c", "core.quotePath=false", "-C", str(primary), "worktree", "list", "--porcelain", "-z"],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            check=False,
+            env=environment,
+            timeout=timeout,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+
+    try:
+        result = listing(WORKTREE_LIST_TIMEOUT)
+    except subprocess.TimeoutExpired:
+        LOGGER.warning("git worktree list timed out after %ds; trying once more with %ds: %s", WORKTREE_LIST_TIMEOUT, WORKTREE_LIST_RETRY_TIMEOUT, primary)
+        result = listing(WORKTREE_LIST_RETRY_TIMEOUT)
     if result.returncode != 0:
         raise SharedRootError(f"cannot list worktrees of {primary}: {result.stderr.strip()}")
     return [Path(field.removeprefix("worktree ")).resolve() for field in result.stdout.split("\0") if field.startswith("worktree ")]
