@@ -263,6 +263,9 @@ def headline(known: Mapping[str, Any], p1: Mapping[str, Any], early: Mapping[str
         f"冷卻後共 {known['events']:,} 筆，算得完整的 {rows['complete']:,} 筆；買不到 {rows['no_buy']:,}、判不出來 {rows['undecided']:,}、"
         f"價格接不起來 {rows['jump']:,}、沒結算 {rows['unsettled']:,}。"
     )
+    same = p1["hold"]["same_events_as_fund"]
+    if same["n"] < rows["complete"]:  # the two averages of the sentence are then not about the same trades
+        sample += f"0050 只有 {same['n']:,} 筆有報價可比，同一批抱滿一年平均 {_signed(same['mean'])}。"
     if known["not_known"]["within_limit"]:
         text = (
             f"過去買進強勢股抱滿一年，平均每筆淨報酬 {hold}，同期 0050 是 {fund}；{names}就賣的，各是 {stops}"

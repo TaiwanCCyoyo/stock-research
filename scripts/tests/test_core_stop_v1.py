@@ -397,6 +397,13 @@ def test_a_sample_that_is_known_well_enough_gets_the_agreed_sentence_and_never_a
     text = told["headline"]["text"]
     assert text.startswith("過去買進強勢股抱滿一年，平均每筆淨報酬 +") and text.endswith("沒有判斷哪種有用。")
     assert "跌一成、跌破季線、從高點回落兩成就賣的" in text
+    assert "可比" not in told["headline"]["sample"]
+    fewer = table.assign(fund=table["fund"].where(table["code"].ne("4")))  # 0050 has no quote for one of the two that doubled
+    apart = report.summarize(fewer.loc[~fewer["code"].isin(["8", "9"])], CAL)
+    assert apart["groups"]["hold"]["mean"] == told["groups"]["hold"]["mean"]
+    same = apart["groups"]["hold"]["same_events_as_fund"]
+    assert same["n"] == 6 and same["mean"] < told["groups"]["hold"]["mean"]
+    assert apart["headline"]["sample"].endswith(f"0050 只有 6 筆有報價可比，同一批抱滿一年平均 {same['mean']:+.1f}%。")
     assert not any(word in json.dumps(told, ensure_ascii=False) for word in ("最好", "有幫助", "候選", "p_value"))
 
 
