@@ -1,0 +1,1285 @@
+<!doctype html>
+<html lang="zh-Hant">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>過去買進強勢股，抱滿一年和三種停損各拿回多少：報告</title>
+        <script type="application/ld+json">
+            {
+                "@context": "https://schema.org",
+                "@type": "Report",
+                "identifier": "20261228-core-stop-net-return",
+                "name": "過去買進強勢股，抱滿一年和三種停損各拿回多少：報告",
+                "dateCreated": "2026-12-28",
+                "citation": "../research-lineage.md",
+                "isBasedOn": [
+                    {
+                        "@type": "CreativeWork",
+                        "identifier": "20261021-momentum-only-doubling",
+                        "name": "momentum-only-doubling",
+                        "description": "直接基線：CORE 條件、1,942 檔母體、日曆、21 日冷卻、一年內翻倍的定義",
+                        "url": "https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261021-momentum-only-doubling/report.md"
+                    },
+                    {
+                        "@type": "CreativeWork",
+                        "identifier": "20261024-strength-weakening-flags",
+                        "name": "strength-weakening-flags",
+                        "description": "直接基線：翻倍前出現過跌破季線、跌一成的比例，選停損前已看過；承接它的 Q3",
+                        "url": "https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261024-strength-weakening-flags/report.md"
+                    },
+                    {
+                        "@type": "CreativeWork",
+                        "identifier": "20261105-pattern-stops-high-multiples",
+                        "name": "pattern-stops-high-multiples",
+                        "description": "方法來源：S02、S05、S11 三條停損線與錯殺的算法",
+                        "url": "https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261105-pattern-stops-high-multiples/mission.md"
+                    },
+                    {
+                        "@type": "CreativeWork",
+                        "identifier": "20261223-lei-bottom-patterns",
+                        "name": "lei-bottom-patterns",
+                        "description": "方法來源：單筆交易的手續費、稅與滑價，和 0050 並列的做法",
+                        "url": "https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261223-lei-bottom-patterns/report.md"
+                    }
+                ]
+            }
+        </script>
+        <style>
+            body {
+                font-family:
+                    system-ui,
+                    -apple-system,
+                    "Noto Sans TC",
+                    sans-serif;
+                line-height: 1.6;
+                max-width: 960px;
+                margin: 0 auto;
+                padding: 1rem 1.25rem 3rem;
+                color: #1f2328;
+                background: #fff;
+            }
+            h1 {
+                font-size: 1.6rem;
+            }
+            h2 {
+                font-size: 1.25rem;
+                border-bottom: 1px solid #d0d7de;
+                padding-bottom: 0.25rem;
+                margin-top: 2rem;
+            }
+            h3 {
+                font-size: 1.05rem;
+            }
+            table {
+                border-collapse: collapse;
+                display: block;
+                overflow-x: auto;
+                font-size: 0.9rem;
+            }
+            th,
+            td {
+                border: 1px solid #d0d7de;
+                padding: 0.3rem 0.5rem;
+            }
+            th {
+                background: #f6f8fa;
+            }
+            blockquote {
+                margin: 0;
+                padding: 0.5rem 1rem;
+                border-left: 4px solid #0969da;
+                background: #f6f8fa;
+            }
+            code {
+                font-size: 0.85em;
+                background: #f6f8fa;
+                padding: 0 0.2rem;
+            }
+            pre {
+                overflow-x: auto;
+                background: #f6f8fa;
+                padding: 0.5rem;
+            }
+            .source {
+                font-size: 0.85rem;
+                color: #59636e;
+            }
+            @media (prefers-color-scheme: dark) {
+                body {
+                    color: #e6edf3;
+                    background: #0d1117;
+                }
+                th,
+                blockquote,
+                code,
+                pre {
+                    background: #161b22;
+                }
+                th,
+                td {
+                    border-color: #30363d;
+                }
+                .source {
+                    color: #9198a1;
+                }
+            }
+        </style>
+    </head>
+    <body>
+        <main>
+            <h1 id="過去買進強勢股抱滿一年和三種停損各拿回多少報告">
+                過去買進強勢股，抱滿一年和三種停損各拿回多少：報告
+            </h1>
+            <p>
+                擁有者原話目的：找到停損不會排掉過多會變成高倍股的停損方法，卻又不會讓停損要賠太多
+            </p>
+            <p>
+                狀態：<strong>研究完成，只描述。</strong>
+                這題在計數以前就選好只描述，所以這裡沒有檢定、沒有排名，也不判斷哪種停損有用。
+            </p>
+            <p>
+                規則與紀錄：<a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261228-core-stop-net-return/direction-draft.md"
+                    >方向稿</a
+                >、<a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261228-core-stop-net-return/mission.md"
+                    >登記</a
+                >、<a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261228-core-stop-net-return/runbook.md"
+                    >手冊</a
+                >、<a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261228-core-stop-net-return/research-lineage.md"
+                    >研究脈絡</a
+                >、<a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261228-core-stop-net-return/web-report/index.html"
+                    >web report</a
+                >；數字全部抄自
+                <a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261228-core-stop-net-return/results/summary.json"
+                    ><code>results/summary.json</code></a
+                >，筆數另見
+                <a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261228-core-stop-net-return/results/counts.json"
+                    ><code>results/counts.json</code></a
+                >
+                與
+                <a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261228-core-stop-net-return/results/known.json"
+                    ><code>results/known.json</code></a
+                >。
+            </p>
+            <h2 id="頭條">頭條</h2>
+            <blockquote>
+                <p>
+                    過去買進強勢股抱滿一年，平均每筆淨報酬 +7.7%（0050
+                    有報價可比的 5,406 筆：抱滿一年 +7.7%，同期 0050
+                    +17.8%）；跌一成、跌破季線、從高點回落兩成就賣的，各是
+                    +3.1%、+2.6%、+1.2%（次要：一年內翻倍的，各有 38.8%、65.1%
+                    到 65.7%、60.1%
+                    在翻倍前被賣掉）。這是過去的描述，沒有判斷哪種有用。
+                </p>
+            </blockquote>
+            <p>
+                冷卻後共 5,503 筆，算得完整的 5,429 筆；買不到 1、判不出來
+                41、價格接不起來 28、沒結算 4。
+            </p>
+            <h2 id="30-秒回顧">30 秒回顧</h2>
+            <ul>
+                <li>
+                    <strong>在問什麼：</strong>
+                    強勢股真的買進、賣出，每筆拿回多少？同一筆買進，抱滿一年，或用三種停損之一提早賣，各是多少？
+                </li>
+                <li>
+                    <strong>強勢股（CORE）：</strong>
+                    收盤至少是年均價（SMA240）的 1.6 倍，而且至少是前 250
+                    日最低收盤的 2.5 倍。
+                </li>
+                <li>
+                    <strong>怎麼買賣：</strong> 條件出現的隔天開盤買。抱滿一年約
+                    252
+                    個交易日再賣；停損是收盤碰到線，隔天開盤賣，賣掉後放現金。買賣都扣手續費、稅和滑價。
+                </li>
+                <li>
+                    <strong>三種停損：</strong>
+                    跌一成（S02）、跌破季線（S05）、從最高收盤回落兩成（S11）。三種永遠照這個順序寫，不是名次。
+                </li>
+                <li>
+                    <strong>平均和中位數差很多：</strong> 抱滿一年平均
+                    +7.7%，中位數卻是
+                    −12.5%，賺錢的不到四成。平均是被大漲的單子拉高的。
+                </li>
+                <li>
+                    <strong>同期 0050：</strong> 平均 +17.8%，抱滿一年比它少
+                    10.1 個百分點。0050 一樣抱滿，不跟著停損提早賣。
+                </li>
+                <li>
+                    <strong>同一筆拿來比，兩種看法方向不同：</strong>
+                    看筆數，停損拿回比較多的占 48% 到 61%；看平均，停損比抱滿少
+                    4.6 到 6.5 個百分點。
+                </li>
+                <li>
+                    <strong>不能讀成什麼：</strong>
+                    不能說哪種停損有用或沒用，也不能照著交易。這段歷史早就看過，不確定的範圍也算不出來。
+                </li>
+            </ul>
+            <h2 id="頭條發布確認">頭條發布確認</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>項目</th>
+                        <th>內容</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>形狀</td>
+                        <td>
+                            方向稿 ② 的第一種「數字完整」。算不出來的 73
+                            筆，占全部 1.33%，沒有超過 10%。不是新的形狀，沒有
+                            amendment
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>和假頭條的不同</td>
+                        <td>
+                            程式照登記 M4
+                            填字，一字未改。「淨賺」寫成「淨報酬」是登記寫的，因為數字可能是負的。0050
+                            有 23
+                            筆沒有報價可比，所以程式把同一批抱滿的平均放進括號，免得兩個平均說的不是同一批（登記
+                            M3）
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>結果證據</td>
+                        <td>
+                            <code>summary.json</code> 的
+                            <code>headline</code
+                            >、<code>groups</code>、<code>early_sales</code>；算不出來的比例在
+                            <code>known.not_known</code>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>先後順序</td>
+                        <td>
+                            計數在 <code>7f88201d</code> 跑完；曝光先
+                            commit（<code>29497de7</code>），才讀買進後的價格；筆數與未知先
+                            commit（<code>e1a43f79</code>），才彙總賺賠
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+            <h2 id="每筆落在哪一格">每筆落在哪一格</h2>
+            <p>
+                t0（條件出現那天）從 2011-01-03 到 2025-08-26，1,942 檔裡有
+                1,013 檔出現過。同一檔相隔至少 21 個交易日。
+            </p>
+            <table>
+                <thead>
+                    <tr>
+                        <th>格</th>
+                        <th style="text-align: right">筆數</th>
+                        <th>說明</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>冷卻後的全部事件</td>
+                        <td style="text-align: right">5,503</td>
+                        <td>固定的分母</td>
+                    </tr>
+                    <tr>
+                        <td><strong>算得完整（共同樣本）</strong></td>
+                        <td style="text-align: right">
+                            <strong>5,429</strong>
+                        </td>
+                        <td>下面的主要數字都用這些</td>
+                    </tr>
+                    <tr>
+                        <td>判不出來</td>
+                        <td style="text-align: right">41</td>
+                        <td>季線算不出來，而且還沒觸發</td>
+                    </tr>
+                    <tr>
+                        <td>價格接不起來</td>
+                        <td style="text-align: right">28</td>
+                        <td>
+                            9
+                            檔的還原價中途出現四成以上的斷層，共用資料裡沒有公司行動可以解釋，那天以後都當未知
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>沒結算</td>
+                        <td style="text-align: right">4</td>
+                        <td>滿一年後 20 個交易日內都賣不掉，都是同一檔</td>
+                    </tr>
+                    <tr>
+                        <td>買不到</td>
+                        <td style="text-align: right">1</td>
+                        <td>連續五天沒有可成交日；第一天是漲停</td>
+                    </tr>
+                </tbody>
+            </table>
+            <ul>
+                <li>
+                    判不出來、價格接不起來、沒結算合計 73 筆，占
+                    1.33%。不是沒有缺失，但離一成的線很遠。
+                </li>
+                <li>
+                    晚買到的有 70 筆，第一天多半是漲停（64 筆），其餘是跌停 5
+                    筆、沒有報價 1 筆。
+                </li>
+                <li>
+                    抱滿的結果不知道、停損卻早就賣掉的：跌一成 18 筆、跌破季線
+                    23 筆、從高點回落兩成 26 筆。這些停損的結果照算，放在<a
+                        href="#%E8%A3%9C%E5%85%85%E6%8A%B1%E6%BB%BF%E7%9A%84%E7%B5%90%E6%9E%9C%E4%B8%8D%E7%9F%A5%E9%81%93%E7%9A%84%E9%82%A3%E4%BA%9B"
+                        >補充</a
+                    >，不進共同樣本。
+                </li>
+            </ul>
+            <h2 id="p1-四組各自拿回多少">P1 四組各自拿回多少</h2>
+            <p>
+                單位是投入金額的百分比，已扣成本。各欄的百分位是「由低到高排，排在那個位置的一筆」。
+            </p>
+            <table>
+                <thead>
+                    <tr>
+                        <th>做法</th>
+                        <th style="text-align: right">筆數</th>
+                        <th style="text-align: right">平均</th>
+                        <th style="text-align: right">中位數</th>
+                        <th style="text-align: right">第 10 百分位</th>
+                        <th style="text-align: right">第 25</th>
+                        <th style="text-align: right">第 75</th>
+                        <th style="text-align: right">第 90</th>
+                        <th style="text-align: right">賺錢占比</th>
+                        <th style="text-align: right">抱幾天（中位數）</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>抱滿一年</td>
+                        <td style="text-align: right">5,429</td>
+                        <td style="text-align: right">+7.7</td>
+                        <td style="text-align: right">
+                            <strong>−12.5</strong>
+                        </td>
+                        <td style="text-align: right">−48.0</td>
+                        <td style="text-align: right">−34.1</td>
+                        <td style="text-align: right">+23.2</td>
+                        <td style="text-align: right">+81.2</td>
+                        <td style="text-align: right">38.8%</td>
+                        <td style="text-align: right">252</td>
+                    </tr>
+                    <tr>
+                        <td>跌一成就賣</td>
+                        <td style="text-align: right">5,429</td>
+                        <td style="text-align: right">+3.1</td>
+                        <td style="text-align: right">
+                            <strong>−12.3</strong>
+                        </td>
+                        <td style="text-align: right">−18.6</td>
+                        <td style="text-align: right">−15.0</td>
+                        <td style="text-align: right">−9.7</td>
+                        <td style="text-align: right">+39.4</td>
+                        <td style="text-align: right">16.2%</td>
+                        <td style="text-align: right">26</td>
+                    </tr>
+                    <tr>
+                        <td>跌破季線就賣</td>
+                        <td style="text-align: right">5,429</td>
+                        <td style="text-align: right">+2.6</td>
+                        <td style="text-align: right"><strong>−6.4</strong></td>
+                        <td style="text-align: right">−20.9</td>
+                        <td style="text-align: right">−14.1</td>
+                        <td style="text-align: right">+4.0</td>
+                        <td style="text-align: right">+31.0</td>
+                        <td style="text-align: right">31.9%</td>
+                        <td style="text-align: right">30</td>
+                    </tr>
+                    <tr>
+                        <td>從高點回落兩成就賣</td>
+                        <td style="text-align: right">5,429</td>
+                        <td style="text-align: right">+1.2</td>
+                        <td style="text-align: right">
+                            <strong>−10.7</strong>
+                        </td>
+                        <td style="text-align: right">−23.0</td>
+                        <td style="text-align: right">−19.6</td>
+                        <td style="text-align: right">+8.6</td>
+                        <td style="text-align: right">+39.0</td>
+                        <td style="text-align: right">33.6%</td>
+                        <td style="text-align: right">37</td>
+                    </tr>
+                </tbody>
+            </table>
+            <p>
+                <strong>和同期 0050 並列。</strong> 0050
+                用同樣的買進日和最後賣出日，不跟著停損提早賣。買進或賣出那天
+                0050 沒有報價的有 23 筆，所以這裡是 5,406 筆。
+            </p>
+            <table>
+                <thead>
+                    <tr>
+                        <th>同一批 5,406 筆</th>
+                        <th style="text-align: right">平均</th>
+                        <th style="text-align: right">減同期 0050（百分點）</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>同期 0050</td>
+                        <td style="text-align: right">+17.8</td>
+                        <td style="text-align: right">—</td>
+                    </tr>
+                    <tr>
+                        <td>抱滿一年</td>
+                        <td style="text-align: right">+7.7</td>
+                        <td style="text-align: right">−10.1</td>
+                    </tr>
+                    <tr>
+                        <td>跌一成就賣</td>
+                        <td style="text-align: right">+3.1</td>
+                        <td style="text-align: right">−14.6</td>
+                    </tr>
+                    <tr>
+                        <td>跌破季線就賣</td>
+                        <td style="text-align: right">+2.6</td>
+                        <td style="text-align: right">−15.2</td>
+                    </tr>
+                    <tr>
+                        <td>從高點回落兩成就賣</td>
+                        <td style="text-align: right">+1.2</td>
+                        <td style="text-align: right">−16.6</td>
+                    </tr>
+                </tbody>
+            </table>
+            <p>
+                同期 0050 的中位數是 +15.7。停損那三列賣掉後放現金，利率當
+                0，所以和 0050 的差，有一大段時間其實是空手和 0050 在比。
+            </p>
+            <p>
+                <strong
+                    >次要：停損賣掉後換成 0050，抱到同一個最後賣出日。</strong
+                >
+                這是另一種做法，不是空手。
+            </p>
+            <table>
+                <thead>
+                    <tr>
+                        <th>做法</th>
+                        <th style="text-align: right">筆數</th>
+                        <th style="text-align: right">平均</th>
+                        <th style="text-align: right">中位數</th>
+                        <th style="text-align: right">第 10 百分位</th>
+                        <th style="text-align: right">第 90 百分位</th>
+                        <th style="text-align: right">
+                            減抱滿一年（平均，百分點）
+                        </th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>跌一成，換 0050</td>
+                        <td style="text-align: right">5,408</td>
+                        <td style="text-align: right">+13.5</td>
+                        <td style="text-align: right">+0.0</td>
+                        <td style="text-align: right">−22.8</td>
+                        <td style="text-align: right">+50.8</td>
+                        <td style="text-align: right">+5.8</td>
+                    </tr>
+                    <tr>
+                        <td>跌破季線，換 0050</td>
+                        <td style="text-align: right">5,407</td>
+                        <td style="text-align: right">+17.2</td>
+                        <td style="text-align: right">+7.8</td>
+                        <td style="text-align: right">−22.2</td>
+                        <td style="text-align: right">+58.7</td>
+                        <td style="text-align: right">+9.5</td>
+                    </tr>
+                    <tr>
+                        <td>從高點回落兩成，換 0050</td>
+                        <td style="text-align: right">5,407</td>
+                        <td style="text-align: right">+14.5</td>
+                        <td style="text-align: right">+3.4</td>
+                        <td style="text-align: right">−24.3</td>
+                        <td style="text-align: right">+65.6</td>
+                        <td style="text-align: right">+6.8</td>
+                    </tr>
+                </tbody>
+            </table>
+            <p>
+                停損多半一兩個月內就賣掉，之後的大半年抱的都是
+                0050，所以這三列有很大一部分是 0050
+                自己的漲跌。筆數和上一張表差一兩筆，不是完全同一批。
+            </p>
+            <h2 id="p2-同一筆停損比抱滿多拿或少拿多少">
+                P2 同一筆，停損比抱滿多拿或少拿多少
+            </h2>
+            <p>單位是百分點，負的是停損拿回比較少。</p>
+            <table>
+                <thead>
+                    <tr>
+                        <th>停損</th>
+                        <th style="text-align: right">平均</th>
+                        <th style="text-align: right">中位數</th>
+                        <th style="text-align: right">第 10 百分位</th>
+                        <th style="text-align: right">第 25</th>
+                        <th style="text-align: right">第 75</th>
+                        <th style="text-align: right">第 90</th>
+                        <th style="text-align: right">停損拿回較多</th>
+                        <th style="text-align: right">一樣</th>
+                        <th style="text-align: right">停損拿回較少</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>跌一成</td>
+                        <td style="text-align: right">−4.6</td>
+                        <td style="text-align: right">0.0</td>
+                        <td style="text-align: right">−47.4</td>
+                        <td style="text-align: right">−10.7</td>
+                        <td style="text-align: right">+19.9</td>
+                        <td style="text-align: right">+34.4</td>
+                        <td style="text-align: right">48.3%</td>
+                        <td style="text-align: right">17.3%</td>
+                        <td style="text-align: right">34.5%</td>
+                    </tr>
+                    <tr>
+                        <td>跌破季線</td>
+                        <td style="text-align: right">−5.1</td>
+                        <td style="text-align: right">+9.5</td>
+                        <td style="text-align: right">−66.4</td>
+                        <td style="text-align: right">−19.0</td>
+                        <td style="text-align: right">+27.4</td>
+                        <td style="text-align: right">+42.7</td>
+                        <td style="text-align: right">60.6%</td>
+                        <td style="text-align: right">0.1%</td>
+                        <td style="text-align: right">39.3%</td>
+                    </tr>
+                    <tr>
+                        <td>從高點回落兩成</td>
+                        <td style="text-align: right">−6.5</td>
+                        <td style="text-align: right">+6.8</td>
+                        <td style="text-align: right">−63.0</td>
+                        <td style="text-align: right">−18.0</td>
+                        <td style="text-align: right">+25.5</td>
+                        <td style="text-align: right">+40.9</td>
+                        <td style="text-align: right">57.9%</td>
+                        <td style="text-align: right">1.0%</td>
+                        <td style="text-align: right">41.1%</td>
+                    </tr>
+                </tbody>
+            </table>
+            <p>
+                筆數上，停損拿回較多的比拿回較少的多；平均卻是負的，因為少拿的那一邊尾巴很長：最差的一成，少拿
+                47 到 66 個百分點以上。占比四捨五入，加起來會差一點。
+            </p>
+            <p>
+                停損真的賣掉的占比：跌一成 82.8%，跌破季線接近
+                100%，從高點回落兩成
+                99.2%。後兩種一年內幾乎每筆都會賣，實際上是「抱一兩個月」的做法。
+            </p>
+            <h2 id="p3-次要一年內翻倍的有多少在翻倍前就被賣掉">
+                P3 次要：一年內翻倍的，有多少在翻倍前就被賣掉
+            </h2>
+            <p>一年內收盤到過 t0 收盤 2 倍的有 996 筆。</p>
+            <table>
+                <thead>
+                    <tr>
+                        <th>停損</th>
+                        <th style="text-align: right">翻倍當天以前就賣掉</th>
+                        <th style="text-align: right">判不出來</th>
+                        <th style="text-align: right">
+                            占比（判不出來的都不算、都算）
+                        </th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>跌一成</td>
+                        <td style="text-align: right">386</td>
+                        <td style="text-align: right">0</td>
+                        <td style="text-align: right">38.8%</td>
+                    </tr>
+                    <tr>
+                        <td>跌破季線</td>
+                        <td style="text-align: right">648</td>
+                        <td style="text-align: right">6</td>
+                        <td style="text-align: right">65.1% 到 65.7%</td>
+                    </tr>
+                    <tr>
+                        <td>從高點回落兩成</td>
+                        <td style="text-align: right">599</td>
+                        <td style="text-align: right">0</td>
+                        <td style="text-align: right">60.1%</td>
+                    </tr>
+                </tbody>
+            </table>
+            <p>
+                前作看過的是「翻倍前出現過這個訊號」（跌一成 41.11%、跌破季線
+                66.04%），每天都算一次、沒有真的賣；這裡是冷卻後、真的買賣的筆數，兩邊不能互換。
+            </p>
+            <h2 id="p4-次要停損賣掉的單賠多少">P4 次要：停損賣掉的單賠多少</h2>
+            <p>
+                這裡包括抱滿的結果不知道、但停損已經賣掉的單，所以筆數和 P1
+                不同。
+            </p>
+            <table>
+                <thead>
+                    <tr>
+                        <th>停損</th>
+                        <th style="text-align: right">筆數</th>
+                        <th style="text-align: right">平均</th>
+                        <th style="text-align: right">中位數</th>
+                        <th style="text-align: right">賠錢占比</th>
+                        <th style="text-align: right">最差一成的平均</th>
+                        <th style="text-align: right">
+                            抱幾天：第 10／中位數／第 90
+                        </th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>跌一成</td>
+                        <td style="text-align: right">4,546</td>
+                        <td style="text-align: right">−14.0</td>
+                        <td style="text-align: right">−13.1</td>
+                        <td style="text-align: right">99.9%</td>
+                        <td style="text-align: right">−24.5</td>
+                        <td style="text-align: right">4 ／ 18 ／ 116.5</td>
+                    </tr>
+                    <tr>
+                        <td>跌破季線</td>
+                        <td style="text-align: right">5,452</td>
+                        <td style="text-align: right">+2.5</td>
+                        <td style="text-align: right">−6.4</td>
+                        <td style="text-align: right">68.1%</td>
+                        <td style="text-align: right">−27.2</td>
+                        <td style="text-align: right">4 ／ 30 ／ 75</td>
+                    </tr>
+                    <tr>
+                        <td>從高點回落兩成</td>
+                        <td style="text-align: right">5,451</td>
+                        <td style="text-align: right">+0.8</td>
+                        <td style="text-align: right">−10.8</td>
+                        <td style="text-align: right">66.7%</td>
+                        <td style="text-align: right">−26.8</td>
+                        <td style="text-align: right">12 ／ 37 ／ 107</td>
+                    </tr>
+                </tbody>
+            </table>
+            <ul>
+                <li>
+                    「跌一成」賣掉的平均賠 14.0%，不是
+                    10%。一成是收盤的訊號線，不是虧損上限：隔天才買、跌破後隔天才賣，還要扣成本。
+                </li>
+                <li>
+                    訊號隔天賣不掉的不多，多半是跌停：跌一成 75 筆裡 68
+                    筆，跌破季線 54 筆裡 46 筆，從高點回落兩成 74 筆裡 67
+                    筆。這些都等到能成交那天才賣，照實算。
+                </li>
+            </ul>
+            <h2 id="p5-次要靠不靠少數幾筆">P5 次要：靠不靠少數幾筆</h2>
+            <p>
+                拿掉之後的平均。每一組各拿掉自己最賺的，最好的一年四組都是 2020
+                年。
+            </p>
+            <table>
+                <thead>
+                    <tr>
+                        <th>做法</th>
+                        <th style="text-align: right">原本</th>
+                        <th style="text-align: right">拿掉最賺 10 筆</th>
+                        <th style="text-align: right">拿掉最賺的一檔</th>
+                        <th style="text-align: right">拿掉 2020 年</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>抱滿一年</td>
+                        <td style="text-align: right">+7.7</td>
+                        <td style="text-align: right">+6.3</td>
+                        <td style="text-align: right">+7.0</td>
+                        <td style="text-align: right">+3.1</td>
+                    </tr>
+                    <tr>
+                        <td>跌一成就賣</td>
+                        <td style="text-align: right">+3.1</td>
+                        <td style="text-align: right">+1.8</td>
+                        <td style="text-align: right">+2.6</td>
+                        <td style="text-align: right">+0.9</td>
+                    </tr>
+                    <tr>
+                        <td>跌破季線就賣</td>
+                        <td style="text-align: right">+2.6</td>
+                        <td style="text-align: right">+1.4</td>
+                        <td style="text-align: right">+1.8</td>
+                        <td style="text-align: right">+0.7</td>
+                    </tr>
+                    <tr>
+                        <td>從高點回落兩成就賣</td>
+                        <td style="text-align: right">+1.2</td>
+                        <td style="text-align: right">+0.6</td>
+                        <td style="text-align: right">+0.9</td>
+                        <td style="text-align: right">+0.1</td>
+                    </tr>
+                </tbody>
+            </table>
+            <p>
+                「停損減抱滿」的平均，拿掉的是<strong>抱滿</strong>最賺的那些，三種停損拿掉同一批。這樣選本來就偏向停損，只用來看差距有多少來自少數大漲的單子。
+            </p>
+            <table>
+                <thead>
+                    <tr>
+                        <th>停損減抱滿（百分點）</th>
+                        <th style="text-align: right">原本</th>
+                        <th style="text-align: right">拿掉抱滿最賺 10 筆</th>
+                        <th style="text-align: right">拿掉抱滿最賺的一檔</th>
+                        <th style="text-align: right">拿掉 2020 年</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>跌一成</td>
+                        <td style="text-align: right">−4.6</td>
+                        <td style="text-align: right">−4.4</td>
+                        <td style="text-align: right">−4.3</td>
+                        <td style="text-align: right">−2.2</td>
+                    </tr>
+                    <tr>
+                        <td>跌破季線</td>
+                        <td style="text-align: right">−5.1</td>
+                        <td style="text-align: right">−4.7</td>
+                        <td style="text-align: right">−5.2</td>
+                        <td style="text-align: right">−2.4</td>
+                    </tr>
+                    <tr>
+                        <td>從高點回落兩成</td>
+                        <td style="text-align: right">−6.5</td>
+                        <td style="text-align: right">−5.3</td>
+                        <td style="text-align: right">−5.9</td>
+                        <td style="text-align: right">−3.0</td>
+                    </tr>
+                </tbody>
+            </table>
+            <p>
+                <strong>逐年的平均。</strong> 年份是 t0 那年，賣出多半在隔年。
+            </p>
+            <table>
+                <thead>
+                    <tr>
+                        <th>年</th>
+                        <th style="text-align: right">筆數</th>
+                        <th style="text-align: right">抱滿一年</th>
+                        <th style="text-align: right">抱滿的中位數</th>
+                        <th style="text-align: right">跌一成</th>
+                        <th style="text-align: right">跌破季線</th>
+                        <th style="text-align: right">從高點回落兩成</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>2011</td>
+                        <td style="text-align: right">85</td>
+                        <td style="text-align: right">−19.7</td>
+                        <td style="text-align: right">−20.4</td>
+                        <td style="text-align: right">−10.9</td>
+                        <td style="text-align: right">−8.2</td>
+                        <td style="text-align: right">−12.8</td>
+                    </tr>
+                    <tr>
+                        <td>2012</td>
+                        <td style="text-align: right">36</td>
+                        <td style="text-align: right">+15.6</td>
+                        <td style="text-align: right">+12.0</td>
+                        <td style="text-align: right">+6.0</td>
+                        <td style="text-align: right">+7.1</td>
+                        <td style="text-align: right">−1.9</td>
+                    </tr>
+                    <tr>
+                        <td>2013</td>
+                        <td style="text-align: right">310</td>
+                        <td style="text-align: right">+11.1</td>
+                        <td style="text-align: right">−0.5</td>
+                        <td style="text-align: right">+7.7</td>
+                        <td style="text-align: right">+9.7</td>
+                        <td style="text-align: right">+10.8</td>
+                    </tr>
+                    <tr>
+                        <td>2014</td>
+                        <td style="text-align: right">389</td>
+                        <td style="text-align: right">−10.2</td>
+                        <td style="text-align: right">−18.1</td>
+                        <td style="text-align: right">−4.7</td>
+                        <td style="text-align: right">+0.6</td>
+                        <td style="text-align: right">−4.2</td>
+                    </tr>
+                    <tr>
+                        <td>2015</td>
+                        <td style="text-align: right">120</td>
+                        <td style="text-align: right">−7.5</td>
+                        <td style="text-align: right">−22.2</td>
+                        <td style="text-align: right">+0.0</td>
+                        <td style="text-align: right">−0.5</td>
+                        <td style="text-align: right">−2.5</td>
+                    </tr>
+                    <tr>
+                        <td>2016</td>
+                        <td style="text-align: right">210</td>
+                        <td style="text-align: right">+12.0</td>
+                        <td style="text-align: right">−2.8</td>
+                        <td style="text-align: right">+6.3</td>
+                        <td style="text-align: right">+1.0</td>
+                        <td style="text-align: right">+1.3</td>
+                    </tr>
+                    <tr>
+                        <td>2017</td>
+                        <td style="text-align: right">337</td>
+                        <td style="text-align: right">−7.0</td>
+                        <td style="text-align: right">−16.8</td>
+                        <td style="text-align: right">−2.9</td>
+                        <td style="text-align: right">+1.7</td>
+                        <td style="text-align: right">+4.6</td>
+                    </tr>
+                    <tr>
+                        <td>2018</td>
+                        <td style="text-align: right">206</td>
+                        <td style="text-align: right">−26.2</td>
+                        <td style="text-align: right">−36.5</td>
+                        <td style="text-align: right">−11.9</td>
+                        <td style="text-align: right">−5.5</td>
+                        <td style="text-align: right">−6.5</td>
+                    </tr>
+                    <tr>
+                        <td>2019</td>
+                        <td style="text-align: right">212</td>
+                        <td style="text-align: right">+21.1</td>
+                        <td style="text-align: right">+2.5</td>
+                        <td style="text-align: right">−4.9</td>
+                        <td style="text-align: right">+1.5</td>
+                        <td style="text-align: right">−3.8</td>
+                    </tr>
+                    <tr>
+                        <td>2020</td>
+                        <td style="text-align: right">656</td>
+                        <td style="text-align: right">+40.5</td>
+                        <td style="text-align: right">+8.8</td>
+                        <td style="text-align: right">+18.8</td>
+                        <td style="text-align: right">+16.1</td>
+                        <td style="text-align: right">+8.8</td>
+                    </tr>
+                    <tr>
+                        <td>2021</td>
+                        <td style="text-align: right">1,159</td>
+                        <td style="text-align: right">−6.6</td>
+                        <td style="text-align: right">−21.9</td>
+                        <td style="text-align: right">−3.6</td>
+                        <td style="text-align: right">−1.6</td>
+                        <td style="text-align: right">−2.5</td>
+                    </tr>
+                    <tr>
+                        <td>2022</td>
+                        <td style="text-align: right">193</td>
+                        <td style="text-align: right">+12.8</td>
+                        <td style="text-align: right">−13.2</td>
+                        <td style="text-align: right">+2.6</td>
+                        <td style="text-align: right">−2.5</td>
+                        <td style="text-align: right">−3.9</td>
+                    </tr>
+                    <tr>
+                        <td>2023</td>
+                        <td style="text-align: right">607</td>
+                        <td style="text-align: right">+30.8</td>
+                        <td style="text-align: right">+2.7</td>
+                        <td style="text-align: right">+16.2</td>
+                        <td style="text-align: right">+3.7</td>
+                        <td style="text-align: right">+8.4</td>
+                    </tr>
+                    <tr>
+                        <td>2024</td>
+                        <td style="text-align: right">754</td>
+                        <td style="text-align: right">−6.2</td>
+                        <td style="text-align: right">−20.8</td>
+                        <td style="text-align: right">−5.3</td>
+                        <td style="text-align: right">−0.1</td>
+                        <td style="text-align: right">−1.1</td>
+                    </tr>
+                    <tr>
+                        <td>2025</td>
+                        <td style="text-align: right">155</td>
+                        <td style="text-align: right">+60.3</td>
+                        <td style="text-align: right">+4.6</td>
+                        <td style="text-align: right">+35.8</td>
+                        <td style="text-align: right">+5.5</td>
+                        <td style="text-align: right">+0.1</td>
+                    </tr>
+                </tbody>
+            </table>
+            <p>
+                每年的筆數差很多，2021
+                年一年就占兩成多；同一年的單子又一起漲跌，不能當成 5,429
+                次獨立的經驗。
+            </p>
+            <h2 id="補充抱滿的結果不知道的那些">
+                補充：抱滿的結果不知道的那些
+            </h2>
+            <ul>
+                <li>
+                    停損已經賣掉、抱滿卻不知道的：跌一成 18 筆平均
+                    −12.7%，跌破季線 23 筆平均 −1.4%，從高點回落兩成 26 筆平均
+                    +1.1%。
+                </li>
+                <li>
+                    沒結算的 4 筆加回來，用最後收盤價算，四組平均是
+                    +7.6、+3.1、+2.5、+1.2；當成歸零，是
+                    +7.6、+3.1、+2.5、+1.2。兩種算法幾乎一樣，因為只有 4
+                    筆。<strong>這是兩種描述情境，不是上下界。</strong>
+                </li>
+            </ul>
+            <h2 id="附錄換一個小細節會不會變">附錄：換一個小細節會不會變</h2>
+            <p>
+                每次只換一條規則。沒有一組的平均變動超過 1
+                個百分點，錯殺的筆數也幾乎不變，照登記一句話帶過：
+            </p>
+            <table>
+                <thead>
+                    <tr>
+                        <th>換了什麼</th>
+                        <th style="text-align: right">算得完整的</th>
+                        <th style="text-align: right">四組平均最多變多少</th>
+                        <th style="text-align: right">
+                            換 0050 的版本最多變多少
+                        </th>
+                        <th style="text-align: right">錯殺筆數（三種停損）</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>滑價改成每邊 0.3%</td>
+                        <td style="text-align: right">5,429</td>
+                        <td style="text-align: right">−0.4</td>
+                        <td style="text-align: right">−0.9</td>
+                        <td style="text-align: right">386、648、599</td>
+                    </tr>
+                    <tr>
+                        <td>照原 mission 的 M7 成交</td>
+                        <td style="text-align: right">5,428</td>
+                        <td style="text-align: right">+0.3</td>
+                        <td style="text-align: right">+0.3</td>
+                        <td style="text-align: right">386、648、599</td>
+                    </tr>
+                    <tr>
+                        <td>遇到缺價就算未知</td>
+                        <td style="text-align: right">5,366</td>
+                        <td style="text-align: right">−0.4</td>
+                        <td style="text-align: right">−0.3</td>
+                        <td style="text-align: right">386、648、598</td>
+                    </tr>
+                    <tr>
+                        <td>0050 晚一個交易日買</td>
+                        <td style="text-align: right">5,429</td>
+                        <td style="text-align: right">0.0</td>
+                        <td style="text-align: right">−0.2</td>
+                        <td style="text-align: right">386、648、599</td>
+                    </tr>
+                    <tr>
+                        <td>翻倍用自己的買價算</td>
+                        <td style="text-align: right">5,429</td>
+                        <td style="text-align: right">0.0</td>
+                        <td style="text-align: right">0.0</td>
+                        <td style="text-align: right">372、629、578</td>
+                    </tr>
+                </tbody>
+            </table>
+            <p>
+                最後一列的分母也變了：用買價算，翻倍的是 957 筆，不是 996 筆。
+            </p>
+            <h2 id="限制">限制</h2>
+            <ul>
+                <li>
+                    <strong>這段歷史早就看過。</strong> 2010 到 2026-10-12
+                    的價格前作都看過，CORE
+                    也是從這段選出來的。這些數字只能描述，不能當確認。
+                </li>
+                <li>
+                    <strong>不確定有多大，算不出來。</strong>
+                    登記前用編的資料試過，按年份整塊重抽的 95% 範圍只有 85% 到
+                    87% 包得到真正的平均，太窄，所以不附（<a
+                        href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261228-core-stop-net-return/mission.md"
+                        >登記 M5</a
+                    >）。上面的差距可能有多少是碰巧，這份報告沒有答案。
+                </li>
+                <li>
+                    <strong>事件會重疊。</strong> 同一檔相隔 21
+                    個交易日就能再算一筆，同一年的單子一起漲跌。抱滿最賺的 10
+                    筆只來自 5 檔股票。
+                </li>
+                <li>
+                    <strong>下市股不完整。</strong>
+                    母體缺一部分下市的股票，沒結算的又可能偏向賠錢的那邊。
+                </li>
+                <li>
+                    <strong>CORE 判不出來的日子沒有算進事件。</strong>
+                    合格的股票日 4,510,043 天裡，有 408,167
+                    天（9.1%）判不出是不是強勢股。
+                </li>
+                <li>
+                    <strong>不是帳戶報酬。</strong>
+                    每筆一樣重，沒有五檔上限、張數或資金夠不夠，也沒有停損後再買回。
+                </li>
+                <li>
+                    <strong>成交是代理。</strong>
+                    開盤跌停、盤中打開的，會當成開盤賣得掉。
+                </li>
+                <li>只看一年，第二年才翻倍的看不到。</li>
+            </ul>
+            <h2 id="核對過什麼">核對過什麼</h2>
+            <ul>
+                <li>
+                    跑之前，25 個人工反例全部通過；20 檔用 1、2、4 個 worker
+                    數，結果逐值相同。
+                </li>
+                <li>
+                    <strong>抱滿最賺的 10 筆是真的。</strong>
+                    對照原始報價，買進到賣出的開盤漲了 6.7 到 10.3
+                    倍，期間單日漲跌沒有超過當時的漲跌停，還原價和原始價只差小幅的除權息。五檔是
+                    1519、2609、3228、5475、8021。
+                </li>
+                <li>
+                    <strong>另寫一版簡單的算法重算了一次。</strong>
+                    只照登記的文字，不用研究的成交程式；股價讀檔是同一個。5,429
+                    筆的抱滿、同期 0050、三種停損、換
+                    0050、停損賣出日、翻倍日和錯殺，沒有一筆不同；「停損減抱滿」的平均、中位數和占比也相同。P4、P5、附錄和補充沒有另外重算。
+                </li>
+                <li>
+                    收據有一行「程式在執行中改變」的註記。開始和結束是同一個
+                    commit，也沒有未提交的修改；那行的意思是開始時沒有另外記下原始檔的狀態，沒辦法從收據證明沒變，不是真的變了。
+                </li>
+            </ul>
+            <h2 id="承諾-vs-交付">承諾 vs 交付</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>承諾</th>
+                        <th>實際交付</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>
+                            抱滿一年和三種停損各自的淨報酬與分布，和同期 0050
+                            差多少
+                        </td>
+                        <td>
+                            <a
+                                href="#p1-%E5%9B%9B%E7%B5%84%E5%90%84%E8%87%AA%E6%8B%BF%E5%9B%9E%E5%A4%9A%E5%B0%91"
+                                >P1</a
+                            >
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>
+                            同一筆，三種停損各比抱滿一年多或少拿回多少（只描述）
+                        </td>
+                        <td>
+                            <a
+                                href="#p2-%E5%90%8C%E4%B8%80%E7%AD%86%E5%81%9C%E6%90%8D%E6%AF%94%E6%8A%B1%E6%BB%BF%E5%A4%9A%E6%8B%BF%E6%88%96%E5%B0%91%E6%8B%BF%E5%A4%9A%E5%B0%91"
+                                >P2</a
+                            >
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>停損後換 0050 的版本</td>
+                        <td>
+                            <a
+                                href="#p1-%E5%9B%9B%E7%B5%84%E5%90%84%E8%87%AA%E6%8B%BF%E5%9B%9E%E5%A4%9A%E5%B0%91"
+                                >P1</a
+                            >
+                            的第三張表
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>一年內翻倍的有多少在翻倍前被賣掉，含未知</td>
+                        <td>
+                            <a
+                                href="#p3-%E6%AC%A1%E8%A6%81%E4%B8%80%E5%B9%B4%E5%85%A7%E7%BF%BB%E5%80%8D%E7%9A%84%E6%9C%89%E5%A4%9A%E5%B0%91%E5%9C%A8%E7%BF%BB%E5%80%8D%E5%89%8D%E5%B0%B1%E8%A2%AB%E8%B3%A3%E6%8E%89"
+                                >P3</a
+                            >
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>停損賣掉的平均淨損益、最差一成、抱幾天</td>
+                        <td>
+                            <a
+                                href="#p4-%E6%AC%A1%E8%A6%81%E5%81%9C%E6%90%8D%E8%B3%A3%E6%8E%89%E7%9A%84%E5%96%AE%E8%B3%A0%E5%A4%9A%E5%B0%91"
+                                >P4</a
+                            >
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>
+                            拿掉最賺的幾筆、一檔、一年之後還剩多少；各年分布
+                        </td>
+                        <td>
+                            <a
+                                href="#p5-%E6%AC%A1%E8%A6%81%E9%9D%A0%E4%B8%8D%E9%9D%A0%E5%B0%91%E6%95%B8%E5%B9%BE%E7%AD%86"
+                                >P5</a
+                            >，各年放的是平均，抱滿另附中位數
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+            <h2 id="待解問題的狀態">待解問題的狀態</h2>
+            <p>方向稿已凍結，狀態只寫在這裡。</p>
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>狀態</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>20261024-strength-weakening-flags#Q3</td>
+                        <td>
+                            部分回答，仍開放：三種停損的單筆淨報酬已經算出來；哪一條的報酬和回撤優於持有，沒有判斷，回撤也要有帳戶才算
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>Q1</td>
+                        <td>
+                            仍開放：後來翻倍的，最多可以接受幾成被提早賣掉。之後要定這條線時，要寫明這次的
+                            P3 已經看過
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>Q2</td>
+                        <td>
+                            仍開放：停損賣掉的單，平均最多可以接受賠多少。之後要定這條線時，要寫明這次的
+                            P4 已經看過
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>Q3</td>
+                        <td>
+                            仍開放：停損到底有沒有比抱著好。這次沒有判斷，要另開方向、用新資料
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>Q4</td>
+                        <td>仍開放：第二年才翻倍的，停損賣掉多少</td>
+                    </tr>
+                    <tr>
+                        <td>Q5</td>
+                        <td>仍開放：停損後買回、最多五檔的帳戶會怎樣</td>
+                    </tr>
+                    <tr>
+                        <td>Q6</td>
+                        <td>
+                            已關閉：選了只描述，見<a
+                                href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261228-core-stop-net-return/direction-draft.md"
+                                >方向稿 ⑧</a
+                            >
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+            <h2 id="資料與產物在哪裡">資料與產物在哪裡</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>內容</th>
+                        <th>位置</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>彙總、收據與筆數</td>
+                        <td>
+                            本任務的
+                            <a
+                                href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261228-core-stop-net-return/results"
+                                ><code>results/</code></a
+                            >：<code>summary.json</code>、<code>run_receipt.json</code>、<code>counts.json</code>、<code
+                                >known.json</code
+                            >
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>逐筆事件與買賣</td>
+                        <td>
+                            研究資料根目錄（<code>STOCK_RESEARCH_SHARED_ROOT</code>）的
+                            <code>tasks/20261228-core-stop-net-return/</code
+                            >：<code>counts-core-20261228/events.parquet</code>、<code>trades-core-20261228/trades.parquet</code>、<code>result-core-20261228/</code>。收據裡的雜湊對的是這裡的
+                            <code>summary.json</code>；repo
+                            那份只有換行字元不同，內容一樣
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>共用資料</td>
+                        <td>
+                            <code>adjusted-daily-v1</code> 的世代
+                            <code>2026-12-24-20261225T123048Z</code>，讀到
+                            2026-10-12；取得方式見<a
+                                href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/docs/en/research-derived-data.md"
+                                >資料契約</a
+                            >。沒有
+                            hold，那個世代之後可能被清掉；要重算就用當時的世代，數字可能有小差
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>定義與程式</td>
+                        <td>
+                            <a
+                                href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/docs/en/research-program.md"
+                                >研究總覽</a
+                            >的 <code>core-stop-net-return.v1</code>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>結果曝光紀錄</td>
+                        <td>
+                            <a
+                                href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/docs/en/research-registry.json"
+                                ><code>research-registry.json</code></a
+                            >
+                            的
+                            <code
+                                >20261228-core-stop-net-return-exposure-core-20261228</code
+                            >
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+            <p>
+                計數用 4 個 worker 跑了 35 分鐘，買賣 6
+                分鐘，比手冊估的久。同一時間，這台電腦上單純的計算也慢了約 4
+                倍，不是程式變慢。
+            </p>
+            <h2 id="接下來">接下來</h2>
+            <ul>
+                <li>
+                    停在這裡。看過這些數字以後，不加停損種類、不改期間或成本，也不從三種裡挑一種當候選。
+                </li>
+                <li>
+                    要判斷停損有沒有用，得另開方向，並且用這段歷史以外的新資料。
+                </li>
+                <li>#185、#187、#188 維持暫緩，本研究不依賴它們。</li>
+            </ul>
+            <p class="source">
+                本頁由
+                <a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261228-core-stop-net-return/build_web_report.py"
+                    >build_web_report.py</a
+                >
+                從
+                <a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261228-core-stop-net-return/report.md"
+                    >report.md</a
+                >
+                產生，內容以 report.md 為準；連到其他檔案的連結開啟 GitHub 上
+                main 的版本。
+            </p>
+        </main>
+    </body>
+</html>
