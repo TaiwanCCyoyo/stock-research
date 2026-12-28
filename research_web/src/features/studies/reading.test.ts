@@ -5,6 +5,7 @@ import {
     reportView,
     pendingCard,
     readingState,
+    requestedCollection,
     studyCollection,
     withReportEntry,
     readingLink,
@@ -233,4 +234,31 @@ test("completed descriptive reports do not become ongoing strategy evaluations",
             "history",
         );
     }
+});
+
+test("an old running link without a collection opens in-progress work", () => {
+    assert.equal(
+        requestedCollection(new URLSearchParams("filter=running")),
+        "in_progress",
+    );
+});
+
+test("an old archived link without a collection opens the archive", () => {
+    assert.equal(
+        requestedCollection(new URLSearchParams("filter=archived")),
+        "history",
+    );
+});
+
+test("an explicit collection wins and other filters keep the reports default", () => {
+    assert.equal(
+        requestedCollection(
+            new URLSearchParams("collection=ready&filter=running"),
+        ),
+        "ready",
+    );
+    assert.equal(
+        requestedCollection(new URLSearchParams("filter=no_edge")),
+        "ready",
+    );
 });
