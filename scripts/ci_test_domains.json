@@ -620,6 +620,7 @@
                 "scripts/check_kit_core_stop.py"
             ],
             "tests": [
+                "scripts/tests/test_kit_compare.py",
                 "scripts/tests/test_kit_market.py",
                 "scripts/tests/test_kit_trades.py"
             ]
@@ -1008,6 +1009,7 @@
         "scripts/tests/test_industry_role_runner.py",
         "scripts/tests/test_institutional_flow_v1.py",
         "scripts/tests/test_json_integrity.py",
+        "scripts/tests/test_kit_compare.py",
         "scripts/tests/test_kit_market.py",
         "scripts/tests/test_kit_trades.py",
         "scripts/tests/test_lei_2b_followup_v1.py",
