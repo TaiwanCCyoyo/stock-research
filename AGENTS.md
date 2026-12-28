@@ -43,6 +43,7 @@ Every file has one owner and one obvious home, so any session can find what exis
 
 - `stock-data-downloader/` (submodule) owns source acquisition, normalization and source backups. stock-research consumes its data, never its code.
 - `research_core/` holds reusable library code: dataset readers, shared calculations and the shared primitives in `research_core/artifact_store.py` (safe paths, digests, verified copies, no-replace publication).
+- A new study's rules go in `research_core/studies/<study>/`. It uses `research_core/kit/` (days, stocks, prices, trades after costs, comparison with 0050) and its own folder, never another study; what two studies need moves to the kit ([record](docs/en/decision-records/2026-12-28-study-kit-and-results.md)). Finished studies stay where they are.
 - `scripts/` holds command-line entry points that stay thin over `research_core/`. A script never imports another script's private helpers; shared logic moves to `research_core/`.
 - `scripts/tests/` and `tests/` hold all tests. Do not add a per-task CI test root.
 - `tasks/<task-id>/` holds a study's mission, preregistrations, report, data contract, small tracked data and frozen results. Code there is that study's own one-off runner. Once another task, script or test imports it, it is library code: put new versions in `research_core/` with tests.
