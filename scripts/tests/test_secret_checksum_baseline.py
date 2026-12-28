@@ -29,18 +29,16 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 )
 def test_checksum_baseline_accepts_known_value_and_rejects_new_value(tmp_path: Path, relative: str, fields: tuple[str, ...] | None) -> None:
     baseline = json.loads((REPO_ROOT / ".secrets.baseline").read_text(encoding="utf-8"))
-    source_key = next(key for key in baseline["results"] if key.replace("\\", "/") == relative)
     if fields is None:
-        # The studio payload lives outside public now. Exercise the same real
-        # hook and baseline record contract with wholly invented bytes, without
-        # restoring a private package or silently skipping this regression.
+        # The studio package lives outside the repository, so it has no entry. The same real hook and record contract is
+        # exercised with wholly invented bytes, without restoring a private package or silently skipping this regression.
         known = hashlib.sha256(b"synthetic approved studio package fixture").hexdigest()
-        template = next(item for item in baseline["results"][source_key] if item["type"] == "Hex High Entropy String")
-        allowed = {**template, "hashed_secret": hashlib.sha1(known.encode()).hexdigest()}
+        allowed = {"type": "Hex High Entropy String", "hashed_secret": hashlib.sha1(known.encode()).hexdigest(), "is_verified": False}
     else:
         known = json.loads((REPO_ROOT / relative).read_text(encoding="utf-8"))
         for field in fields:
             known = known[field]
+        source_key = next(key for key in baseline["results"] if key.replace("\\", "/") == relative)
         allowed = next(item for item in baseline["results"][source_key] if item["hashed_secret"] == hashlib.sha1(known.encode()).hexdigest())
     baseline["results"] = {relative: [{**allowed, "filename": relative, "line_number": 1}]}
     baseline_path = tmp_path / ".secrets.baseline"
