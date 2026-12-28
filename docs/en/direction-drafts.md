@@ -23,13 +23,17 @@ the only record. Finished reports, cards and drafts are not rewritten.
 
 ## Who decides
 
-The author and Jean decide research choices: the question, definitions, thresholds, what counts
-as useful, and what comes next. The owner handed these over in conversation (2026-12-21, and
-2026-12-25: 「那專案繼續推。這個就交給你了」) and is asked only about **spending money, deleting
-something that cannot be recovered, or changing the long-term direction**. So:
+The author and Jean decide research choices: the question, definitions, thresholds, what counts as
+useful, and what comes next. The owner handed these over in conversation (2026-12-21, and
+2026-12-25: 「那專案繼續推。這個就交給你了」) and is asked only about **spending money, deleting something that
+cannot be recovered, or changing the long-term direction**. This only covers research choices.
+Everything else that already needs the owner still does: studies put on hold and the other terms
+of the [owner contract](research-owner-contract.md), visual and manual acceptance, scope and data
+authorization, CI and branch protection, security settings, and anything irreversible. So:
 
 - `owner_purpose` quotes something the owner already said, with its source. Do not ask for a new
-  quote or a tick. With no fitting quote, say so in ① and use the current main line.
+  quote or a tick. With no quote on this exact question, quote the wider direction it serves and
+  say so in ①; never fill one in.
 - `owner_purpose_confirmed` and `fake_headline_approved` hold the link to the review that agreed
   the draft. They do not claim a new owner confirmation.
 - When one of the three does apply, ask the owner one plain question. If comparing the options
@@ -39,13 +43,17 @@ something that cannot be recovered, or changing the long-term direction**. So:
 
 ## Two routes
 
-|                      | History already seen                                                           | Confirmation on data nobody has read                                                                                           |
-| -------------------- | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
-| Use it for           | Anything up to 2026-10-12, or any window the exposure registry lists as viewed | A version already frozen, with enough matured new data                                                                         |
-| Pull requests        | Two: the draft with its program, then the results with the report              | Direction, registration with program, counts, results                                                                          |
-| Rules live in        | The draft; no separate `mission.md`                                            | `mission.md`                                                                                                                   |
-| Steps                | One run: rows, unknowns and results come out together                          | [Count first, read outcomes later](artifact-integrity.md#steps-of-one-study-count-first-read-outcomes-later), with its permits |
-| What it may conclude | A description, or a candidate worth confirming later                           | Whether the candidate held up                                                                                                  |
+|                      | History already seen                                                                         | Confirmation on data nobody has read                                                                                           |
+| -------------------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Use it for           | Studies whose **whole outcome window** has already been read, inside work already authorized | A version already frozen, with enough matured new data                                                                         |
+| Pull requests        | Two: the draft with its program, then the results with the report                            | Direction, registration with program, counts, results                                                                          |
+| Rules live in        | The draft; no separate `mission.md`                                                          | `mission.md`                                                                                                                   |
+| Steps                | One run: rows, unknowns and results come out together                                        | [Count first, read outcomes later](artifact-integrity.md#steps-of-one-study-count-first-read-outcomes-later), with its permits |
+| What it may conclude | A description, or a candidate worth confirming later                                         | Whether the candidate held up                                                                                                  |
+
+Go by the last day an outcome reads, not by its start day: today that means every outcome ends by
+2026-10-12. A window that only partly overlaps, or that touches the forward log or a holdout,
+takes the confirmation route.
 
 The permits exist so nobody peeks. On history that has been read many times there is nothing
 left to protect, so the short route drops them. It keeps what still changes an answer:
@@ -58,10 +66,12 @@ left to protect, so the short route drops them. It keeps what still changes an a
 - The draft says how small a difference the design could see. If that is larger than what would
   matter, describe only, or do not run.
 - Every row stays in the denominator, with its unknowns; the program is tested on hand-made cases.
-- One exposure event in the registry, so the number of looks at this history stays countable.
+- One exposure event is committed to the registry before the first outcome is read, so the number
+  of looks at this history stays countable. Saved results keep their final receipt and are frozen.
 
-A study that already has a merged `mission.md` finishes under it. A merged draft without one may
-take the short route.
+A merged `mission.md` or agreed draft stays in force. To shorten one, the author and Jean write
+down what is dropped and why the answer still means the same, before exposure; the author does not
+decide that alone.
 
 <a id="github-discussion-and-confirmation"></a>
 

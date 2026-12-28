@@ -12,14 +12,15 @@ routes, the steps and the fields. Start from
 
 What is easy to get wrong:
 
-- **Pick the route first.** History already seen: draft and program in one PR, one run, results in
-  a second PR. No `mission.md`, count-only stop or permit. The full steps are for confirming a
-  frozen version on data nobody has read.
+- **Pick the route first.** Whole outcome window already read: draft and program in one PR, one
+  run, results in a second PR. No `mission.md`, count-only stop or permit. The full steps are for
+  confirming a frozen version on data nobody has read.
 - **Money first.** The main comparison starts with buying as the rule says, after costs, against
   0050 over the same days. Look for saved trades before computing new ones.
 - **Do not ask the owner to confirm** the purpose, headline or choices; the author and Jean agree
-  them. Ask only about spending money, unrecoverable deletion or the long-term direction. Never
-  invent an owner quote; write `待確認` for what you cannot find.
+  them. Ask about spending money, unrecoverable deletion, the long-term direction, and whatever
+  the owner contract already reserves. Never invent an owner quote; write `待確認` for what you
+  cannot find.
 - No market computation before the draft is merged. The rules in it do not change after the run.
 - The title, the card and the headlines promise only the main comparison; the rest says 次要.
 - Every unresolved predecessor question is carried or declined with its exact `<task-id>#Q<n>`.

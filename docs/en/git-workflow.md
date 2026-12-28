@@ -78,9 +78,10 @@ A research direction is agreed by its author and Jean, and Jean merges it. The P
 plain words what changed, why, and what was given up, so the owner can see it at any time.
 
 Ask the owner before merge only when a PR **spends money, deletes something that cannot be
-recovered, or changes the long-term direction** (owner delegation in conversation, 2026-12-21).
-Ask one plain question. After the merge the study may start, with its acceptance rules fixed
-before any result is read; see [two routes](direction-drafts.md#two-routes).
+recovered, or changes the long-term direction** (owner delegation in conversation, 2026-12-21), or
+when [another owner requirement](direction-drafts.md#who-decides) applies. Ask one plain question.
+After the merge the study may start, with its acceptance rules fixed before any result is read;
+see [two routes](direction-drafts.md#two-routes).
 
 **Looking back.** An implementation PR links its direction PR, so later work can be compared
 with what was originally said it would do.

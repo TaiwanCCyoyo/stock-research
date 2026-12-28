@@ -1,6 +1,6 @@
 # 執行步驟範本：先數、再曝光、最後才比較
 
-**只用在拿沒看過的資料做確認。** 看過的歷史走[短流程](../direction-drafts.md#two-routes)：一次跑完，手冊寫前置檢查、指令、預期輸出和下面的收尾就夠。
+**只用在拿沒看過的資料做確認。** 整段結果都看過的歷史走[短流程](../direction-drafts.md#two-routes)：一次跑完，手冊寫前置檢查、指令、預期輸出和下面的收尾就夠。
 
 複製到 `tasks/<task-id>/runbook.md`，把「待填」換掉，一個研究一份。方向草稿、mission、程式和這份手冊都由 PR 審過、合併後才照做。
 
@@ -55,4 +55,4 @@
 
 - `report.md`、`study.json`、web report、承接脈絡放同一個 PR。
 - 結果 PR 合併後 release：`uv run python -m scripts.maintain_adjusted_daily release --holder <研究代號>`。不為「以後可能重算」留著 hold。
-- 收尾（release、刪這一題自己開的分支、worktree 和已交付的 scratch）不用另外問擁有者，合併後直接做；當時沒人在執行，就放在下一次執行的開頭一起做。
+- 收尾不用另外問擁有者，照[合併後收尾](../git-workflow.md#post-merge-cleanup)既有的保存規則做：release、把 scratch 標成 delivered、退役自己的預覽。標記不等於刪除；保存的成果和別的工作的資源都不碰。當時沒人在執行，就放在下一次執行的開頭一起做。
