@@ -5,7 +5,7 @@ stage: agreed # discussing | agreed
 owner_purpose: "會不會這些方法更適用在某些產業而言，還是要搭配一些法人買賣超"
 owner_purpose_source: "對話 2026-12-28：擁有者跟 Jean 說的原話，由 Jean 轉述；整句還提到區間的價量圖，這裡只節錄和本題有關的一段"
 owner_purpose_confirmed: "https://github.com/TaiwanCCyoyo/stock-research/pull/259#issuecomment-8148726048" # 原話在對話；研究取捨依擁有者 2026-12-21 的分工由 Coda 與 Jean 決定，Jean 在此同意方向，不是擁有者新的確認
-fake_headline_approved: "https://github.com/TaiwanCCyoyo/stock-research/pull/259#issuecomment-8148726048" # Jean 依同一分工同意 C4 的三種讀法，C2 的條件補在本版、待她複審；擁有者沒有逐字勾選
+fake_headline_approved: "https://github.com/TaiwanCCyoyo/stock-research/pull/259#issuecomment-8148726048" # Jean 依同一分工同意 C4 的三種讀法；C2 的條件她複審過，見稿內連結；擁有者沒有逐字勾選
 title: "均線多頭排列加上法人持續買超，照著買、扣掉成本，有沒有贏同期 0050？"
 outcome_multiples: { primary: [], secondary: [] } # 主要數字是淨報酬，沒有倍數目標
 condition_thresholds: []
@@ -35,7 +35,7 @@ open_choices: [C1, C2, C3, C4]
 
 > 這是方向草稿，不是研究結果。頭條的數字用 `▢` 佔位。流程見 [direction-drafts.md](../../docs/en/direction-drafts.md)。
 
-撰寫者：Coda 研究法人買賣超的分身，2026-12-28。照 Jean 的[初審](https://github.com/TaiwanCCyoyo/stock-research/pull/259#issuecomment-8148726048)修改：C1、C3、C4 同意，C2 有條件同意，條件寫在 [⑥](#缺列要怎麼算)。只讀網頁、repo 裡已發布的報告和程式，沒有讀股價、法人資料或逐筆結果，也沒有數事件。估計用的數字全是編的。
+撰寫者：Coda 研究法人買賣超的分身，2026-12-28。照 Jean 的[初審](https://github.com/TaiwanCCyoyo/stock-research/pull/259#issuecomment-8148726048)修改：C1、C3、C4 同意，C2 有條件同意，條件寫在 [⑥](#缺列要怎麼算)；[複審](https://github.com/TaiwanCCyoyo/stock-research/pull/259#issuecomment-8148849141)再補一句，月報要買賣分別對上。只讀網頁、repo 裡已發布的報告和程式，沒有讀股價、法人資料或逐筆結果，也沒有數事件。估計用的數字全是編的。
 
 **白話版。** 值得做一次，因為很便宜；但**最可能的答案是沒有贏**。
 
@@ -153,9 +153,9 @@ ATR 是這檔股票平常一天大約波動多少。
 
 有列但合計是空的，也是判不出來，不補 0。
 
-**第 4 個條件怎麼查：** 看原始檔也沒有那一列，證明不了什麼。所以改用官方另外公布的**月報**對：同一檔、同一個月，把日報有列的日子加起來，如果和月報一樣，缺的那幾天就沒有淨買賣。已知的欄位版本有五個（上市三、上櫃兩），每版只查一個月，固定取那一版第二個完整的月份，看整個月都在那個市場、而且至少缺一天的普通股。有買進和賣出股數就兩個都對，只對淨額會漏掉買賣剛好相抵的。**99% 以上完全一樣才算過**，不一樣的列出來。總共約五次查詢，不重抓日報；月報拿不到或欄位對不起來，就算沒查到。月報的[上市頁面](https://www.twse.com.tw/zh/trading/foreign/twt47u.html)和上櫃的月查詢都存在，內容我沒有打開對過。
+**第 4 個條件怎麼查：** 看原始檔也沒有那一列，證明不了什麼。所以改用官方另外公布的**月報**對：同一檔、同一個月，把日報有列的日子加起來，**買進股數和賣出股數要分別和月報一樣**，才支持缺的那幾天沒有買賣。只對淨額不算查過：漏掉的兩天一買一賣，淨額還是會對上。已知的欄位版本有五個（上市三、上櫃兩），每版只查一個月，固定取那一版第二個完整的月份，看整個月都在那個市場、而且至少缺一天的普通股。**99% 以上完全一樣才算過**；這是抽查，不是每一天的保證，不一樣的要列出原因，找不到原因就算沒過，也不回頭改這條線。總共約五次查詢，不重抓日報；月報拿不到、只有淨額，或買賣的算法和日報不同，都算沒查到。月報的[上市頁面](https://www.twse.com.tw/zh/trading/foreign/twt47u.html)和上櫃的月查詢都存在，內容我沒有打開對過。
 
-**沒過的版本：** 不補 0，那個市場的那一段整段退出主要數字，只報筆數。這在看報酬以前就定好，標題也要寫清楚剩哪個市場、哪幾年。五版都沒過，就停，不算報酬。
+**沒過的版本：** 不補 0，那個市場的那一段整段退出主要數字，只報是哪段期間、幾筆。這在看報酬以前就定好，標題也要寫清楚剩哪個市場、哪幾年。五版都沒過，就停，不算報酬。
 
 **期間和樣本先固定：**
 
@@ -256,6 +256,7 @@ ATR 是這檔股票平常一天大約波動多少。
 | L7  | 2026-12-28 | Codex  | 只有確定在那份報告的範圍裡、報告完整、而且查過那一版的意思，才補 0；其他保守當不知道，報告涵蓋多少，不改舊的 S2                                                                                                              | 採用     | 沒有找到官方說缺列就是 0；用月報加總去對，是我補的查法              | https://github.com/TaiwanCCyoyo/stock-research/pull/259#issuecomment-8148726048     | 否   |
 | L8  | 2026-12-28 | Codex  | 固定資料期間和可比的樣本；資料缺漏和沒有買超分開；股數口徑和限制寫明，不讀還原價格                                                                                                                                           | 採用     | 混在一起會把缺資料算成法人沒買                                      | https://github.com/TaiwanCCyoyo/stock-research/pull/259#issuecomment-8148726048     | 否   |
 | L9  | 2026-12-28 | Codex  | 來源數字正式引用前，只核對關鍵的一兩篇；假資料的差別只是量級                                                                                                                                                                 | 採用     | 再查更多文獻不會改變這題要不要做                                    | https://github.com/TaiwanCCyoyo/stock-research/pull/259#issuecomment-8148726048     | 否   |
+| L10 | 2026-12-28 | Codex  | 月報要買進、賣出分別對上，只對淨額不算；99% 是抽查                                                                                                                                                                           | 採用     | 淨額相等可能是漏掉的買和賣剛好抵掉                                  | https://github.com/TaiwanCCyoyo/stock-research/pull/259#issuecomment-8148849141     | 否   |
 
 十倍股因子沒有方向稿，也就沒有編號的問題；它的兩步這題不做，也不關閉。
 
