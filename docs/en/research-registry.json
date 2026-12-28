@@ -411,6 +411,26 @@
                 "cutoff": "2026-10-12"
             },
             "note": "Describes only: net result of buying cooled CORE events and holding a year, or selling by S02, S05 or S11, beside 0050. No test, no ranking, no candidate. Already seen before: all prices of the window; that CORE was chosen on it; the shares of later doublers that had shown an S02 or S05 signal first (20261024-strength-weakening-flags). Not seen: any purchase, sale or net result of these events. Dates after 2026-10-12 are not read."
+        },
+        {
+            "id": "20261228-core-entry-conditions-exposure-entry-20261228",
+            "kind": "exposure",
+            "scope": "taiwan-price-strategy",
+            "state": "viewed",
+            "window": {
+                "start": "2011-01-03",
+                "end": "2026-10-12"
+            },
+            "recorded_on": "2026-12-29",
+            "source": "tasks/20261228-core-entry-conditions/mission.md",
+            "run": {
+                "task": "20261228-core-entry-conditions",
+                "definition": "core-entry-conditions.v1",
+                "run_id": "entry-20261228",
+                "generation": "2026-12-28-20261228T123045Z",
+                "cutoff": "2026-10-12"
+            },
+            "note": "Exploratory, no test: the saved one-year net results of the cooled CORE events (20261228-core-stop-net-return) minus 0050, split by whether their industry was strong together (HOT) and whether 0050 was above its 200-day average. Only HOT may be called worth confirming, by the rule fixed in the registration. Already seen: all prices of the window; that CORE was chosen on it; the average of all events and of each year. Not seen: any result split by either condition. After this, CORE with HOT of 20261024-tenbagger-drivers counts as seen too. Dates after 2026-10-12 are not read."
         }
     ]
 }
