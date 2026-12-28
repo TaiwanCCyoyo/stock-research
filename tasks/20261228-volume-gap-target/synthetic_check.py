@@ -1,11 +1,12 @@
 """Invented prices only: what the volume-gap comparison looks like when gaps mean nothing.
 
-Two questions, no market data read:
-1. NVDA: from volatility known on 2026-11-10 alone, how often would a price without direction
-   touch 145 and 120 by the dates it really did? Closes are the public ones quoted in lei-nvda.md.
-2. Memoryless invented stocks: how many closes below a heavy volume zone are there, how many have a
-   nearly empty stretch down to the next heavy zone, and does the emptiest third reach that zone
-   (before rising by the same amount) more often than the fullest third? The true answer is no.
+1. NVDA, illustration only: from volatility up to the close of 2026-11-10, how often would a price
+   without direction close at or below 145 and 120 within 8, 24 and 120 days? The 8 and 24 were chosen
+   after seeing what happened, and the post came before that close, so this is no hit rate.
+2. Memoryless invented stocks: after a close below a heavy volume zone, does an emptier stretch down to
+   the next heavy zone make reaching it first more likely? The true answer is no. Same rules as the
+   draft: only the adjacent zone counts, every complete event stays in the denominator, and distance in
+   daily moves, the past year's gain and the year are adjusted for; thirds are cut on earlier years.
 
 Run: uv run python tasks/20261228-volume-gap-target/synthetic_check.py  (about a minute, 4 processes)
 """
@@ -28,9 +29,9 @@ Floats = NDArray[np.float64]
 SEED = 20261228
 WINDOW, BANDS, HORIZON, COOLDOWN = 750, 40, 250, 120
 DENSE, EMPTY, ZONE_SHARE, NEAREST = 1.2, 0.5, 0.15, 2.0  # NEAREST: target at least this many daily moves away
-STOCKS, DAYS, PARTS = 80, 3500, 4
+STOCKS, DAYS, PARTS, FAST = 100, 3500, 4, 60
 
-# NVDA closes 2026-09-28 .. 2026-11-10, public daily table (source in lei-nvda.md)
+# NVDA closes 2026-09-28 .. 2026-11-10, split-adjusted, not dividend-adjusted (source in lei-nvda.md)
 NVDA = [
     228.86, 227.21, 228.38, 230.86, 233.95, 238.90, 239.24, 237.47, 230.48, 229.28, 226.32, 228.52, 221.30, 217.23, 214.13, 217.09,
     216.47, 221.97, 212.21, 210.96, 216.00, 217.94, 215.38, 213.66, 204.64, 202.06, 206.69, 200.13, 181.60, 186.64, 178.67, 168.89,
@@ -77,20 +78,48 @@ def zones(volume: Floats) -> list[tuple[int, int]]:
     return [run for run in runs if volume[run[0] : run[1]].sum() >= ZONE_SHARE * volume.sum()]
 
 
-def first_side(close: Floats, day: int, target: float) -> float:
-    """1 reaches `target` below first, 0 rises by the same amount first, NaN neither within the horizon."""
+def adjacent(found: list[tuple[int, int]], edges: Floats, before: float, today: float) -> tuple[tuple[int, int], tuple[int, int] | None] | None:
+    """The zone just lost and the very next one down, or None when nothing was lost.
+
+    The second item is None when there is no zone below, or when today's close is already in or through
+    it: a lower zone is never taken instead, because the stretch down to it would not be empty.
+    """
+    lost = [i for i, run in enumerate(found) if today < edges[run[0]] <= before]
+    if not lost:
+        return None
+    upper = lost[0]  # the lowest zone lost today
+    if upper == 0 or edges[found[upper - 1][1]] >= today:
+        return found[upper], None
+    return found[upper], found[upper - 1]
+
+
+def check_adjacent() -> None:
+    """Three zones at 0-10, 20-30 and 50-60: a fall into or through the middle one must not pick the lowest."""
+    edges: Floats = np.arange(0.0, 70.0, 10.0, dtype=np.float64)
+    found = [(0, 1), (2, 3), (5, 6)]
+    assert adjacent(found, edges, 55, 45) == ((5, 6), (2, 3))
+    assert adjacent(found, edges, 55, 25) == ((5, 6), None)
+    assert adjacent(found, edges, 55, 15) == ((2, 3), (0, 1))  # both lost: judged from the lower one, 10-20 in between
+    assert adjacent(found, edges, 45, 44) is None
+
+
+def outcome(close: Floats, day: int, target: float) -> tuple[float, float, float]:
+    """(reaches `target` first, rises by the same amount first, reaches it within FAST days); (0, 0, _) is neither."""
     path = close[day + 1 : day + 1 + HORIZON]
     down, up = np.flatnonzero(path <= target), np.flatnonzero(path >= 2 * close[day] - target)
-    if not len(down) and not len(up):
-        return np.nan
-    return float((down[0] if len(down) else HORIZON) < (up[0] if len(up) else HORIZON))
+    first_down, first_up = (down[0] if len(down) else HORIZON), (up[0] if len(up) else HORIZON)
+    return float(first_down < first_up), float(first_up < first_down), float(first_down < FAST)
 
 
-def scan(job: tuple[bool, int]) -> tuple[int, list[tuple[float, float, float]]]:
-    """All first closes below a heavy zone, and for those with a zone further down: emptiness, distance, result."""
+Row = tuple[float, ...]
+
+
+def scan(job: tuple[bool, int]) -> tuple[int, int, list[Row]]:
+    """Breakdowns, those without a usable next zone, and one row per usable event."""
     clustered, part = job
     rng = np.random.default_rng([SEED, clustered, part])
-    breakdowns, rows = 0, []
+    breakdowns, unusable = 0, 0
+    rows: list[Row] = []
     for _ in range(STOCKS):
         high, low, close, volume = make_stock(rng, clustered)
         moves = np.diff(np.log(close), prepend=np.log(close[0]))
@@ -102,42 +131,66 @@ def scan(job: tuple[bool, int]) -> tuple[int, list[tuple[float, float, float]]]:
             profile = build_profile(high[past], low[past], volume[past], BANDS)
             if profile is None:
                 continue
-            found = zones(profile.volume)
-            broken = [run for run in found if close[day] < profile.edges[run[0]] <= close[day - 1]]
-            if not broken:
+            pair = adjacent(zones(profile.volume), profile.edges, float(close[day - 1]), float(close[day]))
+            if pair is None:
                 continue
             last = day
             breakdowns += 1
-            below = [run for run in found if profile.edges[run[1]] < close[day]]
-            if not below:
+            upper, lower = pair
+            if lower is None:
+                unusable += 1
                 continue
-            target = float(profile.edges[below[-1][1]])
-            distance = 1 - target / close[day]
-            between = profile.volume[below[-1][1] : broken[0][0]]
-            if not len(between) or distance < NEAREST * moves[day - 19 : day + 1].std():
+            target = float(profile.edges[lower[1]])
+            steps = (1 - target / close[day]) / moves[day - 19 : day + 1].std()
+            between = profile.volume[lower[1] : upper[0]]
+            if steps < NEAREST:
+                unusable += 1
                 continue
-            rows.append((float(between.mean() / profile.volume.mean()), distance, first_side(close, day, target)))
-    return breakdowns, rows
+            fill = float(between.mean() / profile.volume.mean())
+            rows.append((day // 245, fill, float(steps), float(close[day] / close[day - 250] - 1), *outcome(close, day, target)))
+    return breakdowns, unusable, rows
 
 
-def report(clustered: bool, results: list[tuple[int, list[tuple[float, float, float]]]]) -> None:
-    years = PARTS * STOCKS * (DAYS - WINDOW) / 245
-    rows = np.array([row for _, part in results for row in part])
-    fill, distance, side = rows.T
-    cuts = np.quantile(fill, [1 / 3, 2 / 3])
+def third(values: Floats, years: Floats, year: float) -> Floats:
+    """0, 1, 2 by the cuts of earlier years only; NaN before there are enough of them."""
+    earlier = values[years < year]
+    if len(earlier) < 30:
+        return np.full(int((years == year).sum()), np.nan)
+    return np.digitize(values[years == year], np.quantile(earlier, [1 / 3, 2 / 3])).astype(np.float64)
+
+
+def report(clustered: bool, results: list[tuple[int, int, list[Row]]]) -> None:
+    stock_years = PARTS * STOCKS * (DAYS - WINDOW - HORIZON) / 245
+    table = np.array(sorted(row for *_, part in results for row in part))
+    years = table[:, 0]
+    level = np.column_stack([np.concatenate([third(table[:, k], years, y) for y in np.unique(years)]) for k in (1, 2, 3)])
+    known: NDArray[np.bool_] = np.asarray(np.isfinite(level).all(axis=1), dtype=np.bool_)
+    table, level, years = table[known], level[known], years[known]
+    lost = sum(r[0] for r in results)
     print(
-        f"{'clustered' if clustered else 'plain'}: breakdowns {sum(n for n, _ in results) / years:.2f} per stock-year, "
-        f"with a zone below {len(rows) / years:.2f}, of which nearly empty (<= {EMPTY}) {np.mean(fill <= EMPTY):.0%}; cuts {cuts.round(2)}"
+        f"{'clustered' if clustered else 'plain'}: breakdowns {lost / stock_years:.2f} per stock-year, usable {len(known) / stock_years:.2f}, "
+        f"nearly empty (<= {EMPTY}) {np.mean(table[:, 1] <= EMPTY):.0%} of them"
     )
-    for name, pick in (("emptiest third", fill <= cuts[0]), ("fullest third", fill > cuts[1]), ("nearly empty", fill <= EMPTY)):
-        known = side[pick & np.isfinite(side)]
+    for name, pick in (("emptiest", level[:, 0] == 0), ("fullest", level[:, 0] == 2)):
+        down, up, fast = table[pick, 4:].mean(axis=0)
         print(
-            f"  {name}: {pick.sum()} events, median distance {np.median(distance[pick]):.0%}, "
-            f"neither side {np.mean(~np.isfinite(side[pick])):.0%}, reach the zone first {known.mean():.0%} of {len(known)}"
+            f"  {name}: {pick.sum()} events, median {np.median(table[pick, 2]):.0f} daily moves away; reach the zone first {down:.0%}, "
+            f"rise first {up:.0%}, neither {1 - down - up:.0%}; of those decided {down / (down + up):.0%}; within {FAST} days {fast:.0%}"
         )
+    use = level[:, 0] != 1
+    columns: list[Floats] = [(level[use, 0] == 0).astype(np.float64), np.log(table[use, 2])]
+    columns += [(level[use, k] == v).astype(np.float64) for k in (1, 2) for v in (1, 2)]
+    columns += [(years[use] == y).astype(np.float64) for y in np.unique(years[use])]
+    design = np.column_stack(columns)
+    answer = table[use, 4]
+    beta, *_ = np.linalg.lstsq(design, answer, rcond=None)
+    spread = np.linalg.pinv(design.T @ design)
+    error = np.sqrt(spread[0, 0] * np.sum((answer - design @ beta) ** 2) / (len(answer) - design.shape[1]))
+    print(f"  emptiest minus fullest, adjusted, all complete events: {beta[0]:+.1%} (SE {error:.1%})")
 
 
 def main() -> None:
+    check_adjacent()
     nvda_touch(np.random.default_rng(SEED))
     jobs = [(clustered, part) for clustered in (False, True) for part in range(PARTS)]
     with ProcessPoolExecutor(4) as pool:
