@@ -196,7 +196,8 @@ def play(past: Market, found: Signals, speed: Speed, bar: Ints, stock: Ints, ris
             active = active[~out]
     net = past.open[end, stock] / past.open[start, stock] * (1 - COST) - 1
     fund = past.fund_open[end] / past.fund_open[start] * (1 - FUND_COST) - 1
-    return Trades(stock, start // SESSIONS, start, end, net / risk, (net - fund) / risk, risk)
+    unit = risk * past.close[signal, stock] / past.open[start, stock]  # shares are set by the signal's close, money by the open paid
+    return Trades(stock, start // SESSIONS, start, end, net / unit, (net - fund) / unit, risk)
 
 
 def one_at_a_time(trades: Trades) -> Bools:
