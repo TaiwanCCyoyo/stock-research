@@ -32,6 +32,7 @@ STUDY = Study(
         "research_core/kit/market.py",
         "research_core/kit/trades.py",
         "research_core/kit/compare.py",
+        "research_core/kit/bars.py",
     ),
     comparisons=("P1",),
     window={"start": "2010-01-04", "end": "2026-10-12"},

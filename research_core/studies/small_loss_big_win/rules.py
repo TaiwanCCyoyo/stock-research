@@ -19,9 +19,9 @@ import numpy as np
 import pandas as pd
 
 from research_core.kit import market
+from research_core.kit.bars import DOWN, OUTSIDE, UP, step_kind
 from research_core.kit.market import Bools, Floats, Prices
 from research_core.kit.trades import ENTRY_WAIT, EXIT_WAIT, FEE, FUND_TAX, SLIPPAGE, growth
-from research_core.patterns.lei_v1 import structure
 
 FLOOR = 30_000.0  # thousand TWD a day, average of the 20 sessions before
 MIN_RISK = 0.05  # of the close
@@ -87,8 +87,8 @@ def read_bars(code: str, reference: pd.DataFrame, factor: Floats, shares: Mappin
     with np.errstate(invalid="ignore"):
         liquid = market.eligible(reference) & (before >= FLOOR)
         turnover = before * 1000 / market_value(raw, factor, shares, days)
-        volume = np.where(lots >= 0, lots / factor, 0.0)  # in shares of the last day, so a split is not a busy week
-    volume[~np.isfinite(volume)] = 0.0
+        volume = np.where(np.isfinite(raw), np.where(lots >= 0, lots / factor, np.nan), 0.0)  # in shares of the last day: a split is not a busy week
+    # A session without a quote traded nothing; a quote without a known volume or factor leaves its week, and every average over it, unknown.
     ends = {WEEKLY.name: week_ends(days), DAILY.name: np.ones(len(days), dtype=np.bool_)}
     bars, below = {}, {}
     for speed in (WEEKLY, DAILY):
@@ -115,18 +115,19 @@ def _bars(prices: Prices, volume: Floats, ends: Bools, speed: Speed, liquid: Boo
     level = np.cumsum(prices.jumps)
     whole = period < (period[-1] if not ends[-1] else count)  # the unfinished last period is no bar
     last_level = pd.Series(level).groupby(period).transform("last").to_numpy()
-    use = np.flatnonzero(prices.valid & whole & (level == last_level))
+    same = whole & (level == last_level)
+    use = np.flatnonzero(prices.valid & same)
     table: Any = pd.DataFrame({
         "period": period[use], "level": level[use], "high": prices.high[use], "low": prices.low[use], "close": prices.close[use]
     }).groupby("period").agg({"level": "last", "high": "max", "low": "min", "close": "last"})  # fmt: skip
-    table["volume"] = np.bincount(period, weights=volume, minlength=int(period[-1]) + 1)[table.index.to_numpy()]
+    table["volume"] = np.bincount(period[same], weights=volume[same], minlength=int(period[-1]) + 1)[table.index.to_numpy()]
     parts = [_study(part, speed) for _, part in table.groupby("level", sort=True)]
     found = pd.concat(parts) if parts else _study(table, speed)
     end = np.flatnonzero(ends)[found.index.to_numpy(dtype=np.int64)]
+    at = prices.valid[end]  # a stock without a price on the last session is not judged that week, neither to buy nor to sell
+    found, end = found.loc[at], end[at]
     below = np.zeros(count, dtype=np.bool_)
     below[end[found["under"].to_numpy(dtype=bool)]] = True
-    at = prices.valid[end]  # a stock that did not trade on the last session is not judged that week
-    found, end = found.loc[at], end[at]
     return (
         Bars(
             day=end, trend=found["trend"].to_numpy(dtype=bool), event=found["event"].to_numpy(dtype=bool), close=found["close"].to_numpy(dtype=np.float64),
@@ -159,17 +160,17 @@ def _mean(values: pd.Series, size: int) -> pd.Series:
 def pullback_lows(high: Floats, low: Floats) -> Floats:
     """The low of the shared three-bar bottom landmark, on the bar that confirms it; NaN elsewhere.
 
-    `research_core.patterns.lei_v1.structure`: bars inside the kept one are skipped; a step down or outside, then a step up.
+    As in `research_core.patterns.lei_v1.structure`: bars inside the kept one are skipped; a step down or outside, then a step up.
     """
     out = np.full(len(high), np.nan)
     kept, falling = 0, False
     for bar in range(1, len(high)):
-        step = structure.step_kind(high, low, kept, bar)
+        step = step_kind(high, low, kept, bar)
         if step is None:
             continue
-        if step == structure.UP and falling:
+        if step == UP and falling:
             out[bar] = low[kept]
-        kept, falling = bar, step in (structure.DOWN, structure.OUTSIDE)
+        kept, falling = bar, step in (DOWN, OUTSIDE)
     return out
 
 

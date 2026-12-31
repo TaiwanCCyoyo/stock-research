@@ -27,6 +27,7 @@ ROOT = Path(__file__).resolve().parents[2]
 WEEKS = 160
 DAYS = pd.bdate_range("2016-01-04", periods=WEEKS * 5)  # Mondays to Fridays
 N = len(DAYS)
+FLAT = np.full(N, 100.0)
 Values = np.ndarray[Any, np.dtype[np.float64]]
 
 
@@ -154,10 +155,43 @@ def test_a_new_price_level_starts_the_chart_anew() -> None:
     assert np.isfinite(found.noise[found.day < 402]).any() and np.isnan(found.noise[quiet]).all()
 
 
+def test_a_week_without_a_friday_price_sells_nothing() -> None:
+    close = np.append(np.linspace(50, 100, 404), np.full(N - 404, 80.0))  # from Friday 404 on far below the average
+    whole, short = (stock(frame(close, gone=gone)) for gone in ([], [404, 409]))
+    assert whole.below["weekly"][[404, 409, 414]].all() and whole.below["weekly"].sum() < 60
+    assert not short.below["weekly"][[404, 409]].any() and short.below["weekly"][414]
+    assert not np.isin([404, 409], short.bars["weekly"].day).any()
+
+
+def test_volume_before_a_new_level_or_unknown_is_never_a_quiet_or_busy_week() -> None:
+    prices, ends = market.prices(frame(FLAT, jump=[402])), rules.week_ends(DAYS)  # a Wednesday
+    seen: list[Any] = []
+    volume = np.where(np.arange(N) < 402, 1000.0, 1.0)
+    unknown = volume.copy()
+    unknown[450] = np.nan
+    keep = rules._study
+
+    def study(bars: Any, speed: rules.Speed) -> pd.DataFrame:
+        seen.append(bars)
+        return keep(bars, speed)
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(rules, "_study", study)
+        for given in (volume, unknown):
+            rules._bars(prices, given, ends, rules.WEEKLY, np.ones(N, dtype=np.bool_), np.ones(N))
+    assert [part["volume"].iloc[0] for part in seen] == [5000.0, 3.0, 5000.0, 3.0]  # the new level's first week holds its own three days only
+    assert seen[1]["volume"].notna().all() and seen[3]["volume"].isna().sum() == 1
+    lots = np.full(N, 1000.0)
+    lots[100] = np.nan  # a quote whose volume is not known: no wiggle, so no signal, while an average still holds that week
+    noise = stock(frame(path(4), volume=lots)).bars["weekly"]
+    assert np.isnan(noise.noise[(noise.day >= 104) & (noise.day < 104 + 52 * 5)]).all() and np.isfinite(noise.noise[noise.day >= 104 + 52 * 5]).all()
+    still = stock(frame(path(4), volume=np.where(np.arange(N) == 100, np.nan, 1000.0), gone=[100]).assign(RawClose=lambda t: t["Close"]))
+    assert np.isfinite(still.bars["weekly"].noise[still.bars["weekly"].day > 260]).all()  # no quote at all: a session without trades
+
+
 # --- one purchase -------------------------------------------------------------------------------------------------------
 
 T0 = 404  # a Friday
-FLAT = np.full(N, 100.0)
 IN, OUT = 1.001 * 1.001425, 0.999 * (1 - 0.001425 - 0.003)
 FUND_TRIP = 0.999 * (1 - 0.001425 - 0.001) / IN
 
@@ -467,7 +501,7 @@ def runner(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Any:
     return module
 
 
-def test_from_check_to_the_result(runner: Any, tmp_path: Path) -> None:
+def test_from_check_to_the_result(runner: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     root, out = runner.REPO_ROOT, tmp_path / "result"
     assert list(runner.share_years()) == [2016, 2017]  # the last signal of these 160 weeks is early in 2018
     with pytest.raises(steps.StudyStop, match="--without-shares"):
@@ -487,6 +521,10 @@ def test_from_check_to_the_result(runner: Any, tmp_path: Path) -> None:
     _git(root, "commit", "-am", "exposure")
     with pytest.raises(steps.StudyStop, match="before the results are made"):
         runner.run_study("g1", "two", 1, out, False)
+    with monkeypatch.context() as patch:  # registered with share counts, the file then lost: the other population is not this run's
+        patch.setattr(runner, "shares_file", lambda: tmp_path / "lost.sqlite")
+        with pytest.raises(steps.StudyStop, match="for these options"):
+            runner.run_study("g1", "one", 1, out, True)
     found = runner.run_study("g1", "one", 1, out, False)
     kept = json.loads((out / "summary.json").read_text(encoding="utf-8"))
     assert kept["headline"] == found["headline"] and kept["turnover_used"] and kept["stocks_read"] == 12 and kept["P5"]
@@ -497,10 +535,16 @@ def test_from_check_to_the_result(runner: Any, tmp_path: Path) -> None:
         runner.run_study("g1", "one", 1, out, False)
 
 
-def test_one_market_year_without_counts_is_the_fallback_and_is_said(runner: Any, tmp_path: Path) -> None:
+def test_one_market_year_without_counts_is_the_fallback_and_is_said(runner: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     _shares_db(tmp_path / "issued_shares.sqlite", list(runner.market.codes()), range(2016, 2018), skip="TWSE 2016")
     assert runner.run_check()["share_counts_missing"] == ["TWSE 2016"]
-    assert "P5 is not made" in runner.run_exposure("g1", "one", True)["note"]
+    event, registry = runner.run_exposure("g1", "one", True), runner.REPO_ROOT / steps.REGISTRY
+    assert "P5 is not made" in event["note"]
+    registry.write_text(json.dumps({**json.loads(registry.read_text(encoding="utf-8")), "events": [event]}), encoding="utf-8")
+    _git(runner.REPO_ROOT, "commit", "-am", "exposure")
+    with pytest.raises(steps.StudyStop, match="for these options"):  # the counts arrived later
+        runner.run_study("g1", "one", 1, tmp_path / "result", False)
+    assert runner.run_study("g1", "one", 1, tmp_path / "result", True)["headline"] and not (tmp_path / "result/thirds.parquet").exists()
 
 
 def test_the_registration_names_files_that_exist() -> None:

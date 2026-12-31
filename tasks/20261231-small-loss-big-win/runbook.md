@@ -96,13 +96,13 @@ PR 文字用白話，不寫擁有者的名字。
 
 ## 8. 壞了怎麼辦
 
-| 狀況                                            | 做法                                                                |
-| ----------------------------------------------- | ------------------------------------------------------------------- |
-| `no share counts for …`                         | 股數不齊。回到第 1 步，不要自己加 `--without-shares`                |
-| `two share counts for one year end`             | 停，把那檔代號回報                                                  |
-| `ProducerBusyError`                             | 下載或更新還在跑。等它結束，重跑同一步；`<結果>` 還沒建立，不用換   |
-| generation 找不到                               | 被每晚更新清掉了。改用新的，重做第 3 到 5 步，換 run-id、另登記曝光 |
-| `origin/main has no…`、`HEAD does not contain…` | 登記還沒合併，或分支太舊。從最新 `origin/main` 重開分支             |
-| `uncommitted changes`                           | 先把曝光 commit，工作目錄要乾淨                                     |
-| `no exposure event`                             | 重做第 4 步，世代和 run-id 要一樣                                   |
-| `exists; use a new folder`                      | 已經算過了，用那一份；中斷留下的半套才換新資料夾名稱                |
+| 狀況                                            | 做法                                                                  |
+| ----------------------------------------------- | --------------------------------------------------------------------- |
+| `no share counts for …`                         | 股數不齊。回到第 1 步，不要自己加 `--without-shares`                  |
+| `two share counts for one year end`             | 停，把那檔代號回報                                                    |
+| `ProducerBusyError`                             | 下載或更新還在跑。等它結束，重跑同一步；`<結果>` 還沒建立，不用換     |
+| generation 找不到                               | 被每晚更新清掉了。改用新的，重做第 3 到 5 步，換 run-id、另登記曝光   |
+| `origin/main has no…`、`HEAD does not contain…` | 登記還沒合併，或分支太舊。從最新 `origin/main` 重開分支               |
+| `uncommitted changes`                           | 先把曝光 commit，工作目錄要乾淨                                       |
+| `no exposure event`                             | 重做第 4 步；世代、run-id、有沒有 `--without-shares` 都要和登記時一樣 |
+| `exists; use a new folder`                      | 已經算過了，用那一份；中斷留下的半套才換新資料夾名稱                  |

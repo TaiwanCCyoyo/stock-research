@@ -149,32 +149,35 @@ def _about(generation: str, run_id: str) -> dict[str, Any]:
     return steps.about(STUDY, run_id=run_id, generation=generation)
 
 
+def _note(without: bool) -> str:
+    return NOTE + (" Share counts could not be had: step 1 uses the traded value only, and P5 is not made." if without else " Step 1 uses the share counts.")
+
+
 def run_exposure(generation: str, run_id: str, without: bool) -> dict[str, Any]:
     steps.merged_commits(STUDY, REPO_ROOT)
     _shares(without)
-    step_one = " Share counts could not be had: step 1 uses the traded value only, and P5 is not made." if without else ""
-    return steps.exposure_event(STUDY, _about(generation, run_id), recorded_on=date.today().isoformat(), note=NOTE + step_one)
+    return steps.exposure_event(STUDY, _about(generation, run_id), recorded_on=date.today().isoformat(), note=_note(without))
 
 
-def _require_exposure(about: Mapping[str, Any]) -> None:
-    """The event of this run is in the registry; `merged_commits` has already refused one that is not committed."""
-    want = steps.exposure_event(STUDY, about, recorded_on="", note="")
+def _require_exposure(about: Mapping[str, Any], without: bool) -> None:
+    """The event of this run, made for this way of step 1, is in the registry; `merged_commits` has already refused one that is not committed."""
+    want = steps.exposure_event(STUDY, about, recorded_on="", note=_note(without))
     found = next((event for event in validate_registry(read_json(REPO_ROOT / steps.REGISTRY))["events"] if event["id"] == want["id"]), None)
-    if found is None or any(found.get(key) != value for key, value in want.items() if key not in ("recorded_on", "note")):
-        raise steps.StudyStop(f"no exposure event {want['id']} as `exposure` prints it; commit it before the results are made")
+    if found is None or any(found.get(key) != value for key, value in want.items() if key != "recorded_on"):
+        raise steps.StudyStop(f"no exposure event {want['id']} as `exposure` prints it for these options; commit it before the results are made")
 
 
 def run_study(generation: str, run_id: str, workers: int, out: Path, without: bool) -> dict[str, Any]:
     merged = steps.merged_commits(STUDY, REPO_ROOT)
     about = _about(generation, run_id)
-    _require_exposure(about)
+    _require_exposure(about, without)
     if out.exists():
         raise steps.RedoStep(f"{out} exists; use a new folder")
     started, days = time.perf_counter(), _days()
     sources = [SCRIPT, *(Path(str(module.__file__)).resolve() for module in (rules, purchases, summary))]
     expected = code_identity(REPO_ROOT, sources=sources)
+    inputs = fingerprint_inputs([] if without else [InputSpec("issued_shares", shares_file())])  # taken before the read, checked again by the receipt
     found = _shares(without)
-    inputs = fingerprint_inputs([] if without else [InputSpec("issued_shares", shares_file())])
     fund_rows, record = shared.read_on_calendar(market.FUND, market.ADJUSTED, generation, market.CUTOFF, days)
     fund = trades.fund_prices(fund_rows)
     jobs = [Job(code, generation, found.get(code, {})) for code in market.codes()]
