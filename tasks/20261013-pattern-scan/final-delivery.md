@@ -1,6 +1,13 @@
 # Package D 完整成果交付（2026-10-31）
 
-十二家族 Q1–Q6 計算完成。展示與文件為本次交付候選，正式 main 部署仍待 owner 合併；不是策略批准。
+十二家族 Q1–Q6 計算完成，成果已交付：報告與文件由 [PR #138](https://github.com/TaiwanCCyoyo/stock-research/pull/138) 於 2026-11-04 合併，完整終表在下方的 catalog 固定版本。不是策略批准。
+
+**2026-12-26 交付登記**：
+
+- 正式位置是下方的 catalog 版本，取代早期交接寫的 `tasks/20261013-pattern-scan/q2-q6/`；那個資料夾沒有建立，也不需要。登記時核對 `manifest.json` 的 SHA-256 與版本號相同、三個檔案都在；沒有重新逐檔驗證 ZIP 內容。
+- `pr17-pattern-scan` hold **繼續保留**：`scripts/pattern_state.py` 的核對與量測指定讀 `2026-10-15-20261015T161626Z`，釋放後該世代會在下次更新時刪除，核對就無法執行。等那支核對改用別的參考、或確定不再需要，才釋放。
+- scratch run `q2-q6-v6` 的狀態維持 `complete`：標成 `delivered` 等於允許任何 session 直接刪除，目前決定保留。
+- 下方標「待 owner review」的段落是合併前的紀錄。
 
 ## 取得完整成果
 

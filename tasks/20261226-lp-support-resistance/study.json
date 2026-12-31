@@ -1,0 +1,57 @@
+{
+    "schema": "study-card.v2",
+    "task_id": "20261226-lp-support-resistance",
+    "kind": "study",
+    "question": "季線往上時出現底部路標之後，支撐壓力能不能幫忙分出哪些會先漲、哪些會先跌？",
+    "answer": "分不出來。只挑支撐壓力看起來最好的那批，扣掉趨勢和波動後，用前高前低挑的差 -0.9 個百分點，用成交最密集的大量帶挑的差 +0.6 個百分點，後者範圍從 -2.1 到 +3.2，不能確定。這不等於支撐壓力普遍沒用：真的好 3 個百分點時，這個設計也只有約 39% 的機會認得出來。",
+    "verdict": "no_edge",
+    "data_period": {
+        "from": "2010-01-04",
+        "to": "2026-10-12"
+    },
+    "key_numbers": [
+        {
+            "label": "價位挑出來的：先漲",
+            "value": 51.5,
+            "unit": "percent",
+            "highlight": true,
+            "source_excerpt": "| 型態自己的價位：挑的（6,497 筆） |  51.5%（3,343） | 40.2%（2,609） |   6.5%（420） | 1.9%（125） |"
+        },
+        {
+            "label": "價位的同月全部：先漲",
+            "value": 52.1,
+            "unit": "percent",
+            "highlight": false,
+            "source_excerpt": "| 型態自己的價位：同月全部         |           52.1% |          39.6% |          6.6% |        1.7% |"
+        },
+        {
+            "label": "大量帶挑出來的：先漲",
+            "value": 52.7,
+            "unit": "percent",
+            "highlight": true,
+            "source_excerpt": "| 大量帶：挑的（6,743 筆）         |  52.7%（3,555） | 38.8%（2,616） |   6.5%（436） | 2.0%（136） |"
+        },
+        {
+            "label": "大量帶的同月全部：先漲",
+            "value": 52.4,
+            "unit": "percent",
+            "highlight": false,
+            "source_excerpt": "| 大量帶：同月全部                 |           52.4% |          39.5% |          6.4% |        1.7% |"
+        }
+    ],
+    "limitation": "歷史價格都已看過，不是交易績效，也沒扣成本；用來扣的基準不是可靠的機率預報，原因不明，同一個月裡的偏差不保證完全抵銷。",
+    "report": {
+        "web_report": "web-report/index.html",
+        "markdown": "report.md"
+    },
+    "account_run": null,
+    "delivery_state": "research_complete",
+    "scratch_run": null,
+    "provenance": {
+        "answer_source": "型態自己的價位差距是 -0.9 個百分點，已排除 3 個百分點以上的好處；大量帶是 +0.6 個百分點，範圍從 -2.1 到 +3.2，不能確定。",
+        "report_sha256": null,
+        "publication": null,
+        "shared_data": ["adjusted-daily-v1"],
+        "legacy_history_id": null
+    }
+}

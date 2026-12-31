@@ -6,8 +6,8 @@ explorer, a saved-research library and the dated ETF field guide. The earlier K-
 
 ## Start
 
-For unmerged work, the **開發預覽** button opens registered task checkouts in a
-separate tab. See [development previews](../docs/en/development-previews.md) for
+For unmerged work, `python -m scripts.development_preview open --id <id>` starts a
+registered task checkout and prints its address. See [development previews](../docs/en/development-previews.md) for
 registration, data selection and session handoff. The desktop shortcut remains
 attached to the primary checkout.
 

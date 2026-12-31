@@ -1,6 +1,7 @@
 """Run discipline of the `ma-bull-terrain.v1` study: one generation, and resumable runs that never mix inputs.
 
-Used by the study's one-off runners (`tasks/20261221-ma-bull-terrain/wp1_counts.py`, and WP2's):
+Used by the study's one-off runners (`tasks/20261221-ma-bull-terrain/wp1_counts.py`, and WP2's), and by
+`lei_bottom_run_v1`, which passes its own `holder`, `reason`, `window` and `source`:
 
 - `pin_generation` / `release_study`: the study reads one `adjusted-daily-v1` generation from WP1's
   probe to the end of WP2. The first run holds it as `HOLDER`; later runs refuse another generation;
@@ -28,35 +29,35 @@ IDENTITY_FILE = "identity.json"
 HOLD_REASON = "ma-bull-terrain WP1 and WP2 read this one generation; release after WP2 with wp1_counts.py release --study-done"
 
 
-def _held_by_study() -> list[str]:
-    return sorted(g for g, records in mad.held_generations().items() if any(r.get("holder") == HOLDER for r in records))
+def _held_by_study(holder: str) -> list[str]:
+    return sorted(g for g, records in mad.held_generations().items() if any(r.get("holder") == holder for r in records))
 
 
-def pin_generation(generation: str) -> None:
+def pin_generation(generation: str, holder: str = HOLDER, reason: str = HOLD_REASON) -> None:
     """Hold `generation` for the study; refuse when the study already holds another one."""
-    held = _held_by_study()
+    held = _held_by_study(holder)
     if held and held != [generation]:
-        raise SystemExit(f"{HOLDER} already holds generation {held}; the study reads one generation (release it deliberately first)")
+        raise SystemExit(f"{holder} already holds generation {held}; the study reads one generation (release it deliberately first)")
     mad.current_generation(generation=generation)
-    mad.hold_generation(generation, holder=HOLDER, reason=HOLD_REASON)
+    mad.hold_generation(generation, holder=holder, reason=reason)
 
 
-def require_held(generation: str) -> None:
+def require_held(generation: str, holder: str = HOLDER) -> None:
     """WP2: the study must still hold `generation` (WP1's); a lost hold is a stop, never re-created."""
-    held = _held_by_study()
+    held = _held_by_study(holder)
     if held != [generation]:
-        raise SystemExit(f"{HOLDER} holds {held}, not {generation}; stop and report (WP2 does not re-create the hold)")
+        raise SystemExit(f"{holder} holds {held}, not {generation}; stop and report (WP2 does not re-create the hold)")
     mad.current_generation(generation=generation)
 
 
-def release_study(generation: str, *, study_done: bool) -> dict[str, Any] | None:
+def release_study(generation: str, *, study_done: bool, holder: str = HOLDER) -> dict[str, Any] | None:
     """Release the hold, only for the generation it holds and only when told the study is done."""
     if not study_done:
         raise SystemExit("release needs --study-done: WP2 has read the generation, or the study is given up")
-    held = _held_by_study()
+    held = _held_by_study(holder)
     if held != [generation]:
-        raise SystemExit(f"{HOLDER} holds {held}, not {generation}; nothing released")
-    return mad.release_generation(HOLDER)
+        raise SystemExit(f"{holder} holds {held}, not {generation}; nothing released")
+    return mad.release_generation(holder)
 
 
 def digest(payload: Any) -> str:
@@ -97,8 +98,8 @@ def check_resume(run_path: Path, identity: Mapping[str, Any]) -> None:
         raise SystemExit(f"cannot resume {run_path.name}: its identity differs in {differs}; start a new run")
 
 
-def done_codes(directory: Path, sink: Path, key: str) -> set[str]:
-    """Codes whose parquet exists and whose last tally line in `sink` carries `key`."""
+def done_codes(directory: Path, sink: Path, key: str, suffixes: Sequence[str] = (".parquet",)) -> set[str]:
+    """Codes whose files (`<code><suffix>`) all exist and whose last tally line in `sink` carries `key`."""
     if not sink.exists():
         return set()
     latest: dict[str, str | None] = {}
@@ -106,7 +107,7 @@ def done_codes(directory: Path, sink: Path, key: str) -> set[str]:
         if line.strip():
             record = json.loads(line)
             latest[str(record["code"])] = record.get("identity")
-    return {code for code, stamp in latest.items() if stamp == key and (directory / f"{code}.parquet").exists()}
+    return {code for code, stamp in latest.items() if stamp == key and all((directory / f"{code}{suffix}").exists() for suffix in suffixes)}
 
 
 # --- WP2: the exposure comes first, and WP1's files are the inputs ----------------------------------
@@ -116,7 +117,7 @@ EXPOSURE_WINDOW = {"start": "2010-01-04", "end": "2026-10-12"}
 EXPOSURE_SOURCE = "tasks/20261221-ma-bull-terrain/mission.md"
 
 
-def require_exposure(registry: Path, entry_id: str) -> dict[str, Any]:
+def require_exposure(registry: Path, entry_id: str, *, window: Mapping[str, str] = EXPOSURE_WINDOW, source: str = EXPOSURE_SOURCE) -> dict[str, Any]:
     """Stop unless `registry` holds the WP2 exposure event (mission V0: recorded before the first outcome is read)."""
     entries = json.loads(registry.read_text(encoding="utf-8"))
     events = entries.get("events", entries) if isinstance(entries, dict) else entries
@@ -128,8 +129,8 @@ def require_exposure(registry: Path, entry_id: str) -> dict[str, Any]:
                     ("kind", "exposure"),
                     ("scope", EXPOSURE_SCOPE),
                     ("state", "viewed"),
-                    ("window", EXPOSURE_WINDOW),
-                    ("source", EXPOSURE_SOURCE),
+                    ("window", dict(window)),
+                    ("source", source),
                 )
                 if entry.get(key) != want
             }

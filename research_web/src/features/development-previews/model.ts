@@ -132,38 +132,6 @@ export async function loadPreviews(
     );
 }
 
-export async function startPreview(
-    url: string,
-    signal: AbortSignal,
-    fetcher = fetch,
-): Promise<void> {
-    const response = await withUserMessage(
-        fetcher(url, {
-            method: "POST",
-            signal,
-            headers: { "X-Requested-With": "development-preview" },
-        }),
-        "無法連上預覽服務，尚未確認是否啟動。請重新整理清單後再試。",
-    );
-    const result: unknown = await withUserMessage(
-        response.json(),
-        "無法確認啟動結果，請重新整理清單。",
-    );
-    if (
-        !response.ok ||
-        !record(result) ||
-        !["starting", "ready"].includes(String(result.status))
-    ) {
-        const message =
-            record(result) && typeof result.message === "string"
-                ? result.message
-                : record(result) && typeof result.detail === "string"
-                  ? result.detail
-                  : "預覽未能啟動，請重試。";
-        throw new Error(message);
-    }
-}
-
 function waitForMainPoll(
     milliseconds: number,
     signal: AbortSignal,
@@ -268,10 +236,3 @@ export async function openMainDashboard(
         signal.removeEventListener("abort", cancel);
     }
 }
-
-export const STATUS_LABELS: Record<PreviewStatus, string> = {
-    ready: "可以開啟",
-    stopped: "尚未啟動",
-    starting: "正在啟動",
-    unavailable: "暫時無法開啟",
-};

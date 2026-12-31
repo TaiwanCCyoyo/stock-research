@@ -1,0 +1,509 @@
+{
+  "run_id": "f2b-20261228",
+  "generation": "2026-12-24-20261225T123048Z",
+  "commit": "6970a763be2b307275cf45d54b995680bf98fecc",
+  "shared_data": {
+    "family": "adjusted-daily-v1",
+    "generation": "2026-12-24-20261225T123048Z",
+    "asof": "2026-12-24",
+    "basis": "reference_factor_adjusted",
+    "file": "D:\\StockData\\stock-research\\derived\\adjusted-daily-v1\\generations\\2026-12-24-20261225T123048Z\\reference_factor_adjusted\\manifest.json",
+    "sha256": "4333405053d4a269428416bad702017ae98c4404ca09ddcdfe1580f8eb36a588",
+    "status_sha256": "1e6be84b6d44e19d50689c3b36f3b34d54d698c8804e5931c70f799859f3020c",
+    "as_of": "2026-10-12",
+    "as_of_method": "price_basis.prepare_prices at as_of from the generation's raw quotes and actions snapshot",
+    "definition": "price-basis.v2",
+    "actions_sha256": "e79109c5cfbf1b92c3c6b54015f5fa6a0f44259c72bcb521598a3e44bed96758",
+    "calendar": {
+      "source": "caller",
+      "sessions": 4110,
+      "first": "2010-01-04",
+      "last": "2026-10-12",
+      "sha256": "be807040b3299ca60b5fd128122c6b71a0606aec0ba941699ffad2e4d37672c0"
+    },
+    "codes": 1
+  },
+  "stocks_this_time": 1942,
+  "workers": 4,
+  "wall_seconds": {
+    "stocks": 978.8,
+    "pooling": 180.7
+  },
+  "definition": "lei-2b-followup.v1/counts",
+  "outcome_labels_made": false,
+  "sample": {
+    "first_known_day": "2011-01-03",
+    "last_known_day": "2026-04-17",
+    "last_possible_decision_day": "2026-05-18",
+    "decision_days_with_fewer_than_120_sessions_left": 4
+  },
+  "universe": {
+    "stocks": 1942,
+    "stocks_without_valid_rows": 0,
+    "stocks_last_valid_before_cutoff": 34,
+    "valid_rows": 6266280,
+    "quality_true_bad_ohlc": 0,
+    "widened_high_low": 0,
+    "eligible_days": 4780891,
+    "shape_true_days": 3437,
+    "shape_unknown_days": 41,
+    "first_days": 242311,
+    "first_day_unknown": 0,
+    "first_days_with_a_recent_2b": 4051,
+    "first_days_recent_unknown": 58,
+    "proven_controls": 238202,
+    "proven_controls_without_input": 162
+  },
+  "two_b": {
+    "after_cooldown": 3063,
+    "stocks": 1420,
+    "endings": {
+      "reached": 1892,
+      "cancelled": 1083,
+      "expired": 76,
+      "unknown": 12
+    },
+    "endings_by_year": {
+      "reached": {
+        "2011": 137,
+        "2012": 169,
+        "2013": 83,
+        "2014": 120,
+        "2015": 82,
+        "2016": 112,
+        "2017": 80,
+        "2018": 99,
+        "2019": 116,
+        "2020": 87,
+        "2021": 119,
+        "2022": 227,
+        "2023": 86,
+        "2024": 146,
+        "2025": 160,
+        "2026": 69
+      },
+      "cancelled": {
+        "2011": 60,
+        "2012": 57,
+        "2013": 35,
+        "2014": 54,
+        "2015": 115,
+        "2016": 40,
+        "2017": 33,
+        "2018": 64,
+        "2019": 45,
+        "2020": 60,
+        "2021": 53,
+        "2022": 125,
+        "2023": 72,
+        "2024": 81,
+        "2025": 126,
+        "2026": 63
+      },
+      "expired": {
+        "2011": 2,
+        "2012": 2,
+        "2013": 3,
+        "2014": 11,
+        "2015": 4,
+        "2016": 4,
+        "2017": 4,
+        "2018": 4,
+        "2019": 7,
+        "2020": 4,
+        "2021": 7,
+        "2022": 9,
+        "2023": 2,
+        "2024": 6,
+        "2025": 5,
+        "2026": 2
+      },
+      "unknown": {
+        "2012": 2,
+        "2016": 3,
+        "2019": 2,
+        "2020": 1,
+        "2022": 1,
+        "2023": 1,
+        "2024": 1,
+        "2026": 1
+      }
+    },
+    "sessions_waited": {
+      "reached": {
+        "0": 84,
+        "1": 91,
+        "2": 100,
+        "3": 85,
+        "4": 118,
+        "5": 121,
+        "6": 116,
+        "7": 138,
+        "8": 135,
+        "9": 167,
+        "10": 141,
+        "11": 142,
+        "12": 123,
+        "13": 97,
+        "14": 59,
+        "15": 45,
+        "16": 31,
+        "17": 39,
+        "18": 36,
+        "19": 17,
+        "20": 7
+      },
+      "cancelled": {
+        "1": 89,
+        "2": 119,
+        "3": 122,
+        "4": 116,
+        "5": 94,
+        "6": 86,
+        "7": 64,
+        "8": 57,
+        "9": 55,
+        "10": 52,
+        "11": 43,
+        "12": 44,
+        "13": 36,
+        "14": 33,
+        "15": 17,
+        "16": 17,
+        "17": 9,
+        "18": 16,
+        "19": 9,
+        "20": 5
+      },
+      "expired": {
+        "20": 76
+      },
+      "unknown": {
+        "2": 1,
+        "3": 1,
+        "5": 2,
+        "8": 3,
+        "9": 1,
+        "10": 3,
+        "13": 1
+      }
+    },
+    "unknown_reasons": {
+      "missing_day": 12
+    },
+    "endings_by_j_when_known": {
+      "0": {
+        "cancelled": 1083,
+        "expired": 69,
+        "reached": 1802,
+        "unknown": 12
+      },
+      "1": {
+        "expired": 7,
+        "reached": 90
+      }
+    }
+  },
+  "shape_unknown_by_year": {
+    "2011": 9,
+    "2013": 1,
+    "2015": 2,
+    "2016": 1,
+    "2017": 2,
+    "2018": 1,
+    "2020": 8,
+    "2021": 4,
+    "2022": 5,
+    "2023": 1,
+    "2024": 1,
+    "2025": 2,
+    "2026": 4
+  },
+  "waterfall": {
+    "not_eligible": 58,
+    "no_risk": 0,
+    "atr": 0,
+    "matching_input": 0,
+    "unmatched": 779,
+    "matched": 1055
+  },
+  "unmatched_by_year": {
+    "2011": 60,
+    "2012": 55,
+    "2013": 43,
+    "2014": 61,
+    "2015": 44,
+    "2016": 61,
+    "2017": 43,
+    "2018": 41,
+    "2019": 51,
+    "2020": 43,
+    "2021": 37,
+    "2022": 82,
+    "2023": 31,
+    "2024": 52,
+    "2025": 54,
+    "2026": 21
+  },
+  "candidates_per_event": {
+    "p05": 13.0,
+    "p25": 29.0,
+    "p50": 46.0,
+    "p75": 75.0,
+    "p95": 131.0
+  },
+  "in_caliper_per_event": {
+    "p05": 0.0,
+    "p25": 1.0,
+    "p50": 3.0,
+    "p75": 7.0,
+    "p95": 15.0
+  },
+  "controls_per_event": {
+    "3": 189,
+    "4": 151,
+    "5": 715
+  },
+  "repeats": {
+    "control_rows": 4746,
+    "control_stock_days": 4338,
+    "most_uses_of_one_stock_day": 6,
+    "decision_days": 538,
+    "most_events_on_one_day": 35,
+    "most_events_in_one_month": 81
+  },
+  "described": {
+    "risk_share": {
+      "event_mean": 0.08424301186085335,
+      "control_mean": 0.08424301186085335,
+      "event_spread": {
+        "p05": 0.02709123568856213,
+        "p25": 0.05079405470970752,
+        "p50": 0.07457627118644057,
+        "p75": 0.10729550478997787,
+        "p95": 0.17603814388282313
+      }
+    },
+    "risk_atr": {
+      "event_mean": 3.1328665267122675,
+      "control_mean": 3.214180324260876,
+      "event_spread": {
+        "p05": 1.66896410076019,
+        "p25": 2.364732720188594,
+        "p50": 2.98813549128923,
+        "p75": 3.7864203266246363,
+        "p95": 5.076340234774337
+      }
+    },
+    "gap20": {
+      "event_mean": 1.1640538875625996,
+      "control_mean": 0.9772841533228824,
+      "event_spread": {
+        "p05": 0.1207614734378204,
+        "p25": 0.5564090026038386,
+        "p50": 1.0632229470364243,
+        "p75": 1.6476588311112526,
+        "p95": 2.5424845594876886
+      }
+    },
+    "gap_deduct": {
+      "event_mean": 0.8297444204385016,
+      "control_mean": 0.8529624620331742,
+      "event_spread": {
+        "p05": 0.12123987660706449,
+        "p25": 0.3247016889726658,
+        "p50": 0.6677229032109454,
+        "p75": 1.146789396199898,
+        "p95": 2.143239467486896
+      }
+    },
+    "gap120": {
+      "event_mean": -2.1755822238322007,
+      "control_mean": -1.7152215973964475,
+      "event_spread": {
+        "p05": -6.9853169396549175,
+        "p25": -4.119070807792094,
+        "p50": -2.1366864265210217,
+        "p75": -0.30051442708016307,
+        "p95": 2.5155820662318695
+      }
+    },
+    "day_return": {
+      "event_mean": 0.021589283799067785,
+      "control_mean": 0.017690833290819885,
+      "event_spread": {
+        "p05": -0.006678189817724744,
+        "p25": 0.004437879533891298,
+        "p50": 0.014908256880733717,
+        "p75": 0.030303030303030276,
+        "p95": 0.07320011258091753
+      }
+    },
+    "ret5": {
+      "event_mean": 0.037312793651626236,
+      "control_mean": 0.028804218994052215,
+      "event_spread": {
+        "p05": -0.007297277755684938,
+        "p25": 0.011353959139028924,
+        "p50": 0.02892561983471076,
+        "p75": 0.052887201392184835,
+        "p95": 0.11066818526955204
+      }
+    },
+    "raw_close": {
+      "event_mean": 66.6417345971564,
+      "control_mean": 60.126824644549764,
+      "event_spread": {
+        "p05": 9.841,
+        "p25": 18.025,
+        "p50": 32.75,
+        "p75": 62.9,
+        "p95": 199.64999999999998
+      }
+    }
+  },
+  "gates": {
+    "unknown": {
+      "shape": {
+        "unknown": 41,
+        "of": 3478,
+        "share": 0.011788384128809662,
+        "passes": true
+      },
+      "wait": {
+        "unknown": 12,
+        "of": 3063,
+        "share": 0.0039177277179236044,
+        "passes": true
+      },
+      "event_inputs": {
+        "unknown": 0,
+        "of": 1834,
+        "share": 0.0,
+        "passes": true
+      },
+      "control_shape": {
+        "unknown": 58,
+        "of": 242311,
+        "share": 0.00023936181188637744,
+        "passes": true
+      },
+      "control_inputs": {
+        "unknown": 162,
+        "of": 238202,
+        "share": 0.0006800950453816508,
+        "passes": true
+      }
+    },
+    "balance": {
+      "standardized_difference": {
+        "ret20": -0.010198753677208917,
+        "ret60": -0.08928699113577132,
+        "dd120": -0.09525369762323592,
+        "atrp": -0.002991014530904715,
+        "liq": 0.0157794538766953,
+        "gap20": 0.18772978513289057,
+        "gap120": -0.16288556490057746,
+        "risk_atr": -0.07709325700447041
+      },
+      "gap_unknown_share": {
+        "gap20": {
+          "event": 0.0,
+          "control": 0.0
+        },
+        "gap120": {
+          "event": 0.01800947867298578,
+          "control": 0.01911532385466035
+        }
+      },
+      "unmatched_share": 0.4247546346782988,
+      "comparability": "limited"
+    },
+    "sides": {
+      "event": {
+        "count": 1055,
+        "stocks": 787,
+        "years_with_10": 16,
+        "early": 378,
+        "late": 677,
+        "early_years_with_10": 7,
+        "late_years_with_10": 9,
+        "per_year": {
+          "2011": 67,
+          "2012": 112,
+          "2013": 34,
+          "2014": 56,
+          "2015": 35,
+          "2016": 46,
+          "2017": 28,
+          "2018": 56,
+          "2019": 63,
+          "2020": 43,
+          "2021": 82,
+          "2022": 135,
+          "2023": 58,
+          "2024": 91,
+          "2025": 101,
+          "2026": 48
+        },
+        "enough": true
+      },
+      "control": {
+        "count": 4338,
+        "stocks": 1442,
+        "years_with_10": 16,
+        "early": 1470,
+        "late": 2868,
+        "early_years_with_10": 7,
+        "late_years_with_10": 9,
+        "per_year": {
+          "2011": 280,
+          "2012": 360,
+          "2013": 138,
+          "2014": 243,
+          "2015": 146,
+          "2016": 188,
+          "2017": 115,
+          "2018": 237,
+          "2019": 242,
+          "2020": 189,
+          "2021": 350,
+          "2022": 553,
+          "2023": 254,
+          "2024": 385,
+          "2025": 451,
+          "2026": 207
+        },
+        "enough": true
+      }
+    },
+    "visible": {
+      "events": 1055,
+      "independent": 0.00116686507490847,
+      "parts": {
+        "own": 0.0011174122074726286,
+        "stock": 0.00012685671430960174,
+        "month": 0.0007456795669459357,
+        "year": 0.0007502347206936053,
+        "total": 0.0027401832094217714
+      },
+      "inflation": 2.3483290984921403,
+      "used_inflation": 4.0,
+      "without_floor": {
+        "small_wins": 0.2726104365856104,
+        "big_wins": 0.47875726243681127
+      },
+      "smallest_visible": {
+        "small_wins": 0.3557893911037323,
+        "big_wins": 0.6248357803990033
+      }
+    },
+    "problems": [
+      "unmatched share 0.4248 over 0.2",
+      "big_wins: the smallest visible difference is 0.625R, over 0.5R"
+    ]
+  },
+  "closed": {
+    "followup": "unmatched share 0.4248 over 0.2; big_wins: the smallest visible difference is 0.625R, over 0.5R"
+  }
+}

@@ -1,0 +1,120 @@
+{
+  "task": "20261228-core-stop-net-return",
+  "definition": "core-stop-net-return.v1",
+  "run_id": "core-20261228",
+  "generation": "2026-12-24-20261225T123048Z",
+  "cutoff": "2026-10-12",
+  "commit": "29497de7e1201a37e359244015766b33c938d472",
+  "shared_data": {
+    "family": "adjusted-daily-v1",
+    "generation": "2026-12-24-20261225T123048Z",
+    "asof": "2026-12-24",
+    "basis": "reference_factor_adjusted",
+    "file": "D:\\StockData\\stock-research\\derived\\adjusted-daily-v1\\generations\\2026-12-24-20261225T123048Z\\reference_factor_adjusted\\manifest.json",
+    "sha256": "4333405053d4a269428416bad702017ae98c4404ca09ddcdfe1580f8eb36a588",
+    "status_sha256": "1e6be84b6d44e19d50689c3b36f3b34d54d698c8804e5931c70f799859f3020c",
+    "as_of": "2026-10-12",
+    "as_of_method": "price_basis.prepare_prices at as_of from the generation's raw quotes and actions snapshot",
+    "definition": "price-basis.v2",
+    "actions_sha256": "e79109c5cfbf1b92c3c6b54015f5fa6a0f44259c72bcb521598a3e44bed96758",
+    "calendar": {
+      "source": "caller",
+      "sessions": 4110,
+      "first": "2010-01-04",
+      "last": "2026-10-12",
+      "sha256": "be807040b3299ca60b5fd128122c6b71a0606aec0ba941699ffad2e4d37672c0"
+    },
+    "codes": 1
+  },
+  "workers": 4,
+  "wall_seconds": 360.6,
+  "planned": [
+    {
+      "comparison": "trades",
+      "side": "core",
+      "rows": 5503,
+      "unknown": 73,
+      "rate": 0.013265491550063601,
+      "reasons": {
+        "undecided": 41,
+        "jump": 28,
+        "unsettled": 4
+      }
+    }
+  ],
+  "events": 5503,
+  "stocks": 1013,
+  "rows": {
+    "no_buy": 1,
+    "jump": 28,
+    "unsettled": 4,
+    "undecided": 41,
+    "complete": 5429
+  },
+  "not_known": {
+    "events": 73,
+    "share": 0.013265491550063601,
+    "limit": 0.1,
+    "within_limit": true
+  },
+  "no_buy_first_open": {
+    "limit_up": 1
+  },
+  "bought_late": {
+    "events": 70,
+    "first_open": {
+      "limit_down": 5,
+      "limit_up": 64,
+      "no_quote": 1
+    }
+  },
+  "last_sale_late": {
+    "limit_down": 8,
+    "limit_up": 2,
+    "no_quote": 12,
+    "one_price": 9
+  },
+  "stop_unknown": {
+    "S02": 14,
+    "S05": 50,
+    "S11": 6
+  },
+  "hold_and_stop_known": {
+    "S02": {
+      "hold known, stop known": 5470,
+      "hold known, stop unknown": 0,
+      "hold unknown, stop known": 18,
+      "hold unknown, stop unknown": 14
+    },
+    "S05": {
+      "hold known, stop known": 5429,
+      "hold known, stop unknown": 41,
+      "hold unknown, stop known": 23,
+      "hold unknown, stop unknown": 9
+    },
+    "S11": {
+      "hold known, stop known": 5470,
+      "hold known, stop unknown": 0,
+      "hold unknown, stop known": 26,
+      "hold unknown, stop unknown": 6
+    }
+  },
+  "complete_by_year": {
+    "2011": 85,
+    "2012": 36,
+    "2013": 310,
+    "2014": 389,
+    "2015": 120,
+    "2016": 210,
+    "2017": 337,
+    "2018": 206,
+    "2019": 212,
+    "2020": 656,
+    "2021": 1159,
+    "2022": 193,
+    "2023": 607,
+    "2024": 754,
+    "2025": 155
+  },
+  "complete_without_fund_open": 23
+}

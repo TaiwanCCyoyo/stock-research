@@ -1,0 +1,3893 @@
+{
+  "task": "20261226-lp-support-resistance",
+  "definition": "lp-support.v1",
+  "run_id": "lp-20261227-2",
+  "generation": "2026-12-24-20261225T123048Z",
+  "cutoff": "2026-10-12",
+  "commit": "6d036277d80a89e3fe8f3135556f9b02e58db6b4",
+  "counts_commit": "138d9a41a7ce4e9aa479deddeff265419967f450",
+  "labels_commit": "76e190070d6aebbb08b804a8930addd5931710a1",
+  "rounds": 10000,
+  "refit_rounds": 200,
+  "seed": 20261226,
+  "wall_seconds": 694.1,
+  "stopped": [],
+  "unknown": {
+    "common": {
+      "events": 20339,
+      "unknown": 339,
+      "share": 0.01666748611042824,
+      "passes": true
+    },
+    "common before scoring": {
+      "events": 4337,
+      "unknown": 40,
+      "share": 0.009222965183306432,
+      "passes": true
+    },
+    "on:price": {
+      "events": 11624,
+      "unknown": 180,
+      "share": 0.015485203028217482,
+      "passes": true
+    },
+    "off:price": {
+      "events": 8715,
+      "unknown": 159,
+      "share": 0.018244406196213425,
+      "passes": true
+    },
+    "on:volume": {
+      "events": 8761,
+      "unknown": 130,
+      "share": 0.014838488756991211,
+      "passes": true
+    },
+    "off:volume": {
+      "events": 11578,
+      "unknown": 209,
+      "share": 0.018051476939022284,
+      "passes": true
+    },
+    "picked:price": {
+      "events": 6497,
+      "unknown": 125,
+      "share": 0.019239649068800987,
+      "passes": true
+    },
+    "picked:volume": {
+      "events": 6743,
+      "unknown": 136,
+      "share": 0.020169064214741215,
+      "passes": true
+    }
+  },
+  "headline": {
+    "which": "undetermined",
+    "rulers": [],
+    "sentences": {},
+    "text": [
+      "分不出來：沒有一把尺能確定有用，而且大量帶不能確定。",
+      "型態自己的價位：排除了 3 個百分點以上的好處，-0.9 個百分點，範圍 -3.4 到 +1.6。",
+      "大量帶：不能確定（範圍包含 0；估計不到 3 個百分點，但範圍蓋得到 3；前後段不一致），+0.6 個百分點，範圍 -2.1 到 +3.2。"
+    ]
+  },
+  "limits": [
+    "2010 到 2026-10-12 的價格早就被前作看過，逐年往前打分擋不住這件事；結果沒有算成本、沒有跟 0050 比，不能說會賺錢。",
+    "差距說的是「扣掉這八項五格基準之後」。基準扣不完彎的關係：校準裡沒用的尺也留著 0.3 到 0.6 個百分點，因為它替「漲很多或跌很多」代言。",
+    "模型可能學到「踩在支撐上反而比較差」。每一題往哪個方向要照各年係數寫，不能寫成「支撐有效」。"
+  ],
+  "main": {
+    "price": {
+      "verdict": "excluded",
+      "why": [],
+      "estimate": -0.009386512522462587,
+      "low": -0.03407568135560627,
+      "high": 0.0163297642395165,
+      "p": 0.3802619738026197,
+      "early": -0.007498813830037394,
+      "late": -0.010183540859264335,
+      "raw": -0.006930161458508961,
+      "picked_share": 0.31943556713702737
+    },
+    "volume": {
+      "verdict": "uncertain",
+      "why": [
+        "range includes no difference",
+        "estimate under the 3 points, range reaches them",
+        "halves disagree"
+      ],
+      "estimate": 0.0058739174837055255,
+      "low": -0.020811243791006583,
+      "high": 0.03214710522159927,
+      "p": 0.6008399160083991,
+      "early": -0.0030367148861063405,
+      "late": 0.009601187286752548,
+      "raw": 0.006491629009238153,
+      "picked_share": 0.3315305570578691
+    }
+  },
+  "up_or_not_up": "not worked out: no ruler helps",
+  "years": [
+    {
+      "year": 2014,
+      "train_events": 3540,
+      "train_decided": 3341,
+      "lines": {
+        "base": 0.5059066708,
+        "price": 0.0119346037,
+        "volume": 0.0180230881
+      }
+    },
+    {
+      "year": 2015,
+      "train_events": 5167,
+      "train_decided": 4821,
+      "lines": {
+        "base": 0.5845204155,
+        "price": 0.0135770107,
+        "volume": 0.0152140713
+      }
+    },
+    {
+      "year": 2016,
+      "train_events": 6543,
+      "train_decided": 6136,
+      "lines": {
+        "base": 0.5607934638,
+        "price": 0.011720886,
+        "volume": 0.0124417946
+      }
+    },
+    {
+      "year": 2017,
+      "train_events": 7895,
+      "train_decided": 7339,
+      "lines": {
+        "base": 0.552013474,
+        "price": 0.0100180389,
+        "volume": 0.0104155299
+      }
+    },
+    {
+      "year": 2018,
+      "train_events": 9513,
+      "train_decided": 8801,
+      "lines": {
+        "base": 0.5672690353,
+        "price": 0.0082988156,
+        "volume": 0.0068840333
+      }
+    },
+    {
+      "year": 2019,
+      "train_events": 11145,
+      "train_decided": 10282,
+      "lines": {
+        "base": 0.5701074278,
+        "price": 0.0077879092,
+        "volume": 0.0048150102
+      }
+    },
+    {
+      "year": 2020,
+      "train_events": 12548,
+      "train_decided": 11564,
+      "lines": {
+        "base": 0.5754853296,
+        "price": 0.0084593381,
+        "volume": 0.0065233618
+      }
+    },
+    {
+      "year": 2021,
+      "train_events": 14441,
+      "train_decided": 13305,
+      "lines": {
+        "base": 0.5812026257,
+        "price": 0.0056305368,
+        "volume": 0.0047425394
+      }
+    },
+    {
+      "year": 2022,
+      "train_events": 16221,
+      "train_decided": 14980,
+      "lines": {
+        "base": 0.5907671567,
+        "price": 0.0053017848,
+        "volume": 0.0066458287
+      }
+    },
+    {
+      "year": 2023,
+      "train_events": 17797,
+      "train_decided": 16381,
+      "lines": {
+        "base": 0.5836663094,
+        "price": 0.0057417681,
+        "volume": 0.0087598424
+      }
+    },
+    {
+      "year": 2024,
+      "train_events": 19710,
+      "train_decided": 18129,
+      "lines": {
+        "base": 0.5932990273,
+        "price": 0.00345831,
+        "volume": 0.008598295
+      }
+    },
+    {
+      "year": 2025,
+      "train_events": 21734,
+      "train_decided": 19994,
+      "lines": {
+        "base": 0.6001250001,
+        "price": 0.002066656,
+        "volume": 0.0078235792
+      }
+    },
+    {
+      "year": 2026,
+      "train_events": 23139,
+      "train_decided": 21301,
+      "lines": {
+        "base": 0.5845331468,
+        "price": 0.0029938795,
+        "volume": 0.0067755487
+      }
+    }
+  ],
+  "secondary": {
+    "four_outcomes": {
+      "price": {
+        "picked_events": 6497,
+        "all_events": 20339,
+        "up": {
+          "picked": 0.5145451746960136,
+          "same_months": 0.5211587873947462,
+          "all": 0.5218545651211958,
+          "picked_count": 3343,
+          "all_count": 10614
+        },
+        "down": {
+          "picked": 0.4015699553640142,
+          "same_months": 0.3963188780575826,
+          "all": 0.39618466984610845,
+          "picked_count": 2609,
+          "all_count": 8058
+        },
+        "undecided": {
+          "picked": 0.0646452208711713,
+          "same_months": 0.06587702105333544,
+          "all": 0.06529327892226756,
+          "picked_count": 420,
+          "all_count": 1328
+        },
+        "unknown": {
+          "picked": 0.019239649068800987,
+          "same_months": 0.01664531349433582,
+          "all": 0.01666748611042824,
+          "picked_count": 125,
+          "all_count": 339
+        }
+      },
+      "volume": {
+        "picked_events": 6743,
+        "all_events": 20339,
+        "up": {
+          "picked": 0.5272134064956251,
+          "same_months": 0.5239704874704273,
+          "all": 0.5218545651211958,
+          "picked_count": 3555,
+          "all_count": 10614
+        },
+        "down": {
+          "picked": 0.38795788224825745,
+          "same_months": 0.3948921240496992,
+          "all": 0.39618466984610845,
+          "picked_count": 2616,
+          "all_count": 8058
+        },
+        "undecided": {
+          "picked": 0.06465964704137624,
+          "same_months": 0.0644068100277238,
+          "all": 0.06529327892226756,
+          "picked_count": 436,
+          "all_count": 1328
+        },
+        "unknown": {
+          "picked": 0.020169064214741215,
+          "same_months": 0.016730578452149668,
+          "all": 0.01666748611042824,
+          "picked_count": 136,
+          "all_count": 339
+        }
+      }
+    },
+    "raw": {
+      "price": {
+        "estimate": -0.006930161458508961,
+        "low": -0.031720037932246585,
+        "high": 0.018190077524337316,
+        "rounds": 10000,
+        "early": -0.007699807012940304,
+        "late": -0.006605200002193498,
+        "picked": 5952,
+        "compared_with": 18672
+      },
+      "volume": {
+        "estimate": 0.006491629009238153,
+        "low": -0.020700249690913924,
+        "high": 0.03352751960555207,
+        "rounds": 10000,
+        "early": -0.00026549895176407085,
+        "late": 0.009318099450291713,
+        "picked": 6171,
+        "compared_with": 18672
+      }
+    },
+    "coverage": {
+      "years": [
+        {
+          "year": 2014,
+          "events": 1365,
+          "price": {
+            "picked": 441,
+            "share": 0.3230769230769231
+          },
+          "volume": {
+            "picked": 487,
+            "share": 0.3567765567765568
+          }
+        },
+        {
+          "year": 2015,
+          "events": 1652,
+          "price": {
+            "picked": 518,
+            "share": 0.3135593220338983
+          },
+          "volume": {
+            "picked": 547,
+            "share": 0.3311138014527845
+          }
+        },
+        {
+          "year": 2016,
+          "events": 1228,
+          "price": {
+            "picked": 416,
+            "share": 0.33876221498371334
+          },
+          "volume": {
+            "picked": 369,
+            "share": 0.3004885993485342
+          }
+        },
+        {
+          "year": 2017,
+          "events": 1799,
+          "price": {
+            "picked": 562,
+            "share": 0.3123957754307949
+          },
+          "volume": {
+            "picked": 606,
+            "share": 0.3368538076709283
+          }
+        },
+        {
+          "year": 2018,
+          "events": 1221,
+          "price": {
+            "picked": 421,
+            "share": 0.3447993447993448
+          },
+          "volume": {
+            "picked": 378,
+            "share": 0.3095823095823096
+          }
+        },
+        {
+          "year": 2019,
+          "events": 1811,
+          "price": {
+            "picked": 602,
+            "share": 0.3324130314743236
+          },
+          "volume": {
+            "picked": 710,
+            "share": 0.3920485919381557
+          }
+        },
+        {
+          "year": 2020,
+          "events": 1826,
+          "price": {
+            "picked": 565,
+            "share": 0.3094194961664841
+          },
+          "volume": {
+            "picked": 580,
+            "share": 0.3176341730558598
+          }
+        },
+        {
+          "year": 2021,
+          "events": 1930,
+          "price": {
+            "picked": 593,
+            "share": 0.3072538860103627
+          },
+          "volume": {
+            "picked": 610,
+            "share": 0.3160621761658031
+          }
+        },
+        {
+          "year": 2022,
+          "events": 1405,
+          "price": {
+            "picked": 444,
+            "share": 0.31601423487544483
+          },
+          "volume": {
+            "picked": 411,
+            "share": 0.29252669039145907
+          }
+        },
+        {
+          "year": 2023,
+          "events": 2100,
+          "price": {
+            "picked": 653,
+            "share": 0.310952380952381
+          },
+          "volume": {
+            "picked": 748,
+            "share": 0.35619047619047617
+          }
+        },
+        {
+          "year": 2024,
+          "events": 1802,
+          "price": {
+            "picked": 581,
+            "share": 0.32241953385127636
+          },
+          "volume": {
+            "picked": 588,
+            "share": 0.3263041065482797
+          }
+        },
+        {
+          "year": 2025,
+          "events": 1552,
+          "price": {
+            "picked": 517,
+            "share": 0.3331185567010309
+          },
+          "volume": {
+            "picked": 513,
+            "share": 0.33054123711340205
+          }
+        },
+        {
+          "year": 2026,
+          "events": 648,
+          "price": {
+            "picked": 184,
+            "share": 0.2839506172839506
+          },
+          "volume": {
+            "picked": 196,
+            "share": 0.30246913580246915
+          }
+        }
+      ],
+      "months": [
+        {
+          "month": 201401,
+          "events": 115,
+          "price": {
+            "picked": 25,
+            "share": 0.21739130434782608
+          },
+          "volume": {
+            "picked": 38,
+            "share": 0.33043478260869563
+          }
+        },
+        {
+          "month": 201402,
+          "events": 175,
+          "price": {
+            "picked": 63,
+            "share": 0.36
+          },
+          "volume": {
+            "picked": 55,
+            "share": 0.3142857142857143
+          }
+        },
+        {
+          "month": 201403,
+          "events": 196,
+          "price": {
+            "picked": 63,
+            "share": 0.32142857142857145
+          },
+          "volume": {
+            "picked": 74,
+            "share": 0.37755102040816324
+          }
+        },
+        {
+          "month": 201404,
+          "events": 138,
+          "price": {
+            "picked": 50,
+            "share": 0.36231884057971014
+          },
+          "volume": {
+            "picked": 64,
+            "share": 0.463768115942029
+          }
+        },
+        {
+          "month": 201405,
+          "events": 49,
+          "price": {
+            "picked": 11,
+            "share": 0.22448979591836735
+          },
+          "volume": {
+            "picked": 19,
+            "share": 0.3877551020408163
+          }
+        },
+        {
+          "month": 201406,
+          "events": 97,
+          "price": {
+            "picked": 32,
+            "share": 0.32989690721649484
+          },
+          "volume": {
+            "picked": 31,
+            "share": 0.31958762886597936
+          }
+        },
+        {
+          "month": 201407,
+          "events": 148,
+          "price": {
+            "picked": 43,
+            "share": 0.2905405405405405
+          },
+          "volume": {
+            "picked": 53,
+            "share": 0.3581081081081081
+          }
+        },
+        {
+          "month": 201408,
+          "events": 164,
+          "price": {
+            "picked": 57,
+            "share": 0.3475609756097561
+          },
+          "volume": {
+            "picked": 61,
+            "share": 0.3719512195121951
+          }
+        },
+        {
+          "month": 201409,
+          "events": 83,
+          "price": {
+            "picked": 33,
+            "share": 0.39759036144578314
+          },
+          "volume": {
+            "picked": 32,
+            "share": 0.3855421686746988
+          }
+        },
+        {
+          "month": 201410,
+          "events": 54,
+          "price": {
+            "picked": 19,
+            "share": 0.35185185185185186
+          },
+          "volume": {
+            "picked": 21,
+            "share": 0.3888888888888889
+          }
+        },
+        {
+          "month": 201411,
+          "events": 33,
+          "price": {
+            "picked": 13,
+            "share": 0.3939393939393939
+          },
+          "volume": {
+            "picked": 8,
+            "share": 0.24242424242424243
+          }
+        },
+        {
+          "month": 201412,
+          "events": 113,
+          "price": {
+            "picked": 32,
+            "share": 0.2831858407079646
+          },
+          "volume": {
+            "picked": 31,
+            "share": 0.2743362831858407
+          }
+        },
+        {
+          "month": 201501,
+          "events": 324,
+          "price": {
+            "picked": 91,
+            "share": 0.2808641975308642
+          },
+          "volume": {
+            "picked": 106,
+            "share": 0.3271604938271605
+          }
+        },
+        {
+          "month": 201502,
+          "events": 154,
+          "price": {
+            "picked": 67,
+            "share": 0.43506493506493504
+          },
+          "volume": {
+            "picked": 57,
+            "share": 0.37012987012987014
+          }
+        },
+        {
+          "month": 201503,
+          "events": 204,
+          "price": {
+            "picked": 65,
+            "share": 0.31862745098039214
+          },
+          "volume": {
+            "picked": 71,
+            "share": 0.3480392156862745
+          }
+        },
+        {
+          "month": 201504,
+          "events": 80,
+          "price": {
+            "picked": 21,
+            "share": 0.2625
+          },
+          "volume": {
+            "picked": 26,
+            "share": 0.325
+          }
+        },
+        {
+          "month": 201505,
+          "events": 37,
+          "price": {
+            "picked": 11,
+            "share": 0.2972972972972973
+          },
+          "volume": {
+            "picked": 14,
+            "share": 0.3783783783783784
+          }
+        },
+        {
+          "month": 201506,
+          "events": 23,
+          "price": {
+            "picked": 4,
+            "share": 0.17391304347826086
+          },
+          "volume": {
+            "picked": 8,
+            "share": 0.34782608695652173
+          }
+        },
+        {
+          "month": 201507,
+          "events": 36,
+          "price": {
+            "picked": 15,
+            "share": 0.4166666666666667
+          },
+          "volume": {
+            "picked": 11,
+            "share": 0.3055555555555556
+          }
+        },
+        {
+          "month": 201508,
+          "events": 25,
+          "price": {
+            "picked": 7,
+            "share": 0.28
+          },
+          "volume": {
+            "picked": 7,
+            "share": 0.28
+          }
+        },
+        {
+          "month": 201509,
+          "events": 62,
+          "price": {
+            "picked": 21,
+            "share": 0.3387096774193548
+          },
+          "volume": {
+            "picked": 18,
+            "share": 0.2903225806451613
+          }
+        },
+        {
+          "month": 201510,
+          "events": 144,
+          "price": {
+            "picked": 53,
+            "share": 0.3680555555555556
+          },
+          "volume": {
+            "picked": 42,
+            "share": 0.2916666666666667
+          }
+        },
+        {
+          "month": 201511,
+          "events": 461,
+          "price": {
+            "picked": 137,
+            "share": 0.29718004338394793
+          },
+          "volume": {
+            "picked": 158,
+            "share": 0.34273318872017355
+          }
+        },
+        {
+          "month": 201512,
+          "events": 102,
+          "price": {
+            "picked": 26,
+            "share": 0.2549019607843137
+          },
+          "volume": {
+            "picked": 29,
+            "share": 0.28431372549019607
+          }
+        },
+        {
+          "month": 201601,
+          "events": 21,
+          "price": {
+            "picked": 8,
+            "share": 0.38095238095238093
+          },
+          "volume": {
+            "picked": 8,
+            "share": 0.38095238095238093
+          }
+        },
+        {
+          "month": 201602,
+          "events": 20,
+          "price": {
+            "picked": 5,
+            "share": 0.25
+          },
+          "volume": {
+            "picked": 6,
+            "share": 0.3
+          }
+        },
+        {
+          "month": 201603,
+          "events": 168,
+          "price": {
+            "picked": 53,
+            "share": 0.31547619047619047
+          },
+          "volume": {
+            "picked": 51,
+            "share": 0.30357142857142855
+          }
+        },
+        {
+          "month": 201604,
+          "events": 93,
+          "price": {
+            "picked": 32,
+            "share": 0.34408602150537637
+          },
+          "volume": {
+            "picked": 30,
+            "share": 0.3225806451612903
+          }
+        },
+        {
+          "month": 201605,
+          "events": 111,
+          "price": {
+            "picked": 39,
+            "share": 0.35135135135135137
+          },
+          "volume": {
+            "picked": 28,
+            "share": 0.25225225225225223
+          }
+        },
+        {
+          "month": 201606,
+          "events": 107,
+          "price": {
+            "picked": 31,
+            "share": 0.2897196261682243
+          },
+          "volume": {
+            "picked": 34,
+            "share": 0.3177570093457944
+          }
+        },
+        {
+          "month": 201607,
+          "events": 117,
+          "price": {
+            "picked": 44,
+            "share": 0.37606837606837606
+          },
+          "volume": {
+            "picked": 26,
+            "share": 0.2222222222222222
+          }
+        },
+        {
+          "month": 201608,
+          "events": 274,
+          "price": {
+            "picked": 104,
+            "share": 0.3795620437956204
+          },
+          "volume": {
+            "picked": 72,
+            "share": 0.26277372262773724
+          }
+        },
+        {
+          "month": 201609,
+          "events": 133,
+          "price": {
+            "picked": 46,
+            "share": 0.3458646616541353
+          },
+          "volume": {
+            "picked": 54,
+            "share": 0.40601503759398494
+          }
+        },
+        {
+          "month": 201610,
+          "events": 62,
+          "price": {
+            "picked": 18,
+            "share": 0.2903225806451613
+          },
+          "volume": {
+            "picked": 24,
+            "share": 0.3870967741935484
+          }
+        },
+        {
+          "month": 201611,
+          "events": 53,
+          "price": {
+            "picked": 15,
+            "share": 0.2830188679245283
+          },
+          "volume": {
+            "picked": 17,
+            "share": 0.32075471698113206
+          }
+        },
+        {
+          "month": 201612,
+          "events": 69,
+          "price": {
+            "picked": 21,
+            "share": 0.30434782608695654
+          },
+          "volume": {
+            "picked": 19,
+            "share": 0.2753623188405797
+          }
+        },
+        {
+          "month": 201701,
+          "events": 93,
+          "price": {
+            "picked": 33,
+            "share": 0.3548387096774194
+          },
+          "volume": {
+            "picked": 30,
+            "share": 0.3225806451612903
+          }
+        },
+        {
+          "month": 201702,
+          "events": 300,
+          "price": {
+            "picked": 111,
+            "share": 0.37
+          },
+          "volume": {
+            "picked": 90,
+            "share": 0.3
+          }
+        },
+        {
+          "month": 201703,
+          "events": 335,
+          "price": {
+            "picked": 92,
+            "share": 0.2746268656716418
+          },
+          "volume": {
+            "picked": 120,
+            "share": 0.3582089552238806
+          }
+        },
+        {
+          "month": 201704,
+          "events": 73,
+          "price": {
+            "picked": 23,
+            "share": 0.3150684931506849
+          },
+          "volume": {
+            "picked": 26,
+            "share": 0.3561643835616438
+          }
+        },
+        {
+          "month": 201705,
+          "events": 45,
+          "price": {
+            "picked": 12,
+            "share": 0.26666666666666666
+          },
+          "volume": {
+            "picked": 12,
+            "share": 0.26666666666666666
+          }
+        },
+        {
+          "month": 201706,
+          "events": 59,
+          "price": {
+            "picked": 21,
+            "share": 0.3559322033898305
+          },
+          "volume": {
+            "picked": 22,
+            "share": 0.3728813559322034
+          }
+        },
+        {
+          "month": 201707,
+          "events": 90,
+          "price": {
+            "picked": 31,
+            "share": 0.34444444444444444
+          },
+          "volume": {
+            "picked": 29,
+            "share": 0.32222222222222224
+          }
+        },
+        {
+          "month": 201708,
+          "events": 239,
+          "price": {
+            "picked": 71,
+            "share": 0.29707112970711297
+          },
+          "volume": {
+            "picked": 75,
+            "share": 0.3138075313807531
+          }
+        },
+        {
+          "month": 201709,
+          "events": 266,
+          "price": {
+            "picked": 79,
+            "share": 0.29699248120300753
+          },
+          "volume": {
+            "picked": 92,
+            "share": 0.3458646616541353
+          }
+        },
+        {
+          "month": 201710,
+          "events": 118,
+          "price": {
+            "picked": 38,
+            "share": 0.3220338983050847
+          },
+          "volume": {
+            "picked": 50,
+            "share": 0.423728813559322
+          }
+        },
+        {
+          "month": 201711,
+          "events": 119,
+          "price": {
+            "picked": 30,
+            "share": 0.25210084033613445
+          },
+          "volume": {
+            "picked": 41,
+            "share": 0.3445378151260504
+          }
+        },
+        {
+          "month": 201712,
+          "events": 62,
+          "price": {
+            "picked": 21,
+            "share": 0.3387096774193548
+          },
+          "volume": {
+            "picked": 19,
+            "share": 0.3064516129032258
+          }
+        },
+        {
+          "month": 201801,
+          "events": 111,
+          "price": {
+            "picked": 34,
+            "share": 0.3063063063063063
+          },
+          "volume": {
+            "picked": 28,
+            "share": 0.25225225225225223
+          }
+        },
+        {
+          "month": 201802,
+          "events": 80,
+          "price": {
+            "picked": 37,
+            "share": 0.4625
+          },
+          "volume": {
+            "picked": 32,
+            "share": 0.4
+          }
+        },
+        {
+          "month": 201803,
+          "events": 180,
+          "price": {
+            "picked": 56,
+            "share": 0.3111111111111111
+          },
+          "volume": {
+            "picked": 54,
+            "share": 0.3
+          }
+        },
+        {
+          "month": 201804,
+          "events": 124,
+          "price": {
+            "picked": 40,
+            "share": 0.3225806451612903
+          },
+          "volume": {
+            "picked": 38,
+            "share": 0.3064516129032258
+          }
+        },
+        {
+          "month": 201805,
+          "events": 93,
+          "price": {
+            "picked": 33,
+            "share": 0.3548387096774194
+          },
+          "volume": {
+            "picked": 25,
+            "share": 0.26881720430107525
+          }
+        },
+        {
+          "month": 201806,
+          "events": 139,
+          "price": {
+            "picked": 43,
+            "share": 0.30935251798561153
+          },
+          "volume": {
+            "picked": 36,
+            "share": 0.2589928057553957
+          }
+        },
+        {
+          "month": 201807,
+          "events": 81,
+          "price": {
+            "picked": 25,
+            "share": 0.30864197530864196
+          },
+          "volume": {
+            "picked": 19,
+            "share": 0.2345679012345679
+          }
+        },
+        {
+          "month": 201808,
+          "events": 183,
+          "price": {
+            "picked": 68,
+            "share": 0.37158469945355194
+          },
+          "volume": {
+            "picked": 63,
+            "share": 0.3442622950819672
+          }
+        },
+        {
+          "month": 201809,
+          "events": 74,
+          "price": {
+            "picked": 29,
+            "share": 0.3918918918918919
+          },
+          "volume": {
+            "picked": 25,
+            "share": 0.33783783783783783
+          }
+        },
+        {
+          "month": 201810,
+          "events": 44,
+          "price": {
+            "picked": 17,
+            "share": 0.38636363636363635
+          },
+          "volume": {
+            "picked": 15,
+            "share": 0.3409090909090909
+          }
+        },
+        {
+          "month": 201811,
+          "events": 19,
+          "price": {
+            "picked": 6,
+            "share": 0.3157894736842105
+          },
+          "volume": {
+            "picked": 6,
+            "share": 0.3157894736842105
+          }
+        },
+        {
+          "month": 201812,
+          "events": 93,
+          "price": {
+            "picked": 33,
+            "share": 0.3548387096774194
+          },
+          "volume": {
+            "picked": 37,
+            "share": 0.3978494623655914
+          }
+        },
+        {
+          "month": 201901,
+          "events": 182,
+          "price": {
+            "picked": 60,
+            "share": 0.32967032967032966
+          },
+          "volume": {
+            "picked": 60,
+            "share": 0.32967032967032966
+          }
+        },
+        {
+          "month": 201902,
+          "events": 294,
+          "price": {
+            "picked": 101,
+            "share": 0.3435374149659864
+          },
+          "volume": {
+            "picked": 126,
+            "share": 0.42857142857142855
+          }
+        },
+        {
+          "month": 201903,
+          "events": 275,
+          "price": {
+            "picked": 86,
+            "share": 0.31272727272727274
+          },
+          "volume": {
+            "picked": 127,
+            "share": 0.4618181818181818
+          }
+        },
+        {
+          "month": 201904,
+          "events": 108,
+          "price": {
+            "picked": 34,
+            "share": 0.3148148148148148
+          },
+          "volume": {
+            "picked": 32,
+            "share": 0.2962962962962963
+          }
+        },
+        {
+          "month": 201905,
+          "events": 45,
+          "price": {
+            "picked": 12,
+            "share": 0.26666666666666666
+          },
+          "volume": {
+            "picked": 15,
+            "share": 0.3333333333333333
+          }
+        },
+        {
+          "month": 201906,
+          "events": 20,
+          "price": {
+            "picked": 6,
+            "share": 0.3
+          },
+          "volume": {
+            "picked": 7,
+            "share": 0.35
+          }
+        },
+        {
+          "month": 201907,
+          "events": 94,
+          "price": {
+            "picked": 31,
+            "share": 0.32978723404255317
+          },
+          "volume": {
+            "picked": 33,
+            "share": 0.35106382978723405
+          }
+        },
+        {
+          "month": 201908,
+          "events": 236,
+          "price": {
+            "picked": 86,
+            "share": 0.3644067796610169
+          },
+          "volume": {
+            "picked": 79,
+            "share": 0.3347457627118644
+          }
+        },
+        {
+          "month": 201909,
+          "events": 196,
+          "price": {
+            "picked": 63,
+            "share": 0.32142857142857145
+          },
+          "volume": {
+            "picked": 86,
+            "share": 0.4387755102040816
+          }
+        },
+        {
+          "month": 201910,
+          "events": 130,
+          "price": {
+            "picked": 35,
+            "share": 0.2692307692307692
+          },
+          "volume": {
+            "picked": 54,
+            "share": 0.4153846153846154
+          }
+        },
+        {
+          "month": 201911,
+          "events": 121,
+          "price": {
+            "picked": 50,
+            "share": 0.4132231404958678
+          },
+          "volume": {
+            "picked": 49,
+            "share": 0.4049586776859504
+          }
+        },
+        {
+          "month": 201912,
+          "events": 110,
+          "price": {
+            "picked": 38,
+            "share": 0.34545454545454546
+          },
+          "volume": {
+            "picked": 42,
+            "share": 0.38181818181818183
+          }
+        },
+        {
+          "month": 202001,
+          "events": 79,
+          "price": {
+            "picked": 23,
+            "share": 0.2911392405063291
+          },
+          "volume": {
+            "picked": 25,
+            "share": 0.31645569620253167
+          }
+        },
+        {
+          "month": 202002,
+          "events": 36,
+          "price": {
+            "picked": 13,
+            "share": 0.3611111111111111
+          },
+          "volume": {
+            "picked": 16,
+            "share": 0.4444444444444444
+          }
+        },
+        {
+          "month": 202003,
+          "events": 54,
+          "price": {
+            "picked": 11,
+            "share": 0.2037037037037037
+          },
+          "volume": {
+            "picked": 12,
+            "share": 0.2222222222222222
+          }
+        },
+        {
+          "month": 202004,
+          "events": 19,
+          "price": {
+            "picked": 9,
+            "share": 0.47368421052631576
+          },
+          "volume": {
+            "picked": 6,
+            "share": 0.3157894736842105
+          }
+        },
+        {
+          "month": 202005,
+          "events": 134,
+          "price": {
+            "picked": 59,
+            "share": 0.44029850746268656
+          },
+          "volume": {
+            "picked": 33,
+            "share": 0.2462686567164179
+          }
+        },
+        {
+          "month": 202006,
+          "events": 480,
+          "price": {
+            "picked": 148,
+            "share": 0.30833333333333335
+          },
+          "volume": {
+            "picked": 133,
+            "share": 0.27708333333333335
+          }
+        },
+        {
+          "month": 202007,
+          "events": 395,
+          "price": {
+            "picked": 123,
+            "share": 0.31139240506329113
+          },
+          "volume": {
+            "picked": 135,
+            "share": 0.34177215189873417
+          }
+        },
+        {
+          "month": 202008,
+          "events": 101,
+          "price": {
+            "picked": 26,
+            "share": 0.25742574257425743
+          },
+          "volume": {
+            "picked": 42,
+            "share": 0.4158415841584158
+          }
+        },
+        {
+          "month": 202009,
+          "events": 57,
+          "price": {
+            "picked": 18,
+            "share": 0.3157894736842105
+          },
+          "volume": {
+            "picked": 18,
+            "share": 0.3157894736842105
+          }
+        },
+        {
+          "month": 202010,
+          "events": 27,
+          "price": {
+            "picked": 5,
+            "share": 0.18518518518518517
+          },
+          "volume": {
+            "picked": 9,
+            "share": 0.3333333333333333
+          }
+        },
+        {
+          "month": 202011,
+          "events": 74,
+          "price": {
+            "picked": 30,
+            "share": 0.40540540540540543
+          },
+          "volume": {
+            "picked": 23,
+            "share": 0.3108108108108108
+          }
+        },
+        {
+          "month": 202012,
+          "events": 370,
+          "price": {
+            "picked": 100,
+            "share": 0.2702702702702703
+          },
+          "volume": {
+            "picked": 128,
+            "share": 0.34594594594594597
+          }
+        },
+        {
+          "month": 202101,
+          "events": 268,
+          "price": {
+            "picked": 71,
+            "share": 0.26492537313432835
+          },
+          "volume": {
+            "picked": 77,
+            "share": 0.2873134328358209
+          }
+        },
+        {
+          "month": 202102,
+          "events": 71,
+          "price": {
+            "picked": 22,
+            "share": 0.30985915492957744
+          },
+          "volume": {
+            "picked": 25,
+            "share": 0.352112676056338
+          }
+        },
+        {
+          "month": 202103,
+          "events": 185,
+          "price": {
+            "picked": 64,
+            "share": 0.34594594594594597
+          },
+          "volume": {
+            "picked": 51,
+            "share": 0.2756756756756757
+          }
+        },
+        {
+          "month": 202104,
+          "events": 223,
+          "price": {
+            "picked": 68,
+            "share": 0.30493273542600896
+          },
+          "volume": {
+            "picked": 68,
+            "share": 0.30493273542600896
+          }
+        },
+        {
+          "month": 202105,
+          "events": 77,
+          "price": {
+            "picked": 30,
+            "share": 0.38961038961038963
+          },
+          "volume": {
+            "picked": 17,
+            "share": 0.22077922077922077
+          }
+        },
+        {
+          "month": 202106,
+          "events": 82,
+          "price": {
+            "picked": 20,
+            "share": 0.24390243902439024
+          },
+          "volume": {
+            "picked": 27,
+            "share": 0.32926829268292684
+          }
+        },
+        {
+          "month": 202107,
+          "events": 216,
+          "price": {
+            "picked": 64,
+            "share": 0.2962962962962963
+          },
+          "volume": {
+            "picked": 65,
+            "share": 0.30092592592592593
+          }
+        },
+        {
+          "month": 202108,
+          "events": 128,
+          "price": {
+            "picked": 43,
+            "share": 0.3359375
+          },
+          "volume": {
+            "picked": 42,
+            "share": 0.328125
+          }
+        },
+        {
+          "month": 202109,
+          "events": 112,
+          "price": {
+            "picked": 42,
+            "share": 0.375
+          },
+          "volume": {
+            "picked": 40,
+            "share": 0.35714285714285715
+          }
+        },
+        {
+          "month": 202110,
+          "events": 88,
+          "price": {
+            "picked": 21,
+            "share": 0.23863636363636365
+          },
+          "volume": {
+            "picked": 29,
+            "share": 0.32954545454545453
+          }
+        },
+        {
+          "month": 202111,
+          "events": 295,
+          "price": {
+            "picked": 90,
+            "share": 0.3050847457627119
+          },
+          "volume": {
+            "picked": 100,
+            "share": 0.3389830508474576
+          }
+        },
+        {
+          "month": 202112,
+          "events": 185,
+          "price": {
+            "picked": 58,
+            "share": 0.31351351351351353
+          },
+          "volume": {
+            "picked": 69,
+            "share": 0.372972972972973
+          }
+        },
+        {
+          "month": 202201,
+          "events": 136,
+          "price": {
+            "picked": 45,
+            "share": 0.33088235294117646
+          },
+          "volume": {
+            "picked": 44,
+            "share": 0.3235294117647059
+          }
+        },
+        {
+          "month": 202202,
+          "events": 99,
+          "price": {
+            "picked": 25,
+            "share": 0.25252525252525254
+          },
+          "volume": {
+            "picked": 31,
+            "share": 0.31313131313131315
+          }
+        },
+        {
+          "month": 202203,
+          "events": 105,
+          "price": {
+            "picked": 24,
+            "share": 0.22857142857142856
+          },
+          "volume": {
+            "picked": 25,
+            "share": 0.23809523809523808
+          }
+        },
+        {
+          "month": 202204,
+          "events": 85,
+          "price": {
+            "picked": 24,
+            "share": 0.2823529411764706
+          },
+          "volume": {
+            "picked": 21,
+            "share": 0.24705882352941178
+          }
+        },
+        {
+          "month": 202205,
+          "events": 49,
+          "price": {
+            "picked": 14,
+            "share": 0.2857142857142857
+          },
+          "volume": {
+            "picked": 13,
+            "share": 0.2653061224489796
+          }
+        },
+        {
+          "month": 202206,
+          "events": 119,
+          "price": {
+            "picked": 36,
+            "share": 0.3025210084033613
+          },
+          "volume": {
+            "picked": 28,
+            "share": 0.23529411764705882
+          }
+        },
+        {
+          "month": 202207,
+          "events": 68,
+          "price": {
+            "picked": 11,
+            "share": 0.16176470588235295
+          },
+          "volume": {
+            "picked": 13,
+            "share": 0.19117647058823528
+          }
+        },
+        {
+          "month": 202208,
+          "events": 277,
+          "price": {
+            "picked": 105,
+            "share": 0.37906137184115524
+          },
+          "volume": {
+            "picked": 102,
+            "share": 0.36823104693140796
+          }
+        },
+        {
+          "month": 202209,
+          "events": 166,
+          "price": {
+            "picked": 51,
+            "share": 0.3072289156626506
+          },
+          "volume": {
+            "picked": 52,
+            "share": 0.3132530120481928
+          }
+        },
+        {
+          "month": 202210,
+          "events": 55,
+          "price": {
+            "picked": 27,
+            "share": 0.4909090909090909
+          },
+          "volume": {
+            "picked": 17,
+            "share": 0.3090909090909091
+          }
+        },
+        {
+          "month": 202211,
+          "events": 54,
+          "price": {
+            "picked": 25,
+            "share": 0.46296296296296297
+          },
+          "volume": {
+            "picked": 18,
+            "share": 0.3333333333333333
+          }
+        },
+        {
+          "month": 202212,
+          "events": 192,
+          "price": {
+            "picked": 57,
+            "share": 0.296875
+          },
+          "volume": {
+            "picked": 47,
+            "share": 0.24479166666666666
+          }
+        },
+        {
+          "month": 202301,
+          "events": 188,
+          "price": {
+            "picked": 65,
+            "share": 0.34574468085106386
+          },
+          "volume": {
+            "picked": 68,
+            "share": 0.3617021276595745
+          }
+        },
+        {
+          "month": 202302,
+          "events": 315,
+          "price": {
+            "picked": 106,
+            "share": 0.33650793650793653
+          },
+          "volume": {
+            "picked": 123,
+            "share": 0.3904761904761905
+          }
+        },
+        {
+          "month": 202303,
+          "events": 289,
+          "price": {
+            "picked": 97,
+            "share": 0.3356401384083045
+          },
+          "volume": {
+            "picked": 102,
+            "share": 0.35294117647058826
+          }
+        },
+        {
+          "month": 202304,
+          "events": 132,
+          "price": {
+            "picked": 39,
+            "share": 0.29545454545454547
+          },
+          "volume": {
+            "picked": 46,
+            "share": 0.3484848484848485
+          }
+        },
+        {
+          "month": 202305,
+          "events": 64,
+          "price": {
+            "picked": 13,
+            "share": 0.203125
+          },
+          "volume": {
+            "picked": 23,
+            "share": 0.359375
+          }
+        },
+        {
+          "month": 202306,
+          "events": 81,
+          "price": {
+            "picked": 26,
+            "share": 0.32098765432098764
+          },
+          "volume": {
+            "picked": 40,
+            "share": 0.49382716049382713
+          }
+        },
+        {
+          "month": 202307,
+          "events": 169,
+          "price": {
+            "picked": 45,
+            "share": 0.26627218934911245
+          },
+          "volume": {
+            "picked": 58,
+            "share": 0.3431952662721893
+          }
+        },
+        {
+          "month": 202308,
+          "events": 110,
+          "price": {
+            "picked": 31,
+            "share": 0.2818181818181818
+          },
+          "volume": {
+            "picked": 40,
+            "share": 0.36363636363636365
+          }
+        },
+        {
+          "month": 202309,
+          "events": 141,
+          "price": {
+            "picked": 40,
+            "share": 0.28368794326241137
+          },
+          "volume": {
+            "picked": 48,
+            "share": 0.3404255319148936
+          }
+        },
+        {
+          "month": 202310,
+          "events": 114,
+          "price": {
+            "picked": 31,
+            "share": 0.2719298245614035
+          },
+          "volume": {
+            "picked": 28,
+            "share": 0.24561403508771928
+          }
+        },
+        {
+          "month": 202311,
+          "events": 199,
+          "price": {
+            "picked": 59,
+            "share": 0.2964824120603015
+          },
+          "volume": {
+            "picked": 63,
+            "share": 0.3165829145728643
+          }
+        },
+        {
+          "month": 202312,
+          "events": 298,
+          "price": {
+            "picked": 101,
+            "share": 0.3389261744966443
+          },
+          "volume": {
+            "picked": 109,
+            "share": 0.36577181208053694
+          }
+        },
+        {
+          "month": 202401,
+          "events": 213,
+          "price": {
+            "picked": 70,
+            "share": 0.3286384976525822
+          },
+          "volume": {
+            "picked": 73,
+            "share": 0.3427230046948357
+          }
+        },
+        {
+          "month": 202402,
+          "events": 156,
+          "price": {
+            "picked": 38,
+            "share": 0.24358974358974358
+          },
+          "volume": {
+            "picked": 44,
+            "share": 0.28205128205128205
+          }
+        },
+        {
+          "month": 202403,
+          "events": 144,
+          "price": {
+            "picked": 54,
+            "share": 0.375
+          },
+          "volume": {
+            "picked": 50,
+            "share": 0.3472222222222222
+          }
+        },
+        {
+          "month": 202404,
+          "events": 118,
+          "price": {
+            "picked": 42,
+            "share": 0.3559322033898305
+          },
+          "volume": {
+            "picked": 40,
+            "share": 0.3389830508474576
+          }
+        },
+        {
+          "month": 202405,
+          "events": 141,
+          "price": {
+            "picked": 57,
+            "share": 0.40425531914893614
+          },
+          "volume": {
+            "picked": 51,
+            "share": 0.3617021276595745
+          }
+        },
+        {
+          "month": 202406,
+          "events": 224,
+          "price": {
+            "picked": 75,
+            "share": 0.33482142857142855
+          },
+          "volume": {
+            "picked": 72,
+            "share": 0.32142857142857145
+          }
+        },
+        {
+          "month": 202407,
+          "events": 268,
+          "price": {
+            "picked": 91,
+            "share": 0.33955223880597013
+          },
+          "volume": {
+            "picked": 78,
+            "share": 0.291044776119403
+          }
+        },
+        {
+          "month": 202408,
+          "events": 88,
+          "price": {
+            "picked": 26,
+            "share": 0.29545454545454547
+          },
+          "volume": {
+            "picked": 21,
+            "share": 0.23863636363636365
+          }
+        },
+        {
+          "month": 202409,
+          "events": 109,
+          "price": {
+            "picked": 29,
+            "share": 0.26605504587155965
+          },
+          "volume": {
+            "picked": 31,
+            "share": 0.28440366972477066
+          }
+        },
+        {
+          "month": 202410,
+          "events": 87,
+          "price": {
+            "picked": 23,
+            "share": 0.26436781609195403
+          },
+          "volume": {
+            "picked": 35,
+            "share": 0.40229885057471265
+          }
+        },
+        {
+          "month": 202411,
+          "events": 143,
+          "price": {
+            "picked": 47,
+            "share": 0.32867132867132864
+          },
+          "volume": {
+            "picked": 53,
+            "share": 0.3706293706293706
+          }
+        },
+        {
+          "month": 202412,
+          "events": 111,
+          "price": {
+            "picked": 29,
+            "share": 0.26126126126126126
+          },
+          "volume": {
+            "picked": 40,
+            "share": 0.36036036036036034
+          }
+        },
+        {
+          "month": 202501,
+          "events": 83,
+          "price": {
+            "picked": 25,
+            "share": 0.30120481927710846
+          },
+          "volume": {
+            "picked": 26,
+            "share": 0.3132530120481928
+          }
+        },
+        {
+          "month": 202502,
+          "events": 109,
+          "price": {
+            "picked": 35,
+            "share": 0.3211009174311927
+          },
+          "volume": {
+            "picked": 31,
+            "share": 0.28440366972477066
+          }
+        },
+        {
+          "month": 202503,
+          "events": 242,
+          "price": {
+            "picked": 79,
+            "share": 0.32644628099173556
+          },
+          "volume": {
+            "picked": 57,
+            "share": 0.23553719008264462
+          }
+        },
+        {
+          "month": 202504,
+          "events": 53,
+          "price": {
+            "picked": 12,
+            "share": 0.22641509433962265
+          },
+          "volume": {
+            "picked": 16,
+            "share": 0.3018867924528302
+          }
+        },
+        {
+          "month": 202505,
+          "events": 48,
+          "price": {
+            "picked": 18,
+            "share": 0.375
+          },
+          "volume": {
+            "picked": 16,
+            "share": 0.3333333333333333
+          }
+        },
+        {
+          "month": 202506,
+          "events": 67,
+          "price": {
+            "picked": 27,
+            "share": 0.40298507462686567
+          },
+          "volume": {
+            "picked": 15,
+            "share": 0.22388059701492538
+          }
+        },
+        {
+          "month": 202507,
+          "events": 286,
+          "price": {
+            "picked": 96,
+            "share": 0.3356643356643357
+          },
+          "volume": {
+            "picked": 115,
+            "share": 0.4020979020979021
+          }
+        },
+        {
+          "month": 202508,
+          "events": 243,
+          "price": {
+            "picked": 78,
+            "share": 0.32098765432098764
+          },
+          "volume": {
+            "picked": 106,
+            "share": 0.43621399176954734
+          }
+        },
+        {
+          "month": 202509,
+          "events": 171,
+          "price": {
+            "picked": 53,
+            "share": 0.30994152046783624
+          },
+          "volume": {
+            "picked": 57,
+            "share": 0.3333333333333333
+          }
+        },
+        {
+          "month": 202510,
+          "events": 134,
+          "price": {
+            "picked": 53,
+            "share": 0.39552238805970147
+          },
+          "volume": {
+            "picked": 38,
+            "share": 0.2835820895522388
+          }
+        },
+        {
+          "month": 202511,
+          "events": 60,
+          "price": {
+            "picked": 23,
+            "share": 0.38333333333333336
+          },
+          "volume": {
+            "picked": 20,
+            "share": 0.3333333333333333
+          }
+        },
+        {
+          "month": 202512,
+          "events": 56,
+          "price": {
+            "picked": 18,
+            "share": 0.32142857142857145
+          },
+          "volume": {
+            "picked": 16,
+            "share": 0.2857142857142857
+          }
+        },
+        {
+          "month": 202601,
+          "events": 210,
+          "price": {
+            "picked": 54,
+            "share": 0.2571428571428571
+          },
+          "volume": {
+            "picked": 81,
+            "share": 0.38571428571428573
+          }
+        },
+        {
+          "month": 202602,
+          "events": 163,
+          "price": {
+            "picked": 58,
+            "share": 0.3558282208588957
+          },
+          "volume": {
+            "picked": 51,
+            "share": 0.3128834355828221
+          }
+        },
+        {
+          "month": 202603,
+          "events": 202,
+          "price": {
+            "picked": 49,
+            "share": 0.24257425742574257
+          },
+          "volume": {
+            "picked": 45,
+            "share": 0.22277227722772278
+          }
+        },
+        {
+          "month": 202604,
+          "events": 73,
+          "price": {
+            "picked": 23,
+            "share": 0.3150684931506849
+          },
+          "volume": {
+            "picked": 19,
+            "share": 0.2602739726027397
+          }
+        }
+      ]
+    },
+    "calibration": {
+      "decided_events": 18672,
+      "tenths": [
+        {
+          "events": 1868,
+          "predicted": 0.31480456538806206,
+          "actual": 0.5508565310492506
+        },
+        {
+          "events": 1867,
+          "predicted": 0.40437189531720674,
+          "actual": 0.5522228173540439
+        },
+        {
+          "events": 1867,
+          "predicted": 0.4529623411329416,
+          "actual": 0.5109801821103375
+        },
+        {
+          "events": 1867,
+          "predicted": 0.4885118801121506,
+          "actual": 0.5393679700053562
+        },
+        {
+          "events": 1867,
+          "predicted": 0.5193104168344086,
+          "actual": 0.5640064274236744
+        },
+        {
+          "events": 1867,
+          "predicted": 0.5471151212678885,
+          "actual": 0.5698982324584896
+        },
+        {
+          "events": 1867,
+          "predicted": 0.5766280679635248,
+          "actual": 0.5634708087841457
+        },
+        {
+          "events": 1867,
+          "predicted": 0.6095280261063286,
+          "actual": 0.5966791644349223
+        },
+        {
+          "events": 1867,
+          "predicted": 0.6515572743847309,
+          "actual": 0.6068559185859668
+        },
+        {
+          "events": 1868,
+          "predicted": 0.719551734950829,
+          "actual": 0.630085653104925
+        }
+      ],
+      "brier": {
+        "base": 0.25376221659204035,
+        "price": 0.25426849137246893,
+        "volume": 0.25421627134488306
+      }
+    },
+    "baseline_picks_for_itself": {
+      "estimate": 0.05556206165470642,
+      "low": 0.02549704164380643,
+      "high": 0.08202472738219833,
+      "rounds": 10000,
+      "early": 0.059084543628682554,
+      "late": 0.0536463405336089,
+      "picked": 6495,
+      "compared_with": 18672,
+      "picked_events": 7050
+    },
+    "cells": {
+      "price": [
+        {
+          "year": 2014,
+          "up": {
+            "coefficient": [
+              0.037262532542720314,
+              -0.07115963496651417,
+              -0.06907477171734222,
+              -0.022849405210353006,
+              0.1258212793515098
+            ],
+            "training_events": [
+              941,
+              810,
+              565,
+              93,
+              932
+            ]
+          },
+          "down": {
+            "coefficient": [
+              0.09016034342897569,
+              0.031488740450887176,
+              -0.12403808563013878,
+              -0.1564179478616265,
+              0.1588069496118913
+            ],
+            "training_events": [
+              279,
+              510,
+              1106,
+              1267,
+              179
+            ]
+          },
+          "on": {
+            "coefficient": [
+              0.11185646379246035,
+              -0.11185646379248944
+            ],
+            "training_events": [
+              1425,
+              1916
+            ]
+          }
+        },
+        {
+          "year": 2015,
+          "up": {
+            "coefficient": [
+              0.03938008207949594,
+              -0.12260049486994062,
+              -0.04638320446425662,
+              0.07325543206902638,
+              0.05634818518560965
+            ],
+            "training_events": [
+              1335,
+              1192,
+              818,
+              139,
+              1337
+            ]
+          },
+          "down": {
+            "coefficient": [
+              -0.02891522045648851,
+              0.07886149218205174,
+              -0.0822801207681987,
+              -0.1605590414884281,
+              0.19289289053104897
+            ],
+            "training_events": [
+              384,
+              698,
+              1668,
+              1837,
+              234
+            ]
+          },
+          "on": {
+            "coefficient": [
+              0.10156880957911332,
+              -0.10156880957915285
+            ],
+            "training_events": [
+              2090,
+              2731
+            ]
+          }
+        },
+        {
+          "year": 2016,
+          "up": {
+            "coefficient": [
+              0.04223522044550067,
+              -0.08272233339334803,
+              -0.09136003380669752,
+              0.13011245599913204,
+              0.0017346907554736841
+            ],
+            "training_events": [
+              1706,
+              1529,
+              1060,
+              175,
+              1666
+            ]
+          },
+          "down": {
+            "coefficient": [
+              -0.03784259034147949,
+              0.09921130831614217,
+              -0.04059218108168353,
+              -0.14460276500714542,
+              0.12382622811425031
+            ],
+            "training_events": [
+              523,
+              892,
+              2113,
+              2310,
+              298
+            ]
+          },
+          "on": {
+            "coefficient": [
+              0.10478114064675444,
+              -0.10478114064665485
+            ],
+            "training_events": [
+              2631,
+              3505
+            ]
+          }
+        },
+        {
+          "year": 2017,
+          "up": {
+            "coefficient": [
+              0.07687131883433652,
+              -0.07981870141281996,
+              -0.0822943934713579,
+              0.04410147272026232,
+              0.04114030332955444
+            ],
+            "training_events": [
+              2027,
+              1808,
+              1310,
+              216,
+              1978
+            ]
+          },
+          "down": {
+            "coefficient": [
+              0.00045227081481499933,
+              0.10376047744391917,
+              -0.06807835311610774,
+              -0.16254482633541986,
+              0.12641043119284084
+            ],
+            "training_events": [
+              623,
+              1038,
+              2507,
+              2804,
+              367
+            ]
+          },
+          "on": {
+            "coefficient": [
+              0.08178300457834048,
+              -0.08178300457838322
+            ],
+            "training_events": [
+              3204,
+              4135
+            ]
+          }
+        },
+        {
+          "year": 2018,
+          "up": {
+            "coefficient": [
+              0.07289039791741157,
+              -0.05160673132695745,
+              -0.021771320059534725,
+              -0.021521588667256418,
+              0.02200924213631892
+            ],
+            "training_events": [
+              2436,
+              2159,
+              1587,
+              263,
+              2356
+            ]
+          },
+          "down": {
+            "coefficient": [
+              0.04167168199082235,
+              0.07924732532104177,
+              -0.049977838980355106,
+              -0.14361469078625827,
+              0.07267352245479372
+            ],
+            "training_events": [
+              727,
+              1218,
+              2989,
+              3454,
+              413
+            ]
+          },
+          "on": {
+            "coefficient": [
+              0.07334920385875898,
+              -0.07334920385882449
+            ],
+            "training_events": [
+              3882,
+              4919
+            ]
+          }
+        },
+        {
+          "year": 2019,
+          "up": {
+            "coefficient": [
+              0.05076684670202677,
+              -0.020695271899086456,
+              -0.02560395409202932,
+              -0.028120313441116825,
+              0.023652692730146547
+            ],
+            "training_events": [
+              2803,
+              2520,
+              1895,
+              309,
+              2755
+            ]
+          },
+          "down": {
+            "coefficient": [
+              0.057214235195934764,
+              0.059180258807943704,
+              -0.03247405636493976,
+              -0.08719101291426315,
+              0.003270575275345652
+            ],
+            "training_events": [
+              845,
+              1397,
+              3506,
+              4047,
+              487
+            ]
+          },
+          "on": {
+            "coefficient": [
+              0.06366591451664808,
+              -0.06366591451668394
+            ],
+            "training_events": [
+              4555,
+              5727
+            ]
+          }
+        },
+        {
+          "year": 2020,
+          "up": {
+            "coefficient": [
+              0.045339137072000726,
+              -0.018569164437241,
+              -0.038526315579246136,
+              -0.014556682504474422,
+              0.02631302544894706
+            ],
+            "training_events": [
+              3179,
+              2801,
+              2101,
+              341,
+              3142
+            ]
+          },
+          "down": {
+            "coefficient": [
+              0.04367592641156979,
+              0.04867823054289809,
+              -0.027174013743968068,
+              -0.08460487995144576,
+              0.019424736740986978
+            ],
+            "training_events": [
+              917,
+              1531,
+              3897,
+              4697,
+              522
+            ]
+          },
+          "on": {
+            "coefficient": [
+              0.06452407191251949,
+              -0.0645240719124279
+            ],
+            "training_events": [
+              5158,
+              6406
+            ]
+          }
+        },
+        {
+          "year": 2021,
+          "up": {
+            "coefficient": [
+              0.026279473356139924,
+              0.005486544474031125,
+              0.008966658716056734,
+              -0.06843358094187976,
+              0.0277009043957761
+            ],
+            "training_events": [
+              3635,
+              3181,
+              2468,
+              403,
+              3618
+            ]
+          },
+          "down": {
+            "coefficient": [
+              0.028242180088811124,
+              0.009884944353086008,
+              -0.018066273524888075,
+              -0.06002310437376925,
+              0.039962253456815984
+            ],
+            "training_events": [
+              1045,
+              1755,
+              4481,
+              5441,
+              583
+            ]
+          },
+          "on": {
+            "coefficient": [
+              0.05102481578411758,
+              -0.05102481578412546
+            ],
+            "training_events": [
+              5964,
+              7341
+            ]
+          }
+        },
+        {
+          "year": 2022,
+          "up": {
+            "coefficient": [
+              0.0022823775678200643,
+              -0.006593348457654533,
+              -0.018310233955227923,
+              -0.010815726220868507,
+              0.0334369310659224
+            ],
+            "training_events": [
+              4061,
+              3580,
+              2820,
+              478,
+              4041
+            ]
+          },
+          "down": {
+            "coefficient": [
+              0.042006999444226215,
+              -0.010673109277823877,
+              -0.039757681626012974,
+              -0.047532687419824686,
+              0.05595647887949566
+            ],
+            "training_events": [
+              1180,
+              1978,
+              5036,
+              6121,
+              665
+            ]
+          },
+          "on": {
+            "coefficient": [
+              0.040817934522432396,
+              -0.0408179345222864
+            ],
+            "training_events": [
+              6664,
+              8316
+            ]
+          }
+        },
+        {
+          "year": 2023,
+          "up": {
+            "coefficient": [
+              -0.01851389641718161,
+              0.011742709908706366,
+              -0.002823197478219525,
+              -0.006318822183875724,
+              0.01591320617053641
+            ],
+            "training_events": [
+              4449,
+              3924,
+              3095,
+              544,
+              4369
+            ]
+          },
+          "down": {
+            "coefficient": [
+              0.046867963788126396,
+              -0.010230145222941123,
+              -0.03748370874438436,
+              -0.043054420960967774,
+              0.04390031114016398
+            ],
+            "training_events": [
+              1323,
+              2191,
+              5549,
+              6597,
+              721
+            ]
+          },
+          "on": {
+            "coefficient": [
+              0.03779605206148725,
+              -0.03779605206134059
+            ],
+            "training_events": [
+              7212,
+              9169
+            ]
+          }
+        },
+        {
+          "year": 2024,
+          "up": {
+            "coefficient": [
+              -0.014723402946925807,
+              0.025231777491219846,
+              -0.004431846647377719,
+              -0.018653656232725715,
+              0.012577128336119979
+            ],
+            "training_events": [
+              4952,
+              4334,
+              3390,
+              591,
+              4862
+            ]
+          },
+          "down": {
+            "coefficient": [
+              0.06845532863189345,
+              -0.013711143595306197,
+              -0.03429949783076008,
+              -0.06419453917582586,
+              0.04374985197029951
+            ],
+            "training_events": [
+              1440,
+              2417,
+              6113,
+              7360,
+              799
+            ]
+          },
+          "on": {
+            "coefficient": [
+              0.024301528769038426,
+              -0.024301528768661172
+            ],
+            "training_events": [
+              7986,
+              10143
+            ]
+          }
+        },
+        {
+          "year": 2025,
+          "up": {
+            "coefficient": [
+              -0.00605071398689546,
+              0.013467090514285573,
+              -0.018800897113181215,
+              0.005644858361839186,
+              0.005739662224127663
+            ],
+            "training_events": [
+              5476,
+              4762,
+              3709,
+              663,
+              5384
+            ]
+          },
+          "down": {
+            "coefficient": [
+              0.0602161791309872,
+              -0.02104214798921465,
+              -0.019228535254471633,
+              -0.03833160746764068,
+              0.01838611158057224
+            ],
+            "training_events": [
+              1580,
+              2686,
+              6793,
+              8060,
+              875
+            ]
+          },
+          "on": {
+            "coefficient": [
+              0.017878824301376627,
+              -0.017878824301404715
+            ],
+            "training_events": [
+              8714,
+              11280
+            ]
+          }
+        },
+        {
+          "year": 2026,
+          "up": {
+            "coefficient": [
+              -0.003994339990853327,
+              0.011456972463955684,
+              -0.02448477396694289,
+              0.0004575865014998163,
+              0.016564554992244296
+            ],
+            "training_events": [
+              5840,
+              5083,
+              3966,
+              703,
+              5709
+            ]
+          },
+          "down": {
+            "coefficient": [
+              0.04548366231140655,
+              -0.011682561675292488,
+              -0.004730152796456548,
+              -0.031076124488138842,
+              0.002005176648453239
+            ],
+            "training_events": [
+              1728,
+              2908,
+              7226,
+              8511,
+              928
+            ]
+          },
+          "on": {
+            "coefficient": [
+              0.024939651412095993,
+              -0.024939651411897152
+            ],
+            "training_events": [
+              9211,
+              12090
+            ]
+          }
+        }
+      ],
+      "volume": [
+        {
+          "year": 2014,
+          "up": {
+            "coefficient": [
+              -0.18286378347463617,
+              0.1053832883567701,
+              0.10259373399958618,
+              -0.07297193408834116,
+              0.04785869520664614
+            ],
+            "training_events": [
+              2070,
+              368,
+              252,
+              199,
+              452
+            ]
+          },
+          "down": {
+            "coefficient": [
+              -0.09239603336785428,
+              -0.022549180341276252,
+              -0.08684937242773626,
+              0.20179458613685924,
+              0.0
+            ],
+            "training_events": [
+              1047,
+              608,
+              841,
+              845,
+              0
+            ]
+          },
+          "on": {
+            "coefficient": [
+              0.1284826052166516,
+              -0.12848260521666505
+            ],
+            "training_events": [
+              2046,
+              1295
+            ]
+          }
+        },
+        {
+          "year": 2015,
+          "up": {
+            "coefficient": [
+              -0.15824779844669354,
+              0.07528428365786882,
+              -0.06864560526889714,
+              -0.09570906112323356,
+              0.2473181811808766
+            ],
+            "training_events": [
+              3082,
+              523,
+              321,
+              227,
+              668
+            ]
+          },
+          "down": {
+            "coefficient": [
+              -0.03187447841316246,
+              -0.057898974514912986,
+              0.006028504802675654,
+              0.08374494812537377,
+              0.0
+            ],
+            "training_events": [
+              1432,
+              897,
+              1226,
+              1266,
+              0
+            ]
+          },
+          "on": {
+            "coefficient": [
+              0.09388241731049565,
+              -0.0938824173105485
+            ],
+            "training_events": [
+              2928,
+              1893
+            ]
+          }
+        },
+        {
+          "year": 2016,
+          "up": {
+            "coefficient": [
+              -0.16629286309536676,
+              0.05857679950892672,
+              -0.044038710866013464,
+              -0.01218467913154145,
+              0.16393945358399162
+            ],
+            "training_events": [
+              3897,
+              683,
+              448,
+              316,
+              792
+            ]
+          },
+          "down": {
+            "coefficient": [
+              0.0074908539560621925,
+              -0.08605055980898804,
+              -0.02296369938975851,
+              0.10152340524272516,
+              0.0
+            ],
+            "training_events": [
+              1887,
+              1139,
+              1591,
+              1519,
+              0
+            ]
+          },
+          "on": {
+            "coefficient": [
+              0.05843418425024074,
+              -0.05843418425016291
+            ],
+            "training_events": [
+              3685,
+              2451
+            ]
+          }
+        },
+        {
+          "year": 2017,
+          "up": {
+            "coefficient": [
+              -0.13746886302900166,
+              0.02348318016442797,
+              -0.03695509218280423,
+              -0.007271754129397181,
+              0.15821252917677384
+            ],
+            "training_events": [
+              4609,
+              858,
+              579,
+              394,
+              899
+            ]
+          },
+          "down": {
+            "coefficient": [
+              0.005113004465918597,
+              -0.05288985307626799,
+              -0.04438162038687539,
+              0.09215846899711809,
+              0.0
+            ],
+            "training_events": [
+              2300,
+              1371,
+              1924,
+              1744,
+              0
+            ]
+          },
+          "on": {
+            "coefficient": [
+              0.04519055356137717,
+              -0.04519055356139599
+            ],
+            "training_events": [
+              4425,
+              2914
+            ]
+          }
+        },
+        {
+          "year": 2018,
+          "up": {
+            "coefficient": [
+              -0.10130981821280376,
+              -0.0458308713006625,
+              -0.03655668407872888,
+              0.061125530450664885,
+              0.12257184314162672
+            ],
+            "training_events": [
+              5549,
+              1003,
+              689,
+              479,
+              1081
+            ]
+          },
+          "down": {
+            "coefficient": [
+              -0.025457391418130793,
+              -0.026711143024467292,
+              -0.040963828410598986,
+              0.09313236285333912,
+              0.0
+            ],
+            "training_events": [
+              2715,
+              1646,
+              2307,
+              2133,
+              0
+            ]
+          },
+          "on": {
+            "coefficient": [
+              0.03680753337282337,
+              -0.03680753337266306
+            ],
+            "training_events": [
+              5300,
+              3501
+            ]
+          }
+        },
+        {
+          "year": 2019,
+          "up": {
+            "coefficient": [
+              -0.08615428340085135,
+              -0.06531390379768816,
+              -0.013434990905046592,
+              0.10172754296978312,
+              0.06317563513375679
+            ],
+            "training_events": [
+              6531,
+              1174,
+              777,
+              523,
+              1277
+            ]
+          },
+          "down": {
+            "coefficient": [
+              -0.03750727187467187,
+              -0.04195658239815082,
+              -0.026805277718724662,
+              0.10626913199146808,
+              0.0
+            ],
+            "training_events": [
+              3145,
+              1932,
+              2701,
+              2504,
+              0
+            ]
+          },
+          "on": {
+            "coefficient": [
+              0.024323147370353786,
+              -0.02432314737042817
+            ],
+            "training_events": [
+              6110,
+              4172
+            ]
+          }
+        },
+        {
+          "year": 2020,
+          "up": {
+            "coefficient": [
+              -0.10443935589116983,
+              -0.05009543911125989,
+              0.01687402844744975,
+              0.08790524733659608,
+              0.049755519218217636
+            ],
+            "training_events": [
+              7269,
+              1292,
+              888,
+              673,
+              1442
+            ]
+          },
+          "down": {
+            "coefficient": [
+              -0.024941515386197325,
+              -0.021219613235396558,
+              -0.03082740191822226,
+              0.07698853053966681,
+              0.0
+            ],
+            "training_events": [
+              3495,
+              2188,
+              3035,
+              2846,
+              0
+            ]
+          },
+          "on": {
+            "coefficient": [
+              0.025716816715214374,
+              -0.025716816715309464
+            ],
+            "training_events": [
+              6872,
+              4692
+            ]
+          }
+        },
+        {
+          "year": 2021,
+          "up": {
+            "coefficient": [
+              -0.09390937392121482,
+              -0.03938473179355618,
+              -0.0008359978415533233,
+              0.056128941311777064,
+              0.07800116224460459
+            ],
+            "training_events": [
+              8259,
+              1507,
+              1055,
+              802,
+              1682
+            ]
+          },
+          "down": {
+            "coefficient": [
+              0.018581102489566174,
+              -0.00036519212947183806,
+              -0.0002972358677074189,
+              -0.017918674492469016,
+              0.0
+            ],
+            "training_events": [
+              4059,
+              2510,
+              3486,
+              3250,
+              0
+            ]
+          },
+          "on": {
+            "coefficient": [
+              0.00657885360360407,
+              -0.006578853603553222
+            ],
+            "training_events": [
+              7873,
+              5432
+            ]
+          }
+        },
+        {
+          "year": 2022,
+          "up": {
+            "coefficient": [
+              -0.10176629440342957,
+              -0.025887298341741624,
+              -0.007246221966216625,
+              0.04392540773468644,
+              0.09097440697671409
+            ],
+            "training_events": [
+              9417,
+              1685,
+              1127,
+              841,
+              1910
+            ]
+          },
+          "down": {
+            "coefficient": [
+              -0.0023580930448423216,
+              -0.03937644160009793,
+              0.004707359414648437,
+              0.037027175230318454,
+              0.0
+            ],
+            "training_events": [
+              4460,
+              2835,
+              3950,
+              3735,
+              0
+            ]
+          },
+          "on": {
+            "coefficient": [
+              0.011692633387155503,
+              -0.011692633387290062
+            ],
+            "training_events": [
+              8934,
+              6046
+            ]
+          }
+        },
+        {
+          "year": 2023,
+          "up": {
+            "coefficient": [
+              -0.11486226225027463,
+              -0.014967445097524184,
+              0.013546061581805588,
+              0.03312159388448804,
+              0.08316205188138577
+            ],
+            "training_events": [
+              10340,
+              1834,
+              1242,
+              919,
+              2046
+            ]
+          },
+          "down": {
+            "coefficient": [
+              -0.00922115319954822,
+              -0.04520676094923104,
+              0.003496062236267886,
+              0.050931851912433435,
+              0.0
+            ],
+            "training_events": [
+              4971,
+              3121,
+              4306,
+              3983,
+              0
+            ]
+          },
+          "on": {
+            "coefficient": [
+              0.02387751569894879,
+              -0.023877515699093563
+            ],
+            "training_events": [
+              9652,
+              6729
+            ]
+          }
+        },
+        {
+          "year": 2024,
+          "up": {
+            "coefficient": [
+              -0.1259307962007684,
+              -0.020402085745091336,
+              0.020343171791853035,
+              0.06294181082372512,
+              0.06304789933015416
+            ],
+            "training_events": [
+              11375,
+              2031,
+              1386,
+              1069,
+              2268
+            ]
+          },
+          "down": {
+            "coefficient": [
+              -0.00459030933299714,
+              -0.03458434009055952,
+              -0.002242570440543796,
+              0.04141721986414814,
+              0.0
+            ],
+            "training_events": [
+              5571,
+              3461,
+              4709,
+              4388,
+              0
+            ]
+          },
+          "on": {
+            "coefficient": [
+              0.02481807551489917,
+              -0.024818075514910217
+            ],
+            "training_events": [
+              10635,
+              7494
+            ]
+          }
+        },
+        {
+          "year": 2025,
+          "up": {
+            "coefficient": [
+              -0.11590210185582384,
+              -0.024819744446510174,
+              -0.01607659877924773,
+              0.0898863789229986,
+              0.06691206615843802
+            ],
+            "training_events": [
+              12602,
+              2226,
+              1510,
+              1138,
+              2518
+            ]
+          },
+          "down": {
+            "coefficient": [
+              -0.01677413925568602,
+              -0.05110896898169707,
+              0.003635625771824648,
+              0.06424748246533141,
+              0.0
+            ],
+            "training_events": [
+              6148,
+              3814,
+              5176,
+              4856,
+              0
+            ]
+          },
+          "on": {
+            "coefficient": [
+              0.02447186266429788,
+              -0.024471862664489617
+            ],
+            "training_events": [
+              11685,
+              8309
+            ]
+          }
+        },
+        {
+          "year": 2026,
+          "up": {
+            "coefficient": [
+              -0.09628386202841506,
+              -0.037108995980852495,
+              -0.019211407695176874,
+              0.09936475183452921,
+              0.05323951386957366
+            ],
+            "training_events": [
+              13437,
+              2400,
+              1610,
+              1195,
+              2659
+            ]
+          },
+          "down": {
+            "coefficient": [
+              -0.026696887897709517,
+              -0.041524396135315354,
+              0.008483144369815992,
+              0.059738139662815694,
+              0.0
+            ],
+            "training_events": [
+              6676,
+              4081,
+              5497,
+              5047,
+              0
+            ]
+          },
+          "on": {
+            "coefficient": [
+              0.027990869619923312,
+              -0.0279908696202294
+            ],
+            "training_events": [
+              12375,
+              8926
+            ]
+          }
+        }
+      ]
+    },
+    "both_rulers": {
+      "done": false,
+      "why": "only done when both rulers help; this does not mean that they add nothing to each other"
+    },
+    "groups": {
+      "electronics": {
+        "electronics": {
+          "price": {
+            "events": 10557,
+            "picked_events": 3364,
+            "picked_and_decided": 3115,
+            "gap": {
+              "estimate": -0.004139024893298568,
+              "low": -0.03382644140591867,
+              "high": 0.02612461175285273,
+              "rounds": 10000
+            }
+          },
+          "volume": {
+            "events": 10557,
+            "picked_events": 3415,
+            "picked_and_decided": 3183,
+            "gap": {
+              "estimate": 0.0025631512531255197,
+              "low": -0.032004398794239476,
+              "high": 0.038529913520584685,
+              "rounds": 10000
+            }
+          }
+        },
+        "other": {
+          "price": {
+            "events": 9782,
+            "picked_events": 3133,
+            "picked_and_decided": 2837,
+            "gap": {
+              "estimate": -0.016507675148311158,
+              "low": -0.04704858972744571,
+              "high": 0.01605864515754002,
+              "rounds": 10000
+            }
+          },
+          "volume": {
+            "events": 9782,
+            "picked_events": 3328,
+            "picked_and_decided": 2988,
+            "gap": {
+              "estimate": 0.01136876477975555,
+              "low": -0.02324590343662782,
+              "high": 0.04484234688133565,
+              "rounds": 10000
+            }
+          }
+        },
+        "unclassified": {
+          "price": {
+            "events": 0,
+            "picked_events": 0,
+            "picked_and_decided": 0,
+            "gap": null
+          },
+          "volume": {
+            "events": 0,
+            "picked_events": 0,
+            "picked_and_decided": 0,
+            "gap": null
+          }
+        }
+      },
+      "market_up": {
+        "bull": {
+          "price": {
+            "events": 15197,
+            "picked_events": 4837,
+            "picked_and_decided": 4452,
+            "gap": {
+              "estimate": -0.011691325311534969,
+              "low": -0.038850603941877226,
+              "high": 0.017547971441677475,
+              "rounds": 10000
+            }
+          },
+          "volume": {
+            "events": 15197,
+            "picked_events": 5079,
+            "picked_and_decided": 4653,
+            "gap": {
+              "estimate": 0.004471618748431097,
+              "low": -0.028052583644798915,
+              "high": 0.03636272051554329,
+              "rounds": 10000
+            }
+          }
+        },
+        "not_bull": {
+          "price": {
+            "events": 3521,
+            "picked_events": 1144,
+            "picked_and_decided": 1028,
+            "gap": {
+              "estimate": 0.0024964782716022254,
+              "low": -0.06276332082021907,
+              "high": 0.061215083273325754,
+              "rounds": 10000
+            }
+          },
+          "volume": {
+            "events": 3521,
+            "picked_events": 1116,
+            "picked_and_decided": 1011,
+            "gap": {
+              "estimate": 0.010846788685256216,
+              "low": -0.04628055147635414,
+              "high": 0.05769024635079198,
+              "rounds": 10000
+            }
+          }
+        },
+        "unknown": {
+          "price": {
+            "events": 1621,
+            "picked_events": 516,
+            "picked_and_decided": 472,
+            "gap": {
+              "estimate": -0.008672809674478046,
+              "low": null,
+              "high": null,
+              "rounds": 8846
+            }
+          },
+          "volume": {
+            "events": 1621,
+            "picked_events": 548,
+            "picked_and_decided": 507,
+            "gap": {
+              "estimate": 0.01256772025568581,
+              "low": null,
+              "high": null,
+              "rounds": 8846
+            }
+          }
+        }
+      }
+    },
+    "sensitivities": {
+      "price": {
+        "R1": {
+          "estimate": -0.0061585889650988945,
+          "low": -0.030021381866858973,
+          "high": 0.01657481267146787,
+          "rounds": 10000,
+          "early": -0.006302822810007287,
+          "late": -0.0060980315668430155,
+          "picked": 6493,
+          "compared_with": 20000,
+          "differs_from_main_in": []
+        },
+        "R2": {
+          "estimate": -0.009386512522462587,
+          "low": -0.017464049293907526,
+          "high": 0.009503528974222297,
+          "rounds": 200,
+          "differs_from_main_in": []
+        },
+        "R3": {
+          "estimate": -0.009000944283257732,
+          "low": -0.03352281759229095,
+          "high": 0.01706245771715803,
+          "rounds": 10000,
+          "early": -0.0069237496320757866,
+          "late": -0.009875398287400652,
+          "picked": 6042,
+          "compared_with": 18904,
+          "differs_from_main_in": []
+        },
+        "R4 picked unknown down, others up": {
+          "estimate": -0.02150319229452778,
+          "low": -0.0459808649752203,
+          "high": 0.0053012158415330825,
+          "rounds": 10000,
+          "early": -0.018796596444034374,
+          "late": -0.022642278694080774,
+          "picked": 6077,
+          "compared_with": 19011,
+          "differs_from_main_in": []
+        },
+        "R4 picked unknown up, others down": {
+          "estimate": 0.003357053638927275,
+          "low": -0.020561498414508703,
+          "high": 0.0275886781083951,
+          "rounds": 10000,
+          "early": 0.0050091190906250554,
+          "late": 0.0026617724107168487,
+          "picked": 6077,
+          "compared_with": 19011,
+          "differs_from_main_in": [
+            "above_zero"
+          ]
+        },
+        "R5 ridge 0.1": {
+          "estimate": -0.009382870816507492,
+          "low": -0.033814325128906926,
+          "high": 0.01646654630082228,
+          "rounds": 10000,
+          "early": -0.007934462248684085,
+          "late": -0.009993674716493267,
+          "picked": 5947,
+          "compared_with": 18672,
+          "differs_from_main_in": []
+        },
+        "R5 ridge 10": {
+          "estimate": -0.0092716837386922,
+          "low": -0.034098548155055135,
+          "high": 0.016931109110703738,
+          "rounds": 10000,
+          "early": -0.007483521669136012,
+          "late": -0.010035115983406178,
+          "picked": 5986,
+          "compared_with": 18672,
+          "differs_from_main_in": []
+        },
+        "R6": {
+          "estimate": -0.009386512522462587,
+          "low": -0.03321237650374344,
+          "high": 0.015438476404684171,
+          "rounds": 10000,
+          "early": -0.007498813830037394,
+          "late": -0.010183540859264335,
+          "picked": 5952,
+          "compared_with": 18672,
+          "differs_from_main_in": []
+        },
+        "R7": {
+          "estimate": -0.009386512522462587,
+          "low": -0.03407568135560627,
+          "high": 0.0163297642395165,
+          "rounds": 10000,
+          "early": -0.007498813830037394,
+          "late": -0.010183540859264335,
+          "picked": 5952,
+          "compared_with": 18672,
+          "differs_from_main_in": [],
+          "months_left_out": 0
+        }
+      },
+      "volume": {
+        "R1": {
+          "estimate": 0.005087355454273429,
+          "low": -0.021390218214455928,
+          "high": 0.03017530724303447,
+          "rounds": 10000,
+          "early": -0.010791410738545223,
+          "late": 0.011897415041911167,
+          "picked": 6650,
+          "compared_with": 20000,
+          "differs_from_main_in": []
+        },
+        "R2": {
+          "estimate": 0.0058739174837055255,
+          "low": -0.009258909111487803,
+          "high": 0.01888490278738446,
+          "rounds": 200,
+          "differs_from_main_in": [
+            "range_reaches_3_points"
+          ]
+        },
+        "R3": {
+          "estimate": 0.005518344712507987,
+          "low": -0.021417212861934726,
+          "high": 0.031908774550189374,
+          "rounds": 10000,
+          "early": -0.003646923621027527,
+          "late": 0.009353471720219836,
+          "picked": 6261,
+          "compared_with": 18904,
+          "differs_from_main_in": []
+        },
+        "R4 picked unknown down, others up": {
+          "estimate": -0.007089833759361262,
+          "low": -0.03396483186974334,
+          "high": 0.018932573773108117,
+          "rounds": 10000,
+          "early": -0.01657913935054979,
+          "late": -0.003111756280426916,
+          "picked": 6307,
+          "compared_with": 19011,
+          "differs_from_main_in": [
+            "above_zero",
+            "range_reaches_3_points"
+          ]
+        },
+        "R4 picked unknown up, others down": {
+          "estimate": 0.017482884156053837,
+          "low": -0.009604056991432032,
+          "high": 0.044302635330454594,
+          "rounds": 10000,
+          "early": 0.008446331934799168,
+          "late": 0.02127115976095876,
+          "picked": 6307,
+          "compared_with": 19011,
+          "differs_from_main_in": []
+        },
+        "R5 ridge 0.1": {
+          "estimate": 0.006038163478906216,
+          "low": -0.020762346465875714,
+          "high": 0.032359516116972416,
+          "rounds": 10000,
+          "early": -0.0025003858098338943,
+          "late": 0.00960194318664054,
+          "picked": 6167,
+          "compared_with": 18672,
+          "differs_from_main_in": []
+        },
+        "R5 ridge 10": {
+          "estimate": 0.00426784158670462,
+          "low": -0.022634859515755366,
+          "high": 0.029907710438654284,
+          "rounds": 10000,
+          "early": -0.00542423395903999,
+          "late": 0.008343300078360903,
+          "picked": 6155,
+          "compared_with": 18672,
+          "differs_from_main_in": [
+            "range_reaches_3_points"
+          ]
+        },
+        "R6": {
+          "estimate": 0.0058739174837055255,
+          "low": -0.01839328216694812,
+          "high": 0.02957562785963684,
+          "rounds": 10000,
+          "early": -0.0030367148861063405,
+          "late": 0.009601187286752548,
+          "picked": 6171,
+          "compared_with": 18672,
+          "differs_from_main_in": [
+            "range_reaches_3_points"
+          ]
+        },
+        "R7": {
+          "estimate": 0.0058739174837055255,
+          "low": -0.020811243791006583,
+          "high": 0.03214710522159927,
+          "rounds": 10000,
+          "early": -0.0030367148861063405,
+          "late": 0.009601187286752548,
+          "picked": 6171,
+          "compared_with": 18672,
+          "differs_from_main_in": [],
+          "months_left_out": 0
+        }
+      }
+    },
+    "differs_from_main": {
+      "price": {
+        "R4 picked unknown up, others down": [
+          "above_zero"
+        ]
+      },
+      "volume": {
+        "R2": [
+          "range_reaches_3_points"
+        ],
+        "R4 picked unknown down, others up": [
+          "above_zero",
+          "range_reaches_3_points"
+        ],
+        "R5 ridge 10": [
+          "range_reaches_3_points"
+        ],
+        "R6": [
+          "range_reaches_3_points"
+        ]
+      }
+    }
+  }
+}

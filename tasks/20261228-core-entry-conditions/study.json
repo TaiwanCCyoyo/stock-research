@@ -1,0 +1,50 @@
+{
+    "schema": "study-card.v2",
+    "task_id": "20261228-core-entry-conditions",
+    "kind": "study",
+    "question": "同業一起強、或大盤多頭的時候買強勢股，抱一年有沒有比較好，贏不贏得過 0050？",
+    "answer": "沒有找到。同業一起強的時候買，平均每筆比同期 0050 少 18.5 個百分點，中位數少 25.0；其他強勢股平均少 8.8、中位數少 24.5。兩組的差距沒有超出碰巧的範圍，所以也不能說同業一起強比較差。大盤多頭或不是多頭，同樣看不出差別。",
+    "verdict": "no_edge",
+    "data_period": {
+        "from": "2011-01-03",
+        "to": "2026-10-12"
+    },
+    "key_numbers": [
+        {
+            "label": "一起強，減 0050（百分點）",
+            "value": -18.5,
+            "unit": "percent",
+            "highlight": true,
+            "source_excerpt": "平均少 18.5 個百分點，中位數少 25.0"
+        },
+        {
+            "label": "可比的買賣",
+            "value": 5406,
+            "unit": "count",
+            "highlight": false,
+            "source_excerpt": "可比的有 5,406 筆"
+        },
+        {
+            "label": "其中同業一起強",
+            "value": 687,
+            "unit": "count",
+            "highlight": false,
+            "source_excerpt": "其中一起強 687 筆（12.7%）"
+        }
+    ],
+    "limitation": "歷史早就看過，產業是現在的分類；一起強的一半以上擠在 2021 年；每筆一樣重，不是帳戶報酬，不能照著交易。",
+    "report": {
+        "web_report": "web-report/index.html",
+        "markdown": "report.md"
+    },
+    "account_run": null,
+    "delivery_state": "research_complete",
+    "scratch_run": null,
+    "provenance": {
+        "answer_source": "只說這兩個固定條件、這段歷史、抱一年，沒有找到候選。",
+        "report_sha256": null,
+        "publication": null,
+        "shared_data": ["adjusted-daily-v1"],
+        "legacy_history_id": null
+    }
+}

@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import { ComparisonDiscussionHandoff } from "./ComparisonDiscussionHandoff";
 import { ConditionComparison } from "./ConditionComparison";
 import {
     comparisonBack,
@@ -22,11 +21,11 @@ export function ComparisonEntrance({ back }: { back: string }) {
     }, [target]);
     const registered = readRegisteredComparison(L1_SYNTHETIC_RESULT_ID);
     if (registered.status !== "ready")
-        return <p role="alert">L1 合成契約示例無法讀取。</p>;
+        return <p role="alert">條件比較示範暫時無法讀取。</p>;
     return (
         <a
             ref={entrance}
-            className="u-card direction-entrance"
+            className="u-card cc-entrance"
             href={comparisonEntryHref(registered.value, back)}
             onClick={(event) => {
                 if (
@@ -45,10 +44,8 @@ export function ComparisonEntrance({ back }: { back: string }) {
                 );
             }}
         >
-            <strong>查看 L1 四格比較（producer 合成示例） →</strong>
-            <span>
-                沿用正式資料契約；合成計數尚未評估，追溯指標不是完整個案。
-            </span>
+            <strong>試用條件比較工具 →</strong>
+            <span>以虛構資料示範如何比較不同條件下的結果。</span>
         </a>
     );
 }
@@ -81,13 +78,11 @@ function resolve(
 export function ComparisonPage() {
     const [hash, setHash] = useState(() => location.hash);
     const [question, setQuestion] = useState<QuestionRequest>();
-    const [handoff, setHandoff] = useState(false);
     const region = useRef<HTMLDivElement>(null);
     useEffect(() => {
         const change = () => {
             setHash(location.hash);
             setQuestion(undefined);
-            setHandoff(false);
         };
         window.addEventListener("hashchange", change);
         return () => window.removeEventListener("hashchange", change);
@@ -194,7 +189,6 @@ export function ComparisonPage() {
                             // browser has not yet delivered hashchange.
                             setHash(href);
                             setQuestion(undefined);
-                            setHandoff(false);
                         }
                     }}
                     onOpenCase={(request) => {
@@ -204,10 +198,7 @@ export function ComparisonPage() {
                             request.item.eventId,
                         );
                     }}
-                    onDiscuss={(next) => {
-                        setQuestion(next);
-                        setHandoff(false);
-                    }}
+                    onDiscuss={setQuestion}
                 />
             )}
             {question && (
@@ -222,17 +213,7 @@ export function ComparisonPage() {
                         {question.source.settingsVersion} · H
                         {question.selection.horizon}
                     </p>
-                    <p>
-                        匯出或選擇既有方向草稿的確切版本繼續討論；不會建立、批准或執行研究。
-                    </p>
-                    <button onClick={() => setHandoff(!handoff)}>
-                        {handoff
-                            ? "關閉交接（清除未匯出修改）"
-                            : "選擇同版本方向討論"}
-                    </button>
-                    {handoff && (
-                        <ComparisonDiscussionHandoff request={question} />
-                    )}
+                    <p>匯出後帶回對話討論；不會建立、批准或執行研究。</p>
                     <button onClick={exportQuestion}>
                         匯出問題與來源 JSON
                     </button>

@@ -24,6 +24,7 @@ import io
 import json
 import logging
 import os
+import subprocess
 import time
 from collections.abc import Callable, Sequence
 from concurrent.futures import ProcessPoolExecutor
@@ -359,6 +360,10 @@ def scheduled_record(
     line: `record_with_ledger`'s own, or a `not_recorded`/`failed` line with the last
     generation seen. An already frozen day is a success; `refusal` (uncommitted code) is
     logged as `refused` without waiting.
+
+    A check whose git subprocess timed out says nothing about the generation, so it counts as
+    one more wait. If the wait ends on such a check the timeout is raised and logged `failed`:
+    an unread generation is never written down as `not_recorded`.
     """
     now = clock or (lambda: cast(pd.Timestamp, pd.Timestamp.now(tz=TAIPEI)))
     start = now()
@@ -366,9 +371,20 @@ def scheduled_record(
     if refusal is not None:
         return record_with_ledger(root, codes, day=None, code_commit=code_commit, workers=workers, now=now, refusal=refusal)
     last: dict[str, Any] | None = None
+
+    def wait_is_over() -> bool:
+        return now() >= freeze_deadline(today) or (now() - start).total_seconds() + poll_seconds > max_wait_seconds
+
     try:
         while True:
-            last = current_generation()
+            try:
+                last = current_generation()
+            except subprocess.TimeoutExpired as error:
+                if wait_is_over():
+                    raise
+                LOGGER.warning("Could not read the current generation (%s); next check in %.0fs", error, poll_seconds)
+                sleep(poll_seconds)
+                continue
             busy = None
             if producer_idle is not None:
                 try:
@@ -379,7 +395,7 @@ def scheduled_record(
                 break
             built = last.get("built_at_utc")
             reason = f"producer busy: {busy}" if busy else f"generation not refreshed: current {last['generation']} as-of {last['asof']} built {built}"
-            if now() >= freeze_deadline(today) or (now() - start).total_seconds() + poll_seconds > max_wait_seconds:
+            if wait_is_over():
                 _append_terminal(root, start, today, code_commit, last, "not_recorded", reason)
                 LOGGER.warning("Forward day %s not recorded: %s", today, reason)
                 return None

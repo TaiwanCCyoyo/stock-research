@@ -1,0 +1,53 @@
+{
+  "run_id": "core-20261228",
+  "generation": "2026-12-24-20261225T123048Z",
+  "commit": "7f88201d314748c651429c70efa4ba80a2cbb8ce",
+  "shared_data": {
+    "family": "adjusted-daily-v1",
+    "generation": "2026-12-24-20261225T123048Z",
+    "asof": "2026-12-24",
+    "basis": "reference_factor_adjusted",
+    "file": "D:\\StockData\\stock-research\\derived\\adjusted-daily-v1\\generations\\2026-12-24-20261225T123048Z\\reference_factor_adjusted\\manifest.json",
+    "sha256": "4333405053d4a269428416bad702017ae98c4404ca09ddcdfe1580f8eb36a588",
+    "status_sha256": "1e6be84b6d44e19d50689c3b36f3b34d54d698c8804e5931c70f799859f3020c",
+    "as_of": "2026-10-12",
+    "as_of_method": "price_basis.prepare_prices at as_of from the generation's raw quotes and actions snapshot",
+    "definition": "price-basis.v2",
+    "actions_sha256": "e79109c5cfbf1b92c3c6b54015f5fa6a0f44259c72bcb521598a3e44bed96758",
+    "calendar": {
+      "source": "caller",
+      "sessions": 4110,
+      "first": "2010-01-04",
+      "last": "2026-10-12",
+      "sha256": "be807040b3299ca60b5fd128122c6b71a0606aec0ba941699ffad2e4d37672c0"
+    },
+    "codes": 1
+  },
+  "workers": 4,
+  "wall_seconds": 2097.7,
+  "first_t0": "2011-01-03",
+  "last_t0": "2025-08-26",
+  "stocks_read": 1942,
+  "events": 5503,
+  "stocks_with_events": 1013,
+  "events_by_year": {
+    "2011": 93,
+    "2012": 38,
+    "2013": 316,
+    "2014": 389,
+    "2015": 120,
+    "2016": 212,
+    "2017": 344,
+    "2018": 209,
+    "2019": 213,
+    "2020": 666,
+    "2021": 1174,
+    "2022": 196,
+    "2023": 613,
+    "2024": 762,
+    "2025": 158
+  },
+  "eligible_days": 4510043,
+  "core_days": 75945,
+  "core_unknown_days": 408167
+}

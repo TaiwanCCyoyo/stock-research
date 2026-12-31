@@ -78,17 +78,38 @@
         | 2015-12-31 | 世代日曆                                  | 1,529  | 2,272,094     | 256,853          | 1,250,698 / 1,961,415                           |
 
         較早的截止日各有 6,707–8,534 列在最新世代裡因子已是 NaN、但在截止日其實可知：依 `prepare_prices` 的規則離線核對 `actions.parquet`，這來自截止日後 1 筆未知種類事件，以及 4（2023-06-30）、5（2020-12-31）、10（2015-12-31）檔股票的不可用因子事件（方向不符或值不一致）。PR17 的截止日離 asof 只有三天，之後只有 6 筆可用事件，所以它單獨相等證明不了多少，較早截止日才是主要證據。真實資料裡沒有截止日後同日多種事件、截止日當天沒有可用因子，或日曆與世代不同的例子；這些由 `scripts/tests/test_maintained_adjusted_daily.py` 的合成資料覆蓋。
-- **每日自動更新（擁有者 2026-10-19 同意）**：Windows 排程 `StockResearch-SharedDerivedUpdate`，週一至週五 20:30 在 primary checkout（`main`）執行 `update`，排在 producer 18:00 的每日下載之後；producer 還在跑（例如每月 1 日的長補檔）時 `update` 會拒絕，排程每 30 分鐘重試、最多 3 次。名稱刻意不用 `StockProject-*`，因為 `update` 會拒絕任何執行中的 `StockProject-*` 工作，包括它自己。紀錄寫到 `D:/StockData/stock-research/logs/adjusted-daily-update.log`。每天寫一份新世代並刪掉最舊且未被標記使用中的一份。耗時與寫入量「一次約 13 分鐘、約 1.8 GB」是 2026-11 單檔版面、單一 process 時的紀錄；2026-12-03 起同一份程式的排程變慢到 51 分鐘至近 3 小時，原因未定。分區版面的數字見下方「2026-12-19 已啟用」。
+- **每日自動更新（擁有者 2026-10-19 同意）**：Windows 排程 `StockResearch-SharedDerivedUpdate`，週一至週五 20:30 在 primary checkout（`main`）執行 `update`，排在 producer 18:00 的每日下載之後；producer 還在跑（例如每月 1 日的長補檔）時 `update` 會先等，等到期限仍忙就以非 0 結束；排程設定了每 30 分鐘重試、最多 3 次，但**不能指望它**，見下方「失敗後誰會重試」。名稱刻意不用 `StockProject-*`，因為 `update` 會拒絕任何執行中的 `StockProject-*` 工作，包括它自己。紀錄寫到 `D:/StockData/stock-research/logs/adjusted-daily-update.log`。每天寫一份新世代並刪掉最舊且未被標記使用中的一份。耗時與寫入量「一次約 13 分鐘、約 1.8 GB」是 2026-11 單檔版面、單一 process 時的紀錄；2026-12-03 起同一份程式的排程變慢到 51 分鐘至近 3 小時，原因未定。分區版面的數字見下方「2026-12-19 已啟用」。
 
     **時間預算與分段紀錄（2026-12-17，擁有者同意）。** 2026-12-17 的每日檢查報告這個工作跑了 7392 秒、超過 2 小時上限。原本 `update` 先等 producer 閒置到 22:00（最多 90 分鐘），等待和重建都沒有時間預算，兩段相加就可能超過工作排程器的 `ExecutionTimeLimit`。現在：
 
     - `--time-limit MINUTES`（預設 120，等於排程上限；0 關閉）是整次執行的預算。開始時讀現行世代 `status.json` 的 `timings_seconds.total`，取 1.5 倍、至少 20 分鐘（沒有紀錄時 45 分鐘）當**重建保留時間**。等 producer 的期限是「22:00（或 `--wait-until`）」與「開始時間＋上限－保留時間」較早的那個。
-    - 等完、確認輸入有變之後，若**等待**把剩下的預算吃到不夠保留時間，就**不開始重建**、`current.json` 不動，記一行 `deferred` 並以結束碼 **3** 結束（producer 等到期限仍忙仍是 1）。工作排程器把非 0 視為失敗，依「每 30 分鐘重試、最多 3 次」重跑，每次重跑都是新的 2 小時預算；都沒跑成時，隔天 20:30 照常建世代。
+    - 等完、確認輸入有變之後，若**等待**把剩下的預算吃到不夠保留時間，就**不開始重建**、`current.json` 不動，記一行 `deferred` 並以結束碼 **3** 結束（producer 等到期限仍忙仍是 1）。重跑要靠工作排程器（見下方「失敗後誰會重試」），每次重跑都是新的 2 小時預算；沒有重跑時，隔天 20:30 照常建世代。
     - 保留時間大過整個預算時（例如上一次因磁碟壅塞重建了 85 分鐘，保留變成 127.5 分鐘），等待預算是 0：producer 一開始就閒置就照樣開工並記一行警告，忙則結束碼 1 等重試。若改成延後，每次重試讀到的都是同一筆舊紀錄，永遠不會再有新世代來更新估值。
     - 這只限制「等多久、要不要開工」。已經開始的重建不會被這段程式中止；若真的超過排程上限，仍會被工作排程器結束，`current.json` 不動，留下的建置中目錄由下一次更新清掉。
     - `status.json` 的 `timings_seconds` 增加 `wait`（等 producer）、`verify_inputs`、`hash`、`as_of_inputs`；`load`、`compute_write`、`total` 定義不變（`total` 仍是 `update` 內的時間，不含等待）。log 結尾多一行 `timings_seconds ...`（含發布 `publish` 與刪舊世代 `prune`），以及 `finished update in Ns (waited Ns)`；建置進度每 250 檔附已用秒數。
     - `status.json` 新增 `io`：`input_file_bytes`／`input_bytes_total`（讀的 producer 檔案大小）、`written_file_bytes`／`written_bytes_total`（新世代真的寫出的檔案大小；重用的見下方分區版面）、`process_io`（Windows 行程 I/O 計數的差值，含快取讀取與 SHA-256 重讀；非 Windows 為 null）與 `process_io_scope`。log 有對應的 `io_bytes ...` 一行。`maintain_adjusted_daily status` 一併印出 `io`。之前的世代沒有這兩組新欄位。
     - 排程上限不需要改。若之後把 `ExecutionTimeLimit` 調整，`.cmd` 裡同步加 `--time-limit <分鐘>`。
+
+    **檔案短暫被佔用時自己重試（2026-12-31）。** 2026-12-30 的排程算完全部股票後，在把建置中目錄改名成正式世代時收到 `PermissionError [WinError 5]`，整晚的結果作廢，資料停在 12-29。佔用者沒有查到（防毒、索引或別的讀取程式都可能）。現在：
+
+    - 兩個改名步驟（建置中目錄 → 正式世代、切換 `current.json`）遇到檔案使用中時 Windows 會給的錯誤（WinError 5、32、33）時，依序等 2、5、15、30、60、120 秒再試，最多 7 次、合計不到 4 分鐘。每次失敗記一行（第幾次、等多久、原始錯誤），成功或放棄也各記一行。
+    - 等待期間仍握著單一寫入者的鎖，讀取端仍讀舊世代。其他錯誤不重試。
+    - 兩步的規則不同，重試都不改變它：正式世代目錄用「不覆蓋」改名，目標已存在就立刻失敗，不會等，也不會蓋掉；`current.json` 本來就存在，用 `os.replace` 原子替換成新的指標。
+    - WinError 5 也可能是真的權限問題，重試不代表已證明是檔案被佔用。7 次都失敗時和以前一樣：照原本的錯誤以非 0 結束，`current.json` 不動。
+
+    **失敗後誰會重試。** 程式和 `.cmd` 都不會重跑整個 `update`，`StockResearch-CatchUp` 只補「沒啟動過」的工作，不補「跑了但失敗」的。唯一的設定是工作排程器的 `RestartCount 3`／`RestartInterval 30 分鐘`（下方註冊指令）。2026-12-30 以結束碼 1 結束後，log 沒有任何重跑。微軟文件只說工作「失敗」會重啟，沒說程式回傳非 0 算不算；也有人回報非 0 結束碼不會觸發。所以在確認以前，當作它不會重試。確認方式（唯讀）：
+
+    ```powershell
+    (Get-ScheduledTask -TaskName 'StockResearch-SharedDerivedUpdate').Settings | Select-Object RestartCount, RestartInterval
+    ```
+
+    設定還在、卻沒有重跑，就代表要改的是排程的**觸發條件**，不是程式：讓它在 20:30 之後每 30 分鐘再觸發，持續 90 分鐘。已經建好、輸入與程式都沒變時，`update` 核對後就結束，不會重建；還在跑時由 `IgnoreNew` 略過。**以下尚未套用，也沒在 Windows 上測過，套用前要擁有者同意：**
+
+    ```powershell
+    $t = Get-ScheduledTask -TaskName 'StockResearch-SharedDerivedUpdate'
+    $t.Triggers[0].Repetition = (New-ScheduledTaskTrigger -Once -At 20:30 -RepetitionInterval (New-TimeSpan -Minutes 30) -RepetitionDuration (New-TimeSpan -Minutes 90)).Repetition
+    Set-ScheduledTask -InputObject $t
+    ```
 
     **平行重建（2026-12-17，擁有者同意）。** 各檔股票的計算互不相依，`update` 現在用多個行程同時算，主行程仍依原本的代號順序一檔一檔寫進同一組 Parquet，所以**輸出檔案和單行程逐位元相同**，`current.json`、SHA-256、hold／prune 與讀取端都不受影響。
 

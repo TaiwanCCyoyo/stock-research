@@ -1,0 +1,57 @@
+{
+    "schema": "study-card.v2",
+    "task_id": "20261223-lei-bottom-patterns",
+    "kind": "study",
+    "question": "老雷的底部 2B 與 W 底出現後，比同一天條件相近的股票更常先漲嗎？",
+    "answer": "沒有看到。分出勝負的裡面，底部 2B 有 56.6% 先漲，同日條件相近的股票是 57.4%；W 底是 56.6% 對 58.9%。照事先登記的標準，結論是「不成立」。",
+    "verdict": "no_edge",
+    "data_period": {
+        "from": "2010-01-04",
+        "to": "2026-10-12"
+    },
+    "key_numbers": [
+        {
+            "label": "底部 2B 先漲占比",
+            "value": 56.6,
+            "unit": "percent",
+            "highlight": true,
+            "source_excerpt": "| 底部 2B  |      2,970 | 1,380 |    56.6% |                          51.1% |"
+        },
+        {
+            "label": "底部 2B 的同日對照",
+            "value": 57.4,
+            "unit": "percent",
+            "highlight": false,
+            "source_excerpt": "| 它的對照 |     14,006 | 1,732 |    57.4% |                          51.7% |"
+        },
+        {
+            "label": "W 底先漲占比",
+            "value": 56.6,
+            "unit": "percent",
+            "highlight": true,
+            "source_excerpt": "| W 底     |     27,571 | 1,832 |    56.6% |                          53.8% |"
+        },
+        {
+            "label": "W 底的同日對照",
+            "value": 58.9,
+            "unit": "percent",
+            "highlight": false,
+            "source_excerpt": "| 它的對照 |    125,159 | 1,848 |    58.9% |                          54.9% |"
+        }
+    ],
+    "limitation": "底部 2B 離「分不出來」只差 0.0344 個百分點，W 底偏負但未達 3 個百分點，都不能說成證明無效或會虧損；只描述已看過的歷史。",
+    "report": {
+        "web_report": "web-report/index.html",
+        "markdown": "report.md"
+    },
+    "account_run": null,
+    "delivery_state": "research_complete",
+    "scratch_run": null,
+    "provenance": {
+        "answer_source": "底部 2B 的差距是 −0.75 個百分點，W 底是 −2.21 個百分點，兩種都沒有看到比對照更常先漲。",
+        "report_sha256": null,
+        "publication": null,
+        "shared_data": ["adjusted-daily-v1"],
+        "legacy_history_id": null
+    }
+}

@@ -42,13 +42,13 @@ from dataclasses import dataclass
 import numpy as np
 from numpy.typing import NDArray
 
+from research_core.kit.bars import DOWN, OUTSIDE, UP, step_kind
 from research_core.patterns.near_miss_v1 import NearMiss
 from research_core.patterns.scan_contract_v1 import Bars
 
 SCALE_ATR = 1.5
 NEAR_SCALE_ATR = 1.0
 PATTERN_ID = "LEI_STRUCTURE"
-UP, DOWN, OUTSIDE = "up", "down", "outside"
 
 
 @dataclass(frozen=True)
@@ -131,18 +131,6 @@ class StructureSet:
 
     def scaled(self, side: str) -> tuple[Structure, ...]:
         return tuple(s for s in (self.bottoms if side == "bottom" else self.tops) if s.scale_ok)
-
-
-def step_kind(hi: NDArray[np.float64], lo: NDArray[np.float64], r: int, i: int) -> str | None:
-    """Step between kept bars r -> i, or None when i is contained in r."""
-    higher, lower = hi[i] > hi[r], lo[i] < lo[r]
-    if higher and lower:
-        return OUTSIDE
-    if higher:
-        return UP
-    if lower:
-        return DOWN
-    return None
 
 
 def _walk(

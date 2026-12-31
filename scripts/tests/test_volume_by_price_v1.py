@@ -215,3 +215,9 @@ def test_missing_columns_and_misaligned_factors_are_rejected() -> None:
         vbp.StockBars.from_prepared(frame.drop(columns="VolumeLots"), _ones(frame))
     with pytest.raises(ValueError, match="same rows"):
         vbp.StockBars.from_prepared(frame, _ones(frame).iloc[1:])
+
+
+def test_the_kit_and_the_earlier_studies_share_one_profile() -> None:
+    from research_core.kit import volume
+
+    assert all(getattr(vbp, name) is getattr(volume, name) for name in ("Band", "Profile", "build_profile", "BANDS", "EPS"))

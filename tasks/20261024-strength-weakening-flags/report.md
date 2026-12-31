@@ -218,4 +218,4 @@
 [完整表格附錄](appendix/index.md)列出全部13,824切片列的 CSV；展示頁保留全部1,728格的點估、兩種區間、各狀態與冷卻支持數，以及24,600列漲跌幅分層 counts。每日、冷卻、未知與不適用不混算。
 [正式36張 Parquet、對齊證據與收據](https://github.com/TaiwanCCyoyo/stock-research/tree/3cf4411fb7450c0c2d7fa100548d090e2615efbe/tasks/20261024-strength-weakening-flags/results)由 C 的 [PR #111](https://github.com/TaiwanCCyoyo/stock-research/pull/111)保存，資料欄位與取用規則見 [data-contract](data-contract.md)。報告與網站只投影這批結果，沒有再讀原始行情或重新計算研究。
 
-工作包 D 的 Git 交付仍待 owner 合併；研究卡片記 `research_complete`，不提前宣稱 `delivered`。C 與 D 正式成果合併、資料可由正式路徑取得後，才依 scratch API 登記交付、釋放本研究自己的 hold 與清理可清的暫存。PR17 的 hold／程序、PR61 前瞻紀錄與排程保持原狀。
+工作包 D 已由 [PR #113](https://github.com/TaiwanCCyoyo/stock-research/pull/113) 於 2026-11-04 合併，研究卡片登記為 `delivered`。本研究 hold 與暫存的現況見[執行紀錄](execution.md#移交與保留)。PR17 的 hold／程序、PR61 前瞻紀錄與排程保持原狀。

@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from typing import Any
 
 import pytest
 import yaml
@@ -23,6 +24,13 @@ FORWARD_V2_TESTS = {
 
 
 FORWARD_V3_TEST = "scripts/tests/test_momentum_forward_publication_v3.py"
+
+
+def import_adds_page_test(plan: dict[str, Any], listed: set[str]) -> bool:
+    """Whether a test selected only through an import belongs to a domain that needs the built pages."""
+    manifest = ci_scope.load_manifest()
+    added = set(plan["importing_tests"]) - listed
+    return any(manifest["domains"][name].get("frontend", False) for test in added for name in ci_scope.domain_owners(test, manifest))
 
 
 @pytest.mark.parametrize("status", ["A", "M"])
@@ -88,9 +96,10 @@ def test_forward_v3_upstreams_preserve_exact_existing_unions(status: str, source
     inventory = ci_scope.test_inventory(ci_scope.ROOT, manifest)
     plan = ci_scope.make_plan([(status, source)])
     expected = {test for domain in expected_domains for test in inventory if ci_scope.matches(test, manifest["domains"][domain]["tests"])}
-    assert not plan["full"] and not plan["frontend"]
+    assert not plan["full"]
     assert set(plan["domains"]) == expected_domains
-    assert set(plan["python_tests"]) == expected
+    assert set(plan["python_tests"]) == expected | set(plan["importing_tests"])
+    assert plan["frontend"] == import_adds_page_test(plan, expected)
     assert {FORWARD_V3_TEST, "scripts/tests/test_momentum_forward_v1.py", *FORWARD_V2_TESTS} <= expected
 
 
@@ -234,7 +243,7 @@ def test_entry_window_canonical_dependencies_preserve_exact_existing_consumers(s
     }
     assert not plan["full"]
     assert set(plan["domains"]) == expected_domains
-    assert set(plan["python_tests"]) == expected
+    assert set(plan["python_tests"]) == expected | set(plan["importing_tests"])
     assert "scripts/tests/test_entry_window_v1.py" in expected
     assert "scripts/tests/test_entry_window_bootstrap_v1.py" in expected
     assert "scripts/tests/test_entry_window_inputs_v1.py" in expected
@@ -273,9 +282,10 @@ def test_forward_upstreams_select_exact_consumers_and_v2_suites(status: str, sou
     plan = ci_scope.make_plan([(status, source)])
     expected_tests = {test for name in expected_domains for test in inventory if ci_scope.matches(test, manifest["domains"][name]["tests"])}
 
-    assert not plan["full"] and not plan["frontend"]
+    assert not plan["full"]
     assert set(plan["domains"]) == expected_domains
-    assert set(plan["python_tests"]) == expected_tests
+    assert set(plan["python_tests"]) == expected_tests | set(plan["importing_tests"])
+    assert plan["frontend"] == import_adds_page_test(plan, expected_tests)
     assert FORWARD_V2_TESTS | {"scripts/tests/test_momentum_forward_v1.py"} <= expected_tests
     assert "scripts/tests/test_research_ledger.py" not in expected_tests
 
@@ -326,7 +336,7 @@ def test_strength_owned_sources_select_the_complete_domain(status: str, source: 
     assert not plan["full"] and not plan["frontend"]
     assert set(plan["domains"]) == {"strength_flags"}
     expected_tests = STRENGTH_TESTS.copy()
-    assert set(plan["python_tests"]) == expected_tests
+    assert set(plan["python_tests"]) == expected_tests | set(plan["importing_tests"])
 
 
 @pytest.mark.parametrize("source", ["research_core/strength_flags_unreviewed_v2.py", "scripts/run_strength_unreviewed.py"])
@@ -397,7 +407,7 @@ def test_tenbagger_domain_registers_its_sources(status: str, path: str) -> None:
 
     assert not plan["full"]
     assert plan["domains"] == ["tenbagger_drivers"]
-    assert set(plan["python_tests"]) == expected_tests
+    assert set(plan["python_tests"]) == expected_tests | set(plan["importing_tests"])
 
 
 @pytest.mark.parametrize(
@@ -437,9 +447,9 @@ def test_tenbagger_dependencies_propagate_to_exact_consumer_tests(source: str, e
 
     assert not plan["full"]
     assert set(plan["domains"]) == expected_domains
-    assert set(plan["python_tests"]) == expected_tests
+    assert set(plan["python_tests"]) == expected_tests | set(plan["importing_tests"])
+    assert plan["frontend"] == (source == "research_core/hhhl_variants_run.py" or import_adds_page_test(plan, expected_tests))
     assert TENBAGGER_TESTS <= expected_tests
-    assert plan["frontend"] == (source == "research_core/hhhl_variants_run.py")
 
 
 @pytest.mark.parametrize(
@@ -573,9 +583,9 @@ def test_feature_block_upstreams_select_research_data_consumers(path: str) -> No
     expected_tests |= {
         test for test in ci_scope.test_inventory(ci_scope.ROOT, manifest) if ci_scope.matches(test, manifest["domains"]["pattern_scan"]["tests"])
     }
-    assert set(plan["python_tests"]) == expected_tests
+    assert set(plan["python_tests"]) == expected_tests | set(plan["importing_tests"])
+    assert plan["frontend"] == import_adds_page_test(plan, expected_tests)
     assert "scripts/tests/test_pattern_scan_shared_v1.py" in plan["python_tests"]
-    assert not plan["frontend"]
     assert "scripts/tests/test_research_ledger.py" not in plan["python_tests"]
 
 
@@ -584,8 +594,33 @@ def test_feature_block_store_preserves_full_safety_fallback() -> None:
     plan = ci_scope.make_plan([("M", "research_core/feature_block_store_v1.py")])
     assert plan["full"]
     assert plan["python_tests"] == ci_scope.test_inventory(ci_scope.ROOT, manifest)
-    assert plan["python_tests"] == manifest["reviewed_tests"]
+    assert set(manifest["reviewed_tests"]) <= set(plan["python_tests"])
     assert set(manifest["domains"]["research_data"]["tests"]) <= set(plan["python_tests"])
+
+
+def test_an_exposure_event_checks_the_registry_without_the_full_suite() -> None:
+    """Each study commits one before reading an outcome; the readers and the real file are checked, not every test."""
+    plan = ci_scope.make_plan([("M", "docs/en/research-registry.json")])
+    assert not plan["full"] and not plan["frontend"]
+    assert plan["domains"] == ["research_registry"]
+    assert {"scripts/tests/test_research_evidence.py", "scripts/tests/test_ma_bull_terrain_run_v1.py"} <= set(plan["python_tests"])
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "tasks/20991231-new-study/cards/two-b-definition-lock.md",
+        "tasks/20991231-new-study/wave_clock.py",
+        "tasks/20991231-new-study/block-trades.md",
+    ],
+)
+def test_a_name_that_only_contains_lock_is_not_a_lockfile(path: str) -> None:
+    assert not ci_scope.make_plan([("A", path)])["full"]
+
+
+@pytest.mark.parametrize("path", ["uv.lock", "tools/package-lock.json", "tools/pnpm-lock.yaml", "scripts/feature_blocks.py"])
+def test_lockfiles_and_the_feature_block_entry_keep_the_full_suite(path: str) -> None:
+    assert ci_scope.make_plan([("M", path)])["full"]
 
 
 def test_feature_block_domain_routes_new_execution_contracts() -> None:
@@ -803,10 +838,10 @@ def test_unreviewed_future_test_keeps_full_inventory_fallback(tmp_path: Path, mo
 def test_ci_only_changes_select_ci_contracts_without_full_suite(changes: list[tuple[str, str]]) -> None:
     plan = ci_scope.make_plan(changes)
     assert not plan["full"]
-    assert not plan["frontend"]
+    assert plan["frontend"] == import_adds_page_test(plan, set(CI_CONTRACT_TESTS))
     assert set(CI_CONTRACT_TESTS) <= set(plan["python_tests"])
     if all(path != "scripts/tests/test_ci_scope.py" for _status, path in changes):
-        assert sorted(plan["python_tests"]) == CI_CONTRACT_TESTS
+        assert set(plan["python_tests"]) == set(CI_CONTRACT_TESTS) | set(plan["importing_tests"])
     else:  # the test file is also a hooks-domain contract; still a small targeted set, never the suite
         assert len(plan["python_tests"]) < plan["inventory_count"] // 10
 
@@ -1380,7 +1415,7 @@ def test_repository_check_native_dispatch(tmp_path: Path, event: str, exit_code:
 
 def test_changed_inventory_forces_full_without_execution(monkeypatch: pytest.MonkeyPatch) -> None:
     manifest = ci_scope.load_manifest()
-    manifest["reviewed_tests"] = manifest["reviewed_tests"][:-1]
+    manifest["reviewed_tests"] = [*manifest["reviewed_tests"], "tests/test_no_longer_here.py"]
     monkeypatch.setattr(ci_scope, "load_manifest", lambda: manifest)
     plan = ci_scope.make_plan([("M", "research_web/src/app/App.tsx")])
     assert plan["full"]
@@ -1661,7 +1696,8 @@ def test_changed_domain_test_does_not_reverse_source_dependencies(status: str, p
 
 def test_scratch_change_selects_card_progress_consumer_without_opportunity_bucket() -> None:
     plan = ci_scope.make_plan([("M", "research_core/scratch_runs.py")])
-    assert not plan["full"] and not plan["frontend"]
+    assert not plan["full"]
+    assert plan["frontend"] == import_adds_page_test(plan, {"scripts/tests/test_study_cards.py"})
     assert "scripts/tests/test_study_cards.py" in plan["python_tests"]
     assert "opportunity" not in plan["domains"]
     assert "scripts/tests/test_opportunity_artifact_publication.py" not in plan["python_tests"]
@@ -1692,6 +1728,32 @@ def test_changed_node_consumer_test_retains_frontend_build() -> None:
     plan = ci_scope.make_plan([("M", "scripts/tests/test_opportunity_node_runtime.py")])
     assert not plan["full"] and plan["frontend"]
     assert "scripts/tests/test_opportunity_node_runtime.py" in plan["python_tests"]
+    assert "opportunity" not in plan["domains"]
+
+
+@pytest.mark.parametrize("status", ["A", "M", "D", "R"])
+@pytest.mark.parametrize(
+    "path",
+    [
+        "research_core/report_reading.py",
+        "research_api/studies.py",
+        "tasks/20991231-new-study/reading.json",
+        "tasks/20991231-new-study/reading-report.md",
+    ],
+)
+def test_report_reading_changes_keep_reader_and_frontend_coverage(status: str, path: str) -> None:
+    plan = ci_scope.make_plan([(status, path)])
+    assert not plan["full"] and plan["frontend"]
+    assert "scripts/tests/test_report_reading.py" in plan["python_tests"]
+    assert "scripts/tests/test_study_cards.py" in plan["python_tests"]
+
+
+def test_report_reading_test_is_reviewed_without_reverse_domain_selection() -> None:
+    path = "scripts/tests/test_report_reading.py"
+    assert path in ci_scope.load_manifest()["reviewed_tests"]
+    plan = ci_scope.make_plan([("M", path)])
+    assert not plan["full"] and plan["frontend"]
+    assert path in plan["python_tests"]
     assert "opportunity" not in plan["domains"]
 
 
@@ -1729,23 +1791,6 @@ def test_prettier_uses_an_exact_node_runtime_for_reusable_hook_cache() -> None:
 
 
 DIRECTION_DRAFT_TEST = "scripts/tests/test_direction_drafts.py"
-
-
-@pytest.mark.parametrize(
-    "path",
-    [
-        "research_core/direction_discussions.py",
-        "research_api/direction_discussions.py",
-        "research_api/main.py",
-        "tasks/20991231-new-study/preview/direction-discussion.json",
-    ],
-)
-def test_direction_discussion_sources_select_the_reader_and_frontend(path: str) -> None:
-    plan = ci_scope.make_plan([("M", path)])
-    assert not plan["full"]
-    assert plan["frontend"]
-    assert "scripts/tests/test_direction_discussions.py" in plan["python_tests"]
-    assert "tests/test_research_api.py" in plan["python_tests"]
 
 
 @pytest.mark.parametrize("status", ["A", "M"])

@@ -1,11 +1,14 @@
 """Select conservative CI domains from merge-base diffs and execute explicit plans."""
 
 import argparse
+import ast
 import fnmatch
 import json
 import os
 import subprocess
 import sys
+from collections.abc import Iterable
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -106,6 +109,71 @@ class ReferenceIndex:
         return sorted(path for path, text in self.texts().items() if key in text)
 
 
+IMPORT_ROOTS = ("research_core", "research_api", "scripts", "tests", "StockProject", ".claude/hooks", ".codex/hooks")
+# New studies need no manifest entry: the tests that import them are their whole validation.
+STUDY_CODE = "research_core/studies/*.py"
+
+
+@lru_cache(maxsize=None)
+def imported_names(text: str, package: str) -> frozenset[str]:
+    """Every module this source imports."""
+    names: set[str] = set()
+    for node in ast.walk(ast.parse(text)):
+        if isinstance(node, ast.Import):
+            names.update(alias.name for alias in node.names)
+        elif isinstance(node, ast.ImportFrom):
+            base = package.split(".")[: len(package.split(".")) - node.level + 1] if node.level else []
+            module = ".".join([*base, *([node.module] if node.module else [])])
+            names.update([module, *(f"{module}.{alias.name}" for alias in node.names)])
+    return frozenset(names)
+
+
+def module_name(path: str) -> str:
+    return path.removesuffix(".py").removesuffix("/__init__").replace("/", ".")
+
+
+class ImportIndex:
+    """Lazily read which files import which, to find every test that runs a changed module."""
+
+    def __init__(self, root: Path) -> None:
+        self.root = root
+        self._importers: dict[str, set[str]] | None = None
+
+    def importers(self) -> dict[str, set[str]]:
+        """Module name to the files that load it; loading a.b.c also runs a and a.b."""
+        if self._importers is None:
+            self._importers = {}
+            for folder in IMPORT_ROOTS:
+                for file in (self.root / folder).rglob("*.py"):
+                    path = file.relative_to(self.root).as_posix()
+                    package = module_name(path) if file.name == "__init__.py" else module_name(path).rpartition(".")[0]
+                    try:
+                        names = imported_names(file.read_text(encoding="utf-8"), package)
+                    except (SyntaxError, UnicodeDecodeError):
+                        continue  # the file's own checks report it
+                    for name in names:
+                        parts = name.split(".")
+                        for end in range(1, len(parts) + 1):
+                            self._importers.setdefault(".".join(parts[:end]), set()).add(path)
+        return self._importers
+
+    def reached_from(self, paths: Iterable[str]) -> set[str]:
+        """Files that load any of these, directly or through other files."""
+        importers = self.importers()
+        found: set[str] = set()
+        pending = list(paths)
+        while pending:
+            new = importers.get(module_name(pending.pop()), set()) - found
+            found |= new
+            pending.extend(new)
+        return found
+
+    def finds(self, test: str) -> bool:
+        """Whether a change to some module here, other than a test, would lead to this test."""
+        products = ("research_core.", "research_api.", "scripts.")
+        return any(test in files for name, files in self.importers().items() if name.startswith(products) and not name.startswith("scripts.tests"))
+
+
 def route_by_reference(path: str, manifest: dict[str, Any], references: ReferenceIndex) -> tuple[list[str], set[str], bool] | None:
     """Route an unmapped task/docs record to the tests and owned code that mention it.
 
@@ -139,12 +207,16 @@ def make_plan(changes: list[tuple[str, str]], *, root: Path = ROOT, force_full: 
     reasons: list[str] = []
     full = force_full
     frontend = force_full
-    if set(inventory) != set(manifest["reviewed_tests"]):
+    imports = ImportIndex(root)
+    unlisted = set(inventory) - set(manifest["reviewed_tests"])
+    # A test that imports the code it checks is found through that import; only one nothing would find needs listing.
+    if set(manifest["reviewed_tests"]) - set(inventory) or any(not imports.finds(test) for test in unlisted):
         full = True
         reasons.append("Test inventory differs from reviewed domain manifest; full safety fallback")
     if force_full:
         reasons.append("Explicit full validation (manual request or initial history)")
     references = ReferenceIndex(root)
+    modules: set[str] = set()
     for status, raw_path in changes:
         path = raw_path.replace("\\", "/")
         if is_web_report_path(path):
@@ -177,11 +249,14 @@ def make_plan(changes: list[tuple[str, str]], *, root: Path = ROOT, force_full: 
                 continue
             owners, referencing_tests, needs_frontend = routed
             changed_tests.update(referencing_tests)
+            modules.update(reader for reader in references.referencing(str(reference_key(path))) if matches(reader, [STUDY_CODE]))
             frontend = frontend or needs_frontend
             reasons.append(f"{status} {path}: unmapped record; {len(referencing_tests)} referencing test file(s)")
         if not owners:
             full = True
             reasons.append(f"{status} {path}: no reviewed impact mapping; full validation")
+        if path.endswith(".py"):
+            modules.add(path)
         for name in owners:
             selected_domains.add(name)
             reasons.append(f"{status} {path}: {name} and declared downstream consumers")
@@ -195,13 +270,23 @@ def make_plan(changes: list[tuple[str, str]], *, root: Path = ROOT, force_full: 
             changed_tests.update(importers)
             pending.extend(importers)
             reasons.append(f"{test}: {len(importers)} more test file(s) that import it")
+    for path in sorted(modules):
+        if matches(path, [STUDY_CODE]) and not imports.reached_from([path]) & set(inventory):
+            full = True
+            reasons.append(f"{path}: study code that no test imports; full validation")
+    importing_tests = imports.reached_from(modules) & set(inventory) if modules and not full else set()
+    if importing_tests:
+        reasons.append(f"{len(modules)} changed module(s): {len(importing_tests)} test file(s) import them, directly or through other code")
     frontend = frontend or any(manifest["domains"][name].get("frontend", False) for test in changed_tests for name in domain_owners(test, manifest))
     if not changes and not force_full:
         selected_domains.add("hooks")
         reasons.append("Empty diff: repository and selector contracts remain checked")
     selected_domains = consumer_closure(selected_domains, manifest)
     patterns = [pattern for name in selected_domains for pattern in manifest["domains"][name]["tests"]]
-    selected = inventory if full else [path for path in inventory if matches(path, patterns) or path in changed_tests]
+    listed = {path for path in inventory if matches(path, patterns) or path in changed_tests}
+    # A test that only an import brought in still needs what its own domain builds first.
+    frontend = frontend or any(manifest["domains"][name].get("frontend", False) for test in importing_tests - listed for name in domain_owners(test, manifest))
+    selected = inventory if full else sorted(listed | importing_tests)
     frontend = full or frontend or any(manifest["domains"][name].get("frontend", False) for name in selected_domains)
     if not selected and not frontend:
         full = True
@@ -215,6 +300,7 @@ def make_plan(changes: list[tuple[str, str]], *, root: Path = ROOT, force_full: 
         "full": full,
         "frontend": frontend,
         "python_tests": selected,
+        "importing_tests": sorted(importing_tests),
         "domains": sorted(selected_domains),
         "reasons": reasons,
         "inventory_count": len(inventory),

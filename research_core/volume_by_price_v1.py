@@ -27,6 +27,9 @@ inputs available by t, or shown equal to such a daily rebuild up to one positive
 A table read at a later as-of can rescale or blank earlier rows after a later corporate action
 (see `docs/en/research-derived-data.md`, the timing note under pattern-state). Checking that is the
 caller's data entry, not this module's. No reader, no event selection and no future return lives here.
+
+The profile itself (`Profile`, `Band`, `build_profile`) lives in `research_core.kit.volume`, moved there unchanged; the
+earlier studies keep importing it from here.
 """
 
 from __future__ import annotations
@@ -37,92 +40,15 @@ import numpy as np
 import pandas as pd
 from numpy.typing import NDArray
 
+from research_core.kit.volume import BANDS, EPS, Band, Profile, build_profile
+
+__all__ = ["BANDS", "COLUMNS", "DEFINITION_ID", "EPS", "WINDOW", "Band", "Profile", "StockBars", "bands_at", "build_profile", "lines_at"]
+
 DEFINITION_ID = "volume-by-price.v1"
 WINDOW = 120
-BANDS = 20
-EPS = 1e-9
 COLUMNS = ("High", "Low", "Close", "VolumeLots", "Quality")
 
 _Floats = NDArray[np.float64]
-
-
-@dataclass(frozen=True)
-class Band:
-    """One selected band: its edges, the adjusted lots traded in it and their share of the window.
-
-    For the band below a price the near edge is `high` and the far edge `low`; for the band above
-    it the near edge is `low` and the far edge `high`.
-    """
-
-    low: float
-    high: float
-    volume: float
-    share: float
-
-    @property
-    def width(self) -> float:
-        return self.high - self.low
-
-
-@dataclass(frozen=True, eq=False)
-class Profile:
-    """`volume[i]` was traded between `edges[i]` and `edges[i + 1]`."""
-
-    edges: _Floats
-    volume: _Floats
-
-    def _heaviest(self, allowed: NDArray[np.bool_]) -> Band | None:
-        volume = np.where(allowed, self.volume, 0.0)
-        if volume.max() <= 0:
-            return None
-        band = int(np.flatnonzero(volume >= volume.max() * (1 - EPS))[0])  # ties: the lower band
-        traded = float(self.volume[band])
-        return Band(float(self.edges[band]), float(self.edges[band + 1]), traded, traded / float(self.volume.sum()))
-
-    def heaviest(self) -> tuple[float, float]:
-        """Low and high edge of the heaviest band."""
-        band = self._heaviest(np.ones(len(self.volume), dtype=bool))
-        if band is None:
-            raise ValueError("a profile needs traded volume")
-        return band.low, band.high
-
-    def band_below(self, price: float) -> Band | None:
-        """Heaviest band lying wholly at or below `price`; None when there is none."""
-        return self._heaviest(self.edges[1:] <= price * (1 + EPS))
-
-    def band_above(self, price: float) -> Band | None:
-        """Heaviest band lying wholly at or above `price`; None when there is none."""
-        return self._heaviest(self.edges[:-1] >= price * (1 - EPS))
-
-    def support(self, price: float) -> float | None:
-        """Far (low) edge of `band_below(price)`; None when there is no such band."""
-        band = self.band_below(price)
-        return None if band is None else band.low
-
-    def resistance(self, price: float) -> float | None:
-        """Far (high) edge of `band_above(price)`; None when there is no such band."""
-        band = self.band_above(price)
-        return None if band is None else band.high
-
-
-def build_profile(high: _Floats, low: _Floats, shares: _Floats, bands: int = BANDS) -> Profile | None:
-    """Split one window's Low-High range into equal bands. None when it is flat, untraded or incomplete."""
-    if not (np.isfinite(high).all() and np.isfinite(low).all() and np.isfinite(shares).all()):
-        return None
-    if not len(high) or (shares < 0).any() or (high < low).any() or shares.sum() <= 0:
-        return None
-    bottom, top = float(low.min()), float(high.max())
-    if top <= bottom:
-        return None
-    edges = np.linspace(bottom, top, bands + 1)
-    overlap = np.clip(np.minimum(high[:, None], edges[1:]) - np.maximum(low[:, None], edges[:-1]), 0.0, None)
-    one_price = high <= low
-    share = overlap / np.where(one_price, 1.0, high - low)[:, None]
-    if one_price.any():
-        rows = np.flatnonzero(one_price)
-        share[rows] = 0.0
-        share[rows, np.clip(np.searchsorted(edges, low[rows], side="right") - 1, 0, bands - 1)] = 1.0
-    return Profile(edges, shares @ share)
 
 
 @dataclass(frozen=True, eq=False)
