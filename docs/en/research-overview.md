@@ -3,7 +3,8 @@
 [`tasks/research-overview.json`](../../tasks/research-overview.json) 收了每一題研究的白話問題、一句答案、
 結果、和同期 0050 比，以及不能怎麼解讀。網站首頁和對話裡的分身讀同一份，不另外寫。
 
-被問到「以前測過什麼」「某個方法有沒有用」時，先讀這一份，再打開 `tasks/<id>/` 看細節。
+被問到「以前測過什麼」「某個方法有沒有用」時，先跑 `uv run python -m scripts.list_studies`
+（每題一行；後面加方法或任務名稱就列出完整一段），再打開 `tasks/<id>/` 看細節。
 
 ## 做完一題時補一筆
 

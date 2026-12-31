@@ -6,15 +6,15 @@
 
 ## 從哪裡開始
 
-| 想做的事                             | 看這裡                                                                                                                       |
-| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
-| 以前測過什麼、每題的一句答案         | [`tasks/research-overview.json`](tasks/research-overview.json)（[欄位說明](docs/en/research-overview.md)），網站讀的是同一份 |
-| 現在在做哪一題                       | [研究總覽](docs/en/research-program.md)第一節                                                                                |
-| 知道接下來的順序                     | [路線圖](docs/en/research-roadmap.md)                                                                                        |
-| 在電腦上看過去的研究、K 線和逐筆買賣 | 雙擊 `scripts\research\open_research_dashboard.cmd`，會開 `http://127.0.0.1:8503/`                                           |
-| 開一題新研究                         | [方向稿怎麼寫、兩種走法怎麼選](docs/en/direction-drafts.md#two-routes)                                                       |
-| 改程式、送 PR                        | [`AGENTS.md`](AGENTS.md)（所有分身的共同規則）和 [Git 流程](docs/en/git-workflow.md)                                         |
-| 用到行情或衍生資料                   | [分身操作說明](docs/en/stock-agent-operations.md)、[衍生資料](docs/en/research-derived-data.md)                              |
+| 想做的事                             | 看這裡                                                                                          |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------- |
+| 以前測過什麼、每題的一句答案         | `uv run python -m scripts.list_studies`，和網站讀[同一份檔](docs/en/research-overview.md)       |
+| 現在在做哪一題                       | [研究總覽](docs/en/research-program.md)第一節                                                   |
+| 知道接下來的順序                     | [路線圖](docs/en/research-roadmap.md)                                                           |
+| 在電腦上看過去的研究、K 線和逐筆買賣 | 雙擊 `scripts\research\open_research_dashboard.cmd`，會開 `http://127.0.0.1:8503/`              |
+| 開一題新研究                         | [方向稿怎麼寫、兩種走法怎麼選](docs/en/direction-drafts.md#two-routes)                          |
+| 改程式、送 PR                        | [`AGENTS.md`](AGENTS.md)（所有分身的共同規則）和 [Git 流程](docs/en/git-workflow.md)            |
+| 用到行情或衍生資料                   | [分身操作說明](docs/en/stock-agent-operations.md)、[衍生資料](docs/en/research-derived-data.md) |
 
 ## 一題研究怎麼走
 
