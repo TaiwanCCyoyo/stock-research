@@ -169,9 +169,7 @@ def test_the_three_answers_in_the_agreed_words() -> None:
     assert good["headline"]["answer"] == "worth_confirming" and good["headline"]["reasons"] == []
     assert good["beside_fund"]["mean"] == pytest.approx(2.0) and good["same_month"]["gap"] == pytest.approx(2.0)
     assert "比同期 0050 多 2.00 個百分點" in good["headline"]["text"] and "還不能照著買" in good["headline"]["text"]
-    assert "多數單子是賠的" not in good["headline"]["text"]
-    down = told(many(2.0, 0.0, shift=-8.0))  # 0050 fell more: ahead of it, and most purchases still lost money
-    assert down["headline"]["answer"] == "worth_confirming" and down["headline"]["text"].endswith("多數單子是賠的，靠少數大漲拉高。")
+    assert good["headline"]["text"].endswith("還不能照著買。")
     bad = told(many(-0.65, 0.0))["headline"]
     assert bad["answer"] == "short_of_useful" and "平均每筆比同期 0050 差 −0.65 個百分點" in bad["text"] and "不是沒用" not in bad["text"]
     small = told(many(0.5, 0.0, noise=0.005))["headline"]
@@ -180,6 +178,23 @@ def test_the_three_answers_in_the_agreed_words() -> None:
     assert (worse["answer"], worse["reasons"]) == ("cannot_tell", ["同一個月裡沒有比較好"])
     wide = told(many(0.9, 0.0, noise=0.3))["headline"]
     assert wide["answer"] == "cannot_tell" and wide["reasons"] == ["範圍太寬", "估計不到 1 點"] and "範圍太寬／估計不到 1 點" in wide["text"]
+
+
+def test_ahead_of_a_falling_fund_is_not_called_a_gain() -> None:
+    down = told(many(2.0, 0.0, shift=-8.0))
+    assert down["headline"]["answer"] == "worth_confirming" and down["groups"]["squeezed"]["net_mean"] == pytest.approx(-6.0)
+    assert down["headline"]["text"].endswith("多數單子虧損，平均仍虧損，只是比 0050 少跌。")
+    same = many(2.0, 0.0, shift=-8.0, noise=0.0)  # every squeezed purchase loses the same 6 percent: no large gain anywhere
+    all_lose = told(same)
+    assert all_lose["groups"]["squeezed"]["losing_share"] == 100 and all_lose["headline"]["answer"] == "worth_confirming"
+    assert all_lose["headline"]["text"].endswith("多數單子虧損，平均仍虧損，只是比 0050 少跌。")
+    skewed = many(2.0, 0.0, noise=0.0)
+    row = skewed.index.to_numpy() % 6
+    skewed["net"] += np.where(row == 0, 0.25, -0.05)  # five of six lose, the average stays
+    skewed["excess"] = skewed["net"] - skewed["bench"]
+    mixed = told(skewed)
+    assert mixed["groups"]["squeezed"]["net_mean"] > 0 > mixed["groups"]["squeezed"]["net_median"]
+    assert mixed["headline"]["answer"] == "worth_confirming" and mixed["headline"]["text"].endswith("多數單子虧損，但平均為正。")
 
 
 def test_too_few_to_compare_inside_a_month_is_said() -> None:

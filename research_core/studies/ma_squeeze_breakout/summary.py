@@ -157,7 +157,7 @@ def headline(answer: str, reasons: tuple[str, ...], group: Mapping[str, Any], be
             f"均線糾結後轉成多頭排列，隔天買，過去平均每筆淨報酬 {_signed(group['net_mean'])}%，比同期 0050 多 {_plain(beside.mean)} 個百分點{spread}，"
             f"比同月其他多頭排列多 {_plain(month.gap)}；{middle}。這是看過的歷史，值得等新資料確認，還不能照著買。"
         )
-        return text + ("多數單子是賠的，靠少數大漲拉高。" if group["net_median"] < 0 else "")
+        return text + _still_losing(group["net_mean"], group["net_median"])
     if answer == compare.SHORT_OF_USEFUL:
         assert beside.low is not None
         inside = "同月沒有其他多頭排列可以比" if month.gap is None else f"比同月其他多頭排列差 {_signed(month.gap)}"
@@ -169,6 +169,13 @@ def headline(answer: str, reasons: tuple[str, ...], group: Mapping[str, Any], be
         )
     why = "／".join(REASONS[name] for name in reasons)
     return f"均線糾結後轉成多頭排列，照著買有沒有贏分不出來：平均每筆比同期 0050 差 {_signed(beside.mean)} 個百分點{spread}，{why}；{middle}。"
+
+
+def _still_losing(mean: float, median: float) -> str:
+    """Ahead of 0050 is not a gain: say so when the average or most purchases lost. What a few gains add is P3's to tell."""
+    if mean < 0:  # and 0050 fell more, or the group would not be ahead of it
+        return f"{'多數單子虧損，' if median < 0 else ''}平均仍虧損，只是比 0050 少跌。"
+    return "多數單子虧損，但平均為正。" if median < 0 < mean else ""
 
 
 def _signed(value: float | None) -> str:
