@@ -2,9 +2,7 @@
 
 from __future__ import annotations
 
-import json
 import math
-from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -12,10 +10,8 @@ import pandas as pd
 import pytest
 
 from research_core import core_stop_trades_v1 as earlier
-from research_core import study_steps_v1 as steps
-from research_core.core_stop_study_v1 import STUDY
 from research_core.kit import market, trades
-from scripts import check_kit_core_stop as check
+from scripts import check_kit_trades as check
 
 N, T0 = 400, 80
 DAYS = pd.bdate_range("2016-01-04", periods=N)
@@ -142,48 +138,20 @@ def test_the_first_answer_by_hand() -> None:
     assert nothing["compared"] == 0 and nothing["minus_fund_mean"] is None
 
 
-@pytest.fixture
-def published(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Path, pd.DataFrame]:
-    """An invented finished run of the study: its trades folder, and its table."""
-    stocks = {code: frame(100 * np.exp(np.cumsum(np.random.default_rng(int(code)).normal(0.001, 0.02, N))), gone=(T0 + 200,)) for code in ("1101", "1102")}
-    stocks[market.FUND] = frame(50.0)
-    fund = earlier.fund_opens(stocks[market.FUND])
-    bought = {code: earlier.stock_prices(code, stocks[code], fund) for code in ("1101", "1102")}
-    saved = pd.DataFrame([{"code": code, "t0": t0, "rules": "main", **earlier.evaluate(p, t0)} for code, p in bought.items() for t0 in (T0, T0 + 30)])
-    complete = saved.loc[saved["status"].eq("complete")]
-    assert len(complete) >= 1
-    told = {"n": len(complete), "mean": 100 * (complete["hold"].mean() - 1), "mean_minus_fund": 100 * (complete["hold"] - complete["fund"]).mean()}
-    about = steps.about(STUDY, run_id="invented", generation="invented")
-    results = tmp_path / "results"
-    results.mkdir()
-    (results / "summary.json").write_text(json.dumps({**about, "groups": {"hold": {"same_events_as_fund": told}}}), encoding="utf-8")
-    (results / "known.json").write_text(json.dumps({**about, "events": 4, "stocks": 2}), encoding="utf-8")
-    monkeypatch.setattr(check, "RESULTS", results)
+def test_the_real_price_check_counts_rows_and_names_what_differs(monkeypatch: pytest.MonkeyPatch) -> None:
+    stocks = {market.FUND: frame(50.0, gone=(SALE,)), "1101": frame(path({T0 + 160: 300.0})), "1102": frame(gone=range(T0 + 3, N)), "1103": frame()}
+    stocks["1104"] = frame(one_price=range(T0 + 1, T0 + 6))
     monkeypatch.setattr(check, "assert_producer_idle", lambda: None)
     monkeypatch.setattr(market, "calendar", lambda: DAYS)
     monkeypatch.setattr(market, "read_stock", lambda code, generation, days: (stocks[code], {}))
-    return tmp_path, saved
+    monkeypatch.setattr(earlier, "sample_days", lambda days: (T0, N - 1 - 252 - 20))
+    codes = ["1101", "1102", "1103", "1104"]
+    found = check.compare("invented", codes, 1)
+    assert found["equal"] and not any(found["differ"].values()) and found["first_differences"] == []
+    assert min(found["rows"].values()) >= 1 and found["states_never_met"] == []  # a finished purchase without 0050 included
+    assert check.compare("invented", ["1103"], 1)["states_never_met"] == ["no_buy", "jump", "unsettled"]
 
-
-def folder(root: Path, table: pd.DataFrame, **changed: str) -> Path:
-    out = root / f"trades-{len(list(root.iterdir()))}"
-    steps.start_step(out, steps.LABELS, {**steps.about(STUDY, run_id="invented", generation="invented"), **changed}, commit="0" * 40)
-    steps.finish_step(out, {"trades": (table, ("rules", "code", "t0"))})
-    return out
-
-
-def test_the_check_on_saved_trades_passes_when_equal_and_names_what_differs(published: tuple[Path, pd.DataFrame]) -> None:
-    root, saved = published
-    assert check.compare(folder(root, saved), 1)["equal"]
-    found = check.compare(folder(root, saved.assign(exit=saved["exit"] + (saved.index == 1))), 1)
-    assert not found["equal"] and found["rows_that_differ"] == {"keys": 0, "status": 0, "entry": 0, "exit": 1, "net": 0, "fund": 0}
-
-
-def test_the_check_takes_only_the_whole_published_run(published: tuple[Path, pd.DataFrame]) -> None:
-    root, saved = published
-    with pytest.raises(SystemExit, match="published events"):
-        check.compare(folder(root, saved.iloc[:3]), 1)
-    with pytest.raises(SystemExit, match="generation"):
-        check.compare(folder(root, saved, generation="newer"), 1)
-    with pytest.raises(SystemExit, match="run_id"):
-        check.compare(folder(root, saved, run_id="another"), 1)
+    monkeypatch.setattr(trades, "EXIT_WAIT", 0)  # a sale is then never found
+    found = check.compare("invented", codes, 1)
+    assert not found["equal"] and found["differ"]["exit"] >= 1 and found["differ"]["entry"] == 0
+    assert found["first_differences"][0] == f"1103 {str(DAYS[T0])[:10]} status"  # where, never how much
