@@ -9,7 +9,7 @@ limit; its volume rises with large moves, and thinly traded stocks also bounce a
 stock has a trend, so nothing that is found there is an edge. In the trend worlds each stock drifts up, down or not at all for about
 four months at a time, which is what the rule needs.
 
-A trade counts as (its net return minus the fund's over the same days) / the risk taken at the signal: 1 is one planned loss.
+A trade counts as (its net return minus the fund's net return over the same days) / the risk taken at the signal: 1 is one planned loss.
 The range is the shared one of `research_core/kit/compare.py`: the year of the signal is the only independent piece, 99%.
 These are planning numbers. They say nothing about real stocks.
 
@@ -31,6 +31,7 @@ FUND_VOL, BETA, OWN_VOL = 0.18, 1.1, 0.42
 SHARED = {"smaller shared drift": (0.08, 0.15), "larger shared drift": (0.12, 0.25)}  # as in 20261228-ma-squeeze-breakout
 LIMIT = 0.10
 COST = 1 - (1 - 0.001) * (1 - 0.001425 - 0.003) / ((1 + 0.001) * (1 + 0.001425))  # as in the kit: fees, tax, slippage
+FUND_COST = 1 - (1 - 0.001) * (1 - 0.001425 - 0.001) / ((1 + 0.001) * (1 + 0.001425))  # the same for the fund, whose tax is lower
 T_99 = 2.947  # Student t, 15 degrees of freedom
 MIN_RISK = 0.05
 USEFUL = 0.1  # per unit of risk: about 1.5 points a trade at the usual stop distance
@@ -194,7 +195,7 @@ def play(past: Market, found: Signals, speed: Speed, bar: Ints, stock: Ints, ris
             end[active[out]] = day[out] + 1
             active = active[~out]
     net = past.open[end, stock] / past.open[start, stock] * (1 - COST) - 1
-    fund = past.fund_open[end] / past.fund_open[start] - 1
+    fund = past.fund_open[end] / past.fund_open[start] * (1 - FUND_COST) - 1
     return Trades(stock, start // SESSIONS, start, end, net / risk, (net - fund) / risk, risk)
 
 
