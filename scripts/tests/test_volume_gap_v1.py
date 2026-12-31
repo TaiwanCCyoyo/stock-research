@@ -13,10 +13,10 @@ import pandas as pd
 import pytest
 
 from research_core import study_steps_v1 as steps
+from research_core.kit.volume import build_profile
 from research_core.studies.volume_gap import charts, counts, rules
 from research_core.studies.volume_gap import gap as gaps
 from research_core.studies.volume_gap.counts import STUDY
-from research_core.volume_by_price_v1 import build_profile
 
 REPO = Path(__file__).resolve().parents[2]
 N = 1300

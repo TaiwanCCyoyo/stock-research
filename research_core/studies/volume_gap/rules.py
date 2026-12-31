@@ -2,7 +2,7 @@
 
 A day counts when its close is the first below the lower edge of a heavy volume zone and the very next heavy zone still lies
 further down. The zones come from the 750 sessions before the day: each day's shares are spread over its low-high range on
-40 equal bands (`volume_by_price_v1.build_profile`), bands above 1.2 times the average that touch form a zone, one weaker
+40 equal bands (`kit.volume.build_profile`), bands above 1.2 times the average that touch form a zone, one weaker
 band inside is allowed, and a zone holds at least 15% of all shares.
 
 The only thing read after a day is whether the next 250 sessions can be followed at all (`path`): usable closes, no change
@@ -20,7 +20,7 @@ import pandas as pd
 from numpy.typing import NDArray
 
 from research_core.kit import market
-from research_core.volume_by_price_v1 import Profile, build_profile
+from research_core.kit.volume import Profile, build_profile
 
 DEFINITION_ID = "volume-gap-target.v1"
 WINDOW, BANDS = 750, 40

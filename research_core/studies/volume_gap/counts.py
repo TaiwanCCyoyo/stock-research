@@ -40,7 +40,7 @@ STUDY = Study(
         *(f"{_FOLDER}/{name}.py" for name in ("rules", "gap", "counts")),
         "research_core/kit/market.py",
         "research_core/kit/compare.py",
-        "research_core/volume_by_price_v1.py",
+        "research_core/kit/volume.py",
         "research_core/study_counting_v1.py",
         f"tasks/{TASK_ID}/run.py",
     ),
