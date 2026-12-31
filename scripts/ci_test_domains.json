@@ -857,9 +857,10 @@
             "paths": [
                 "tasks/research-overview.json",
                 "research_core/research_overview.py",
-                "research_api/research_overview.py"
+                "research_api/research_overview.py",
+                "scripts/list_studies.py"
             ],
-            "tests": ["scripts/tests/test_research_overview.py"],
+            "tests": ["scripts/tests/test_research_overview.py", "scripts/tests/test_list_studies.py"],
             "frontend": true
         },
         "direction_drafts": {
