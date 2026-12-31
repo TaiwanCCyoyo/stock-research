@@ -8,6 +8,7 @@ import sqlite3
 import subprocess
 import sys
 import time
+from collections.abc import Callable
 from pathlib import Path
 from typing import cast
 
@@ -172,6 +173,185 @@ def test_failed_update_leaves_current_untouched_and_retention_keeps_two(environm
         assert maintained_adjusted_daily._try_os_lock(probe), "a failed update releases the writer lock"
     frame, record = maintained_adjusted_daily.read_adjusted_daily("raw")
     assert record["generation"] == generations[2] and len(frame) == 6
+
+
+def _in_use(winerror: int | None = 5) -> PermissionError:
+    """What Windows raises for a rename while another process holds the file; elsewhere `winerror` is set by hand."""
+    error = PermissionError(13, "Access is denied")
+    if winerror is not None:
+        error.winerror = winerror  # type: ignore[attr-defined,unused-ignore]
+    return error
+
+
+def _publication_log(caplog: pytest.LogCaptureFixture) -> list[tuple[str, str]]:
+    return [(record.levelname, record.getMessage()) for record in caplog.records if " attempt " in record.getMessage()]
+
+
+@pytest.mark.parametrize("winerror", [5, 32, 33])
+@pytest.mark.parametrize("step", ["publish generation", "switch current.json"])
+def test_a_briefly_held_file_is_retried_under_the_writer_lock(
+    environment: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture, step: str, winerror: int
+) -> None:
+    producer, shared = environment
+    family = shared / "derived" / maintained_adjusted_daily.FAMILY
+    first = maintained_adjusted_daily.update(producer_root=producer)["generation"]
+    monkeypatch.setattr(maintained_adjusted_daily, "datetime", _Later(1))
+    failures = [_in_use(winerror)]
+    waits: list[float] = []
+    publish, replace = maintained_adjusted_daily.publish_noreplace, os.replace
+
+    def held_publish(source: Path, destination: Path) -> None:
+        if step == "publish generation" and failures:
+            raise failures.pop()
+        publish(source, destination)
+
+    def held_replace(source: Path, destination: Path) -> None:
+        if step == "switch current.json" and Path(destination).name == "current.json" and failures:
+            raise failures.pop()
+        replace(source, destination)
+
+    def wait(seconds: float) -> None:
+        waits.append(seconds)
+        assert read_json(family / "current.json")["generation"] == first, "readers keep the old generation while waiting"
+        with (family / ".writer.lock").open("a+b") as probe:
+            assert not maintained_adjusted_daily._try_os_lock(probe), "no second writer can start while waiting"
+
+    monkeypatch.setattr(maintained_adjusted_daily, "publish_noreplace", held_publish)
+    monkeypatch.setattr(maintained_adjusted_daily.os, "replace", held_replace)
+    monkeypatch.setattr(maintained_adjusted_daily, "_sleep", wait)
+    with caplog.at_level("INFO"):
+        second = maintained_adjusted_daily.update(producer_root=producer)["generation"]
+
+    assert waits == [2.0] and second != first
+    assert read_json(family / "current.json")["generation"] == second
+    assert maintained_adjusted_daily.read_adjusted_daily("raw")[1]["generation"] == second
+    assert sorted(path.name for path in (family / "generations").iterdir()) == sorted([first, second])
+    lines = _publication_log(caplog)
+    assert [level for level, _ in lines] == ["WARNING", "INFO"]
+    assert all(message.startswith(step) for _, message in lines)
+    assert "attempt 1/7, trying again in 2s" in lines[0][1] and "succeeded on attempt 2/7" in lines[1][1]
+
+
+@pytest.mark.parametrize("step", ["publish generation", "switch current.json"])
+def test_a_file_that_stays_in_use_fails_after_a_bounded_wait(
+    environment: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture, step: str
+) -> None:
+    producer, shared = environment
+    family = shared / "derived" / maintained_adjusted_daily.FAMILY
+    first = maintained_adjusted_daily.update(producer_root=producer)["generation"]
+    pointer = (family / "current.json").read_bytes()
+    monkeypatch.setattr(maintained_adjusted_daily, "datetime", _Later(1))
+    attempts: list[Path] = []
+    waits: list[float] = []
+    replace = os.replace
+
+    def held_publish(source: Path, destination: Path) -> None:
+        attempts.append(destination)
+        raise _in_use()
+
+    def held_replace(source: Path, destination: Path) -> None:
+        if Path(destination).name != "current.json":
+            return replace(source, destination)
+        attempts.append(destination)
+        raise _in_use()
+
+    if step == "publish generation":
+        monkeypatch.setattr(maintained_adjusted_daily, "publish_noreplace", held_publish)
+    else:
+        monkeypatch.setattr(maintained_adjusted_daily.os, "replace", held_replace)
+    monkeypatch.setattr(maintained_adjusted_daily, "_sleep", waits.append)
+    with caplog.at_level("INFO"), pytest.raises(PermissionError):
+        maintained_adjusted_daily.update(producer_root=producer)
+
+    assert len(attempts) == 7 and waits == list(maintained_adjusted_daily.FILE_IN_USE_DELAYS_SECONDS)
+    assert sum(waits) < 240
+    lines = _publication_log(caplog)
+    assert [level for level, _ in lines] == ["WARNING"] * 6 + ["ERROR"], "one line per attempt"
+    assert (family / "current.json").read_bytes() == pointer
+    assert maintained_adjusted_daily.read_adjusted_daily("raw")[1]["generation"] == first
+    assert not [path for path in (family / "generations").iterdir() if path.name.startswith(".staging-")]
+    with (family / ".writer.lock").open("a+b") as probe:
+        assert maintained_adjusted_daily._try_os_lock(probe), "a failed update releases the writer lock"
+
+
+@pytest.mark.parametrize("appears", ["before the first attempt", "during the wait"])
+def test_an_existing_generation_is_never_replaced_by_a_retry(environment: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch, appears: str) -> None:
+    producer, shared = environment
+    family = shared / "derived" / maintained_adjusted_daily.FAMILY
+    maintained_adjusted_daily.update(producer_root=producer)
+    pointer = (family / "current.json").read_bytes()
+    monkeypatch.setattr(maintained_adjusted_daily, "datetime", _Later(1))
+    publish = maintained_adjusted_daily.publish_noreplace
+    targets: list[Path] = []
+    waits: list[float] = []
+
+    def occupy(destination: Path) -> None:
+        destination.mkdir()
+        (destination / "foreign.bin").write_bytes(b"foreign")
+
+    def attempt(source: Path, destination: Path) -> None:
+        targets.append(destination)
+        if len(targets) == 1:
+            if appears == "during the wait":
+                raise _in_use()
+            occupy(destination)
+        publish(source, destination)  # the real no-replace rename decides
+
+    def wait(seconds: float) -> None:
+        waits.append(seconds)
+        occupy(targets[0])
+
+    monkeypatch.setattr(maintained_adjusted_daily, "publish_noreplace", attempt)
+    monkeypatch.setattr(maintained_adjusted_daily, "_sleep", wait)
+    with pytest.raises(FileExistsError):
+        maintained_adjusted_daily.update(producer_root=producer)
+
+    assert waits == ([] if appears == "before the first attempt" else [2.0]), "an existing target is not waited for"
+    assert [path.name for path in targets[0].iterdir()] == ["foreign.bin"]
+    assert (targets[0] / "foreign.bin").read_bytes() == b"foreign"
+    assert (family / "current.json").read_bytes() == pointer
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows refuses to rename what another handle holds open")
+@pytest.mark.parametrize("held", ["a file in the staging directory", "current.json"])
+def test_windows_really_refuses_and_then_accepts_the_rename(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, held: str) -> None:
+    action: Callable[[Path, Path], None]
+    if held == "current.json":
+        source, destination = tmp_path / ".current-1.json", tmp_path / "current.json"
+        source.write_bytes(b"new")
+        destination.write_bytes(b"old")
+        action, watched, result = os.replace, destination, destination
+    else:
+        source, destination = tmp_path / ".staging-g", tmp_path / "g"
+        source.mkdir()
+        (source / "part.parquet").write_bytes(b"new")
+        action, watched, result = maintained_adjusted_daily.publish_noreplace, source / "part.parquet", destination / "part.parquet"
+    waits: list[float] = []
+    with watched.open("rb") as reader:
+
+        def wait(seconds: float) -> None:
+            waits.append(seconds)
+            reader.close()
+
+        monkeypatch.setattr(maintained_adjusted_daily, "_sleep", wait)
+        maintained_adjusted_daily._retry_while_in_use(held, action, source, destination)
+
+    assert waits == [2.0] and result.read_bytes() == b"new" and not source.exists()
+
+
+def test_a_permission_error_that_is_not_a_held_file_is_not_retried(environment: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch) -> None:
+    producer, _ = environment
+
+    def refused(source: Path, destination: Path) -> None:
+        raise _in_use(winerror=None)
+
+    def no_wait(seconds: float) -> None:
+        pytest.fail("must not wait")
+
+    monkeypatch.setattr(maintained_adjusted_daily, "publish_noreplace", refused)
+    monkeypatch.setattr(maintained_adjusted_daily, "_sleep", no_wait)
+    with pytest.raises(PermissionError):
+        maintained_adjusted_daily.update(producer_root=producer)
 
 
 def test_a_prune_failure_does_not_fail_a_published_update(environment: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch) -> None:
