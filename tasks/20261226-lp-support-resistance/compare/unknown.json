@@ -1,0 +1,116 @@
+{
+  "task": "20261226-lp-support-resistance",
+  "definition": "lp-support.v1/unknown",
+  "run_id": "lp-20261227-2",
+  "generation": "2026-12-24-20261225T123048Z",
+  "cutoff": "2026-10-12",
+  "commit": "76e190070d6aebbb08b804a8930addd5931710a1",
+  "shared_data": {
+    "family": "adjusted-daily-v1",
+    "generation": "2026-12-24-20261225T123048Z",
+    "asof": "2026-12-24",
+    "basis": "reference_factor_adjusted",
+    "file": "D:\\StockData\\stock-research\\derived\\adjusted-daily-v1\\generations\\2026-12-24-20261225T123048Z\\reference_factor_adjusted\\manifest.json",
+    "sha256": "4333405053d4a269428416bad702017ae98c4404ca09ddcdfe1580f8eb36a588",
+    "status_sha256": "1e6be84b6d44e19d50689c3b36f3b34d54d698c8804e5931c70f799859f3020c",
+    "as_of": "2026-10-12",
+    "as_of_method": "price_basis.prepare_prices at as_of from the generation's raw quotes and actions snapshot",
+    "definition": "price-basis.v2",
+    "actions_sha256": "e79109c5cfbf1b92c3c6b54015f5fa6a0f44259c72bcb521598a3e44bed96758",
+    "calendar": {
+      "source": "caller",
+      "sessions": 4110,
+      "first": "2010-01-04",
+      "last": "2026-10-12",
+      "sha256": "be807040b3299ca60b5fd128122c6b71a0606aec0ba941699ffad2e4d37672c0"
+    },
+    "codes": 1
+  },
+  "stocks": 1784,
+  "stocks_this_time": 1784,
+  "workers": 4,
+  "wall_seconds": 635.3,
+  "planned": [
+    {
+      "comparison": "price",
+      "side": "all",
+      "rows": 24676,
+      "unknown": 379,
+      "rate": 0.015359053331171988,
+      "reasons": {
+        "missing": 379
+      }
+    },
+    {
+      "comparison": "volume",
+      "side": "all",
+      "rows": 24676,
+      "unknown": 379,
+      "rate": 0.015359053331171988,
+      "reasons": {
+        "missing": 379
+      }
+    }
+  ],
+  "limit": 0.1,
+  "groups": {
+    "common": {
+      "events": 20339,
+      "unknown": 339,
+      "share": 0.01666748611042824,
+      "passes": true
+    },
+    "common before scoring": {
+      "events": 4337,
+      "unknown": 40,
+      "share": 0.009222965183306432,
+      "passes": true
+    },
+    "on:price": {
+      "events": 11624,
+      "unknown": 180,
+      "share": 0.015485203028217482,
+      "passes": true
+    },
+    "off:price": {
+      "events": 8715,
+      "unknown": 159,
+      "share": 0.018244406196213425,
+      "passes": true
+    },
+    "on:volume": {
+      "events": 8761,
+      "unknown": 130,
+      "share": 0.014838488756991211,
+      "passes": true
+    },
+    "off:volume": {
+      "events": 11578,
+      "unknown": 209,
+      "share": 0.018051476939022284,
+      "passes": true
+    }
+  },
+  "reasons": {
+    "missing": 379
+  },
+  "unknown_by_year": {
+    "2011": 13,
+    "2012": 15,
+    "2013": 12,
+    "2014": 11,
+    "2015": 15,
+    "2016": 38,
+    "2017": 35,
+    "2018": 37,
+    "2019": 37,
+    "2020": 27,
+    "2021": 39,
+    "2022": 30,
+    "2023": 26,
+    "2024": 19,
+    "2025": 21,
+    "2026": 4
+  },
+  "stop": []
+}

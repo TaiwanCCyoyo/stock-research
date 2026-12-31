@@ -1,5 +1,8 @@
 # Q2–Q6 continuation on shared scratch
 
+**Closed (note added 2026-12-26):** the run finished on 2026-10-31 and its results are delivered; see
+[the final delivery](final-delivery.md). The status below is the 2026-10-28 record.
+
 **Status 2026-10-28: research remains incomplete; the owner paused the run for
 [exact count-plan optimization](count-plan-performance-v5.md).**
 PR #97 memory recovery passed actual four-worker capacity and resumed the run.

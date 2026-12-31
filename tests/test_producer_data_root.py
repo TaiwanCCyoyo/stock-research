@@ -208,12 +208,11 @@ def test_consumers_resolve_one_producer_root(tmp_path: Path) -> None:
         "from StockProject.universe import DEFAULT_SYMBOL_META_DB; "
         "from research_lab.dashboard_core import SYMBOL_META_DB; "
         "from research_lab.display import SYMBOL_MAPPING_PATH; "
-        "from scripts.prepare_nightly_research import DEFAULT_DATA_PATH as nightly; "
         "print(json.dumps([str(p) for p in [producer_data_root(), DEFAULT_DATA_PATH, "
-        "DEFAULT_SYMBOL_META_DB.parent, SYMBOL_META_DB.parent, SYMBOL_MAPPING_PATH.parent, nightly]]))"
+        "DEFAULT_SYMBOL_META_DB.parent, SYMBOL_META_DB.parent, SYMBOL_MAPPING_PATH.parent]]))"
     )
     result = subprocess.run([sys.executable, "-c", program], cwd=REPO_ROOT, env=environment, capture_output=True, text=True, check=True)
-    assert [Path(value) for value in json.loads(result.stdout)] == [root.resolve()] * 6
+    assert [Path(value) for value in json.loads(result.stdout)] == [root.resolve()] * 5
 
 
 def _without_usable_root(tmp_path: Path, mode: str) -> dict[str, str]:
@@ -233,18 +232,9 @@ def _without_usable_root(tmp_path: Path, mode: str) -> dict[str, str]:
 def test_cli_modules_resolve_the_default_only_when_used(tmp_path: Path, mode: str) -> None:
     """An explicit --data-path must work without a configured producer root."""
     environment = _without_usable_root(tmp_path, mode)
-    program = "import StockProject.backtest_cli, StockProject.universe, scripts.stock_research_query, scripts.prepare_nightly_research"
+    program = "import StockProject.backtest_cli, StockProject.universe, scripts.stock_research_query"
     result = subprocess.run([sys.executable, "-c", program], cwd=REPO_ROOT, env=environment, capture_output=True, text=True, check=False)
     assert result.returncode == 0, result.stderr
-    help_run = subprocess.run(
-        [sys.executable, str(REPO_ROOT / "scripts" / "prepare_nightly_research.py"), "--help"],
-        cwd=REPO_ROOT,
-        env=environment,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    assert help_run.returncode == 0, help_run.stderr
 
 
 def test_backtest_cli_explicit_data_path_never_consults_the_resolver(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
@@ -279,19 +269,6 @@ def test_an_unconfigured_default_fails_loudly_when_used(monkeypatch: pytest.Monk
     monkeypatch.setenv(ENV_KEY, str(tmp_path / "missing"))
     with pytest.raises(ProducerRootError, match=ENV_KEY):
         universe.resolve_industry_rule("Semiconductor")
-
-
-def test_nightly_direct_script_can_resolve_producer_root(tmp_path: Path) -> None:
-    environment = {**os.environ, ENV_KEY: str(_producer_root(tmp_path / "root"))}
-    result = subprocess.run(
-        [sys.executable, str(REPO_ROOT / "scripts" / "prepare_nightly_research.py"), "--help"],
-        cwd=REPO_ROOT,
-        env=environment,
-        capture_output=True,
-        text=True,
-        check=True,
-    )
-    assert "--data-path" in result.stdout
 
 
 @pytest.mark.parametrize("script", ["build_rotation_universe.py", "features.py", "verify_eligibility.py"])

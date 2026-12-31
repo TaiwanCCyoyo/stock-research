@@ -17,10 +17,6 @@
     margin-left: 6px;
     font-size: 12px;
 }
-.hm-studies {
-    display: grid;
-    gap: 16px;
-}
 .hm-doors {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -29,6 +25,8 @@
 .hm-doors .u-card {
     display: grid;
     gap: 4px;
+    box-shadow: none;
+    border-inline-start: 3px solid var(--action);
 }
 .hm-doors b {
     font-size: 17px;
@@ -47,9 +45,6 @@
     .hm-grid {
         grid-template-columns: 1.1fr 1fr;
         align-items: start;
-    }
-    .hm-studies {
-        grid-template-columns: repeat(3, 1fr);
     }
 }
 @media (max-width: 520px) {

@@ -1,7 +1,7 @@
 # C：全量執行紀錄
 
 全量計算於 2026-10-27 18:20（台北時間）完成，`run.json` 為 `complete`。
-這只表示計算完成；報告、展示頁、研究卡片與正式移交屬工作包 D，尚未交付。
+報告、展示頁與研究卡片屬工作包 D，已由 [PR #113](https://github.com/TaiwanCCyoyo/stock-research/pull/113) 於 2026-11-04 合併，成果已交付。
 本研究仍為已看過歷史上的描述，不批准停損規則或帳戶交易。
 
 ## 授權、定義與輸出
@@ -71,10 +71,12 @@ Owner 於 2026-10-28 同意精確登記本批 46 個雜湊誤報：41 個最終�
 
 正式取得路徑是本任務 Git 的 `results/`，定義與讀法為 [data-contract](data-contract.md)，
 程式由收據記錄的 Git commit 取得；不依賴原執行 worktree 或 producer 輸入副本。
-此 C PR 尚待 owner 合併；D 完成與正式移交前不宣稱 `delivered`。
+C 由 [PR #111](https://github.com/TaiwanCCyoyo/stock-research/pull/111) 於 2026-10-29 合併，D 由 PR #113 於 2026-11-04 合併；2026-12-26 登記為 `delivered`。
 
 續接的 scratch 為 `D:/StockData/stock-research/scratch/20261024-strength-weakening-flags/c-20261027-main-b1926ad/`，
-狀態 `complete`。`strength-weakening-flags` hold 仍保護上述共用讀取，
+狀態 `complete`，目前決定保留：標成 `delivered` 等於允許任何 session 直接刪除。
+`strength-weakening-flags` hold 保護上述共用讀取，
 reason 為 `20261024-strength-weakening-flags/c-20261027-main-b1926ad: preserve until report delivery`。
-待 D 正式移交、保存位置滿足 delivered 條件後，再依 API 登記並僅釋放自己的 hold；不先清 scratch。
+交付條件已滿足；本次登記合併後只釋放這一個 hold，不清 scratch。
+釋放後 `2026-10-22-20261026T123020Z` 會在下次更新時刪除，已保存的結果不受影響；之後重算要讀較新的世代，數值不保證逐項相同。
 沒有下載、部署或變更排程，沒有修改 PR17／PR61 的舊程式、結果、收據、前瞻紀錄或其 hold／程序。

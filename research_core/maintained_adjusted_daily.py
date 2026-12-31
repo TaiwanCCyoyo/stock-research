@@ -109,6 +109,12 @@ DEFAULT_WORKERS = 4
 BUILD_RESERVE_FACTOR = 1.5
 BUILD_RESERVE_FLOOR_SECONDS = 20 * 60.0
 BUILD_RESERVE_UNKNOWN_SECONDS = 45 * 60.0
+# Another process (a virus scanner, the indexer, a reader) can briefly hold a file open, and Windows
+# then refuses a rename: ERROR_ACCESS_DENIED, ERROR_SHARING_VIOLATION, ERROR_LOCK_VIOLATION.
+FILE_IN_USE_WINERRORS = frozenset({5, 32, 33})
+# Waits between attempts: 7 attempts over just under 4 minutes, small beside the build they save.
+FILE_IN_USE_DELAYS_SECONDS = (2.0, 5.0, 15.0, 30.0, 60.0, 120.0)
+_sleep = time.sleep  # its own name: tests replace this wait without touching subprocess's own sleeps
 
 
 class BuildBudgetError(RuntimeError):
@@ -402,6 +408,33 @@ def _acquire_lock(family: Path) -> IO[bytes]:
     raise RuntimeError(f"{lock} was written by an updater from before 2026-10-19; if none is running, delete the file and retry")
 
 
+def _retry_while_in_use(what: str, action: Callable[[Path, Path], None], source: Path, destination: Path) -> None:
+    """Run a rename, trying again while Windows refuses it as if the file were in use.
+
+    `action` runs unchanged each time and keeps its own rule: `publish_noreplace` never replaces a
+    generation and fails at once when it exists; `os.replace` swaps the existing `current.json`
+    atomically. ERROR_ACCESS_DENIED can also be a real permission problem, so a refusal that lasts
+    is raised as it came. Every other error is raised at once. The caller keeps the writer lock.
+    """
+    attempts = len(FILE_IN_USE_DELAYS_SECONDS) + 1
+    for attempt in range(1, attempts + 1):
+        try:
+            action(source, destination)
+        except PermissionError as error:
+            if getattr(error, "winerror", None) not in FILE_IN_USE_WINERRORS:
+                raise
+            if attempt == attempts:
+                LOGGER.error("%s: still refused on attempt %d/%d, giving up: %s", what, attempt, attempts, error)
+                raise
+            delay = FILE_IN_USE_DELAYS_SECONDS[attempt - 1]
+            LOGGER.warning("%s: refused, perhaps in use, on attempt %d/%d, trying again in %.0fs: %s", what, attempt, attempts, delay, error)
+            _sleep(delay)
+        else:
+            if attempt > 1:
+                LOGGER.info("%s: succeeded on attempt %d/%d", what, attempt, attempts)
+            return
+
+
 def _write_current(family: Path, generation: str, status_sha256: str) -> None:
     pointer = {
         "schema": SCHEMA,
@@ -412,7 +445,7 @@ def _write_current(family: Path, generation: str, status_sha256: str) -> None:
     }
     temporary = family / f".current-{os.getpid()}.json"
     write_json(temporary, pointer)
-    os.replace(temporary, family / "current.json")
+    _retry_while_in_use("switch current.json", os.replace, temporary, family / "current.json")
 
 
 HOLDER_PATTERN = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
@@ -824,7 +857,7 @@ def update(
         }
         write_json(staging / "status.json", status)
         final = family / "generations" / generation
-        publish_noreplace(staging, final)
+        _retry_while_in_use(f"publish generation {generation}", publish_noreplace, staging, final)
         staging = None
         _write_current(family, generation, file_digest(final / "status.json"))
         published = time.monotonic()

@@ -1,0 +1,240 @@
+{
+  "run_id": "entry-20261228",
+  "generation": "2026-12-28-20261228T123045Z",
+  "commit": "9ee1ef83933849a404509febf3390c43c1cf3bf2",
+  "shared_data": {
+    "family": "adjusted-daily-v1",
+    "generation": "2026-12-28-20261228T123045Z",
+    "asof": "2026-12-28",
+    "basis": "reference_factor_adjusted",
+    "file": "D:\\StockData\\stock-research\\derived\\adjusted-daily-v1\\generations\\2026-12-28-20261228T123045Z\\reference_factor_adjusted\\manifest.json",
+    "sha256": "1f3a48de3a3a57cdcc56afb43eabeadc367e7499ff21db8073c9f5568d097ac0",
+    "status_sha256": "aa3f4e09f2ee7401eee7e0364cf4b4ffca6a013e54df20b977d2e5a3a49b9fbd",
+    "as_of": "2026-10-12",
+    "as_of_method": "price_basis.prepare_prices at as_of from the generation's raw quotes and actions snapshot",
+    "definition": "price-basis.v2",
+    "actions_sha256": "69b50cb296cc6496eeef1da8c42bb91c3bd6e4ccbc43d9c8675068624a90a3b1",
+    "calendar": {
+      "source": "caller",
+      "sessions": 4110,
+      "first": "2010-01-04",
+      "last": "2026-10-12",
+      "sha256": "be807040b3299ca60b5fd128122c6b71a0606aec0ba941699ffad2e4d37672c0"
+    },
+    "codes": 1
+  },
+  "workers": 4,
+  "wall_seconds": 1723.2,
+  "stocks_read": 1942,
+  "industries_read_on": "2026-12-28",
+  "stocks_without_industry": 0,
+  "saved": {
+    "task": "20261228-core-stop-net-return",
+    "definition": "core-stop-net-return.v1",
+    "run_id": "core-20261228",
+    "generation": "2026-12-24-20261225T123048Z",
+    "cutoff": "2026-10-12"
+  },
+  "known": {
+    "events": 5503,
+    "stocks": 1013,
+    "comparable": 5406,
+    "hot": {
+      "on": {
+        "events": 702,
+        "share_of_events": 0.12756678175540614,
+        "comparable": {
+          "trades": 687,
+          "stocks": 303,
+          "years": 15,
+          "enough": true
+        },
+        "share_of_comparable": 0.12708102108768035,
+        "comparable_by_year": {
+          "2011": 11,
+          "2012": 1,
+          "2013": 40,
+          "2014": 14,
+          "2015": 21,
+          "2016": 7,
+          "2017": 7,
+          "2018": 1,
+          "2019": 13,
+          "2020": 45,
+          "2021": 355,
+          "2022": 5,
+          "2023": 89,
+          "2024": 67,
+          "2025": 11
+        }
+      },
+      "off": {
+        "events": 4774,
+        "share_of_events": 0.8675268035616936,
+        "comparable": {
+          "trades": 4693,
+          "stocks": 931,
+          "years": 15,
+          "enough": true
+        },
+        "share_of_comparable": 0.868109507954125,
+        "comparable_by_year": {
+          "2011": 74,
+          "2012": 35,
+          "2013": 269,
+          "2014": 375,
+          "2015": 99,
+          "2016": 201,
+          "2017": 325,
+          "2018": 205,
+          "2019": 199,
+          "2020": 605,
+          "2021": 794,
+          "2022": 188,
+          "2023": 518,
+          "2024": 664,
+          "2025": 142
+        }
+      },
+      "unknown": {
+        "events": 27,
+        "share_of_events": 0.004906414682900236,
+        "comparable": {
+          "trades": 26,
+          "stocks": 6,
+          "years": 7,
+          "enough": false
+        },
+        "share_of_comparable": 0.004809470958194599,
+        "comparable_by_year": {
+          "2013": 1,
+          "2016": 2,
+          "2017": 5,
+          "2020": 6,
+          "2021": 10,
+          "2024": 1,
+          "2025": 1
+        }
+      },
+      "unknown_reasons": {
+        "few_peers": 27
+      },
+      "unknown_within_limit": true,
+      "same_month": {
+        "months": 98,
+        "on": {
+          "trades": 687,
+          "stocks": 303,
+          "years": 15,
+          "enough": true
+        },
+        "off": {
+          "trades": 3514,
+          "stocks": 863,
+          "years": 15,
+          "enough": true
+        },
+        "share_of_on_covered": 1.0,
+        "enough": true
+      },
+      "on_by_industry": {
+        "半導體業": 187,
+        "航運業": 92,
+        "鋼鐵工業": 83,
+        "建材營造業": 60,
+        "電腦及週邊設備業": 53,
+        "生技醫療業": 39,
+        "運動休閒": 30,
+        "觀光餐旅": 23,
+        "資訊服務業": 23,
+        "汽車工業": 20,
+        "數位雲端": 19,
+        "紡織纖維": 18,
+        "文化創意業": 17,
+        "其他電子業": 8,
+        "居家生活": 8,
+        "電器電纜": 6,
+        "塑膠工業": 5,
+        "綠能環保": 5,
+        "化學工業": 3,
+        "光電業": 1,
+        "橡膠工業": 1,
+        "造紙工業": 1
+      }
+    },
+    "up": {
+      "on": {
+        "events": 5025,
+        "share_of_events": 0.9131382882064328,
+        "comparable": {
+          "trades": 4941,
+          "stocks": 968,
+          "years": 15,
+          "enough": true
+        },
+        "share_of_comparable": 0.913984461709212,
+        "comparable_by_year": {
+          "2011": 74,
+          "2012": 31,
+          "2013": 306,
+          "2014": 386,
+          "2015": 66,
+          "2016": 178,
+          "2017": 337,
+          "2018": 175,
+          "2019": 190,
+          "2020": 607,
+          "2021": 1152,
+          "2022": 54,
+          "2023": 604,
+          "2024": 732,
+          "2025": 49
+        }
+      },
+      "off": {
+        "events": 400,
+        "share_of_events": 0.07268762493185535,
+        "comparable": {
+          "trades": 388,
+          "stocks": 212,
+          "years": 13,
+          "enough": true
+        },
+        "share_of_comparable": 0.07177210506844248,
+        "comparable_by_year": {
+          "2011": 11,
+          "2012": 5,
+          "2013": 4,
+          "2014": 3,
+          "2015": 54,
+          "2016": 32,
+          "2018": 31,
+          "2019": 22,
+          "2020": 49,
+          "2021": 7,
+          "2022": 139,
+          "2023": 3,
+          "2025": 28
+        }
+      },
+      "unknown": {
+        "events": 78,
+        "share_of_events": 0.014174086861711793,
+        "comparable": {
+          "trades": 77,
+          "stocks": 53,
+          "years": 1,
+          "enough": false
+        },
+        "share_of_comparable": 0.014243433222345543,
+        "comparable_by_year": {
+          "2025": 77
+        }
+      },
+      "unknown_reasons": {
+        "fund_no_quote": 78
+      },
+      "unknown_within_limit": true
+    }
+  }
+}

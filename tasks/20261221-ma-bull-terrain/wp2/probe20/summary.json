@@ -1,0 +1,102 @@
+{
+  "generation": "2026-12-21-20261221T123054Z",
+  "codes": [
+    "1104",
+    "1416",
+    "1589",
+    "2330",
+    "6236",
+    "6986",
+    "6965",
+    "2495",
+    "3014",
+    "1789",
+    "6569",
+    "1533",
+    "2472",
+    "6982",
+    "8067",
+    "4946",
+    "5371",
+    "6230",
+    "8463",
+    "6469"
+  ],
+  "host": {
+    "logical_processors": 20,
+    "python": "3.13.18",
+    "platform": "win32",
+    "physical_total_bytes": 68448337920,
+    "physical_available_bytes": 45522558976
+  },
+  "stage_a": [
+    {
+      "workers": 1,
+      "identical": "reference",
+      "wall_seconds": 88.16774190007709,
+      "cpu_seconds": 68.140625,
+      "extrapolated_stage_a_seconds": 8561.087738497485,
+      "events": 794
+    },
+    {
+      "workers": 2,
+      "identical": true,
+      "wall_seconds": 31.04916180006694,
+      "cpu_seconds": 0.359375,
+      "extrapolated_stage_a_seconds": 3014.8736107864997,
+      "events": 794
+    },
+    {
+      "workers": 4,
+      "identical": true,
+      "wall_seconds": 20.531958799925633,
+      "cpu_seconds": 0.171875,
+      "extrapolated_stage_a_seconds": 1993.6531994727789,
+      "events": 794
+    }
+  ],
+  "stage_b_timing": {
+    "P": {
+      "probe_wall_seconds": 0.6954850000329316,
+      "rounds": 5,
+      "rough_full_seconds": 27636.506716673837
+    },
+    "X": {
+      "probe_wall_seconds": 0.7771758999442682,
+      "rounds": 5,
+      "rough_full_seconds": 30882.66026992644
+    },
+    "W": {
+      "probe_wall_seconds": 0.7434295000275597,
+      "rounds": 5,
+      "rough_full_seconds": 29541.678641397408
+    },
+    "S": {
+      "probe_wall_seconds": 0.6411036000354216,
+      "rounds": 5,
+      "rough_full_seconds": 25475.551518183365
+    },
+    "V6": {
+      "probe_wall_seconds": 0.06837150000501424,
+      "rounds": 5,
+      "rough_full_seconds": 2716.880190123684
+    },
+    "brier": {
+      "probe_wall_seconds": 0.0674581000348553,
+      "rounds": 5,
+      "rough_full_seconds": 2680.584390201167
+    },
+    "sensitivity_without_stopped": {
+      "probe_wall_seconds": 0.18498949997592717,
+      "rounds": 5,
+      "rough_full_seconds": 7350.93288619707
+    },
+    "sensitivity_without_missing": {
+      "probe_wall_seconds": 0.17760299996007234,
+      "rounds": 5,
+      "rough_full_seconds": 7057.415330403317
+    }
+  },
+  "stage_b_scope": "timing only: no outcome statistic of the probe is reported",
+  "scratch_run": "wp2-probe-20261222t162943"
+}

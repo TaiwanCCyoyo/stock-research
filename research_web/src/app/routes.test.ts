@@ -59,3 +59,24 @@ test("opaque API stock keys round-trip without a frontend format assumption", ()
     assert.equal(studioRoute(href).securityKey, key);
     assert.equal(studioRoute("#stock/%zz").page, "overview");
 });
+
+test("retired direction-draft addresses open the research page", () => {
+    for (const hash of [
+        "#directions",
+        "#direction",
+        "#direction/20261218-volume-terrain",
+        "#direction/%zz",
+    ])
+        assert.equal(studioRoute(hash).page, "studies");
+    assert.equal(studioRoute("#directionsX").page, "home");
+});
+
+test("a study address opens the overview with that study beside it", () => {
+    assert.deepEqual(studioRoute("#study/20261218-volume-terrain"), {
+        page: "home",
+        runId: null,
+        studyId: "20261218-volume-terrain",
+    });
+    assert.equal(studioRoute("#study/..%2Fsecret").studyId, undefined);
+    assert.equal(studioRoute("#markets").page, "markets");
+});

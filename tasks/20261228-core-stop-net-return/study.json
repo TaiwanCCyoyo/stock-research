@@ -1,0 +1,57 @@
+{
+    "schema": "study-card.v2",
+    "task_id": "20261228-core-stop-net-return",
+    "kind": "study",
+    "question": "過去買進強勢股，抱滿一年和三種停損，平均每筆各拿回多少？",
+    "answer": "抱滿一年平均每筆 +7.7%，中位數卻是 −12.5%；同期 0050 平均 +17.8%、中位數 +15.7%。跌一成、跌破季線、從高點回落兩成就賣的，平均各是 +3.1%、+2.6%、+1.2%，中位數 −12.3%、−6.4%、−10.7%。這是過去的描述，沒有判斷哪種停損有用。",
+    "verdict": "not_evaluated",
+    "data_period": {
+        "from": "2011-01-03",
+        "to": "2026-10-12"
+    },
+    "key_numbers": [
+        {
+            "label": "抱滿一年，平均每筆",
+            "value": 7.7,
+            "unit": "percent",
+            "highlight": true,
+            "source_excerpt": "平均每筆淨報酬 +7.7%"
+        },
+        {
+            "label": "同期 0050，平均每筆",
+            "value": 17.8,
+            "unit": "percent",
+            "highlight": false,
+            "source_excerpt": "同期 0050 +17.8%"
+        },
+        {
+            "label": "抱滿一年的中位數",
+            "value": -12.5,
+            "unit": "percent",
+            "highlight": true,
+            "source_excerpt": "抱滿一年平均 +7.7%，中位數卻是 −12.5%"
+        },
+        {
+            "label": "算得完整的買賣",
+            "value": 5429,
+            "unit": "count",
+            "highlight": false,
+            "source_excerpt": "冷卻後共 5,503 筆，算得完整的 5,429 筆"
+        }
+    ],
+    "limitation": "歷史早就看過，差距有多少是碰巧也算不出來；每筆一樣重，不是帳戶報酬，不能照著交易。",
+    "report": {
+        "web_report": "web-report/index.html",
+        "markdown": "report.md"
+    },
+    "account_run": null,
+    "delivery_state": "research_complete",
+    "scratch_run": null,
+    "provenance": {
+        "answer_source": "抱滿一年平均 +7.7%，中位數卻是 −12.5%，賺錢的不到四成。",
+        "report_sha256": null,
+        "publication": null,
+        "shared_data": ["adjusted-daily-v1"],
+        "legacy_history_id": null
+    }
+}

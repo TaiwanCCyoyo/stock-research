@@ -1,0 +1,1064 @@
+<!doctype html>
+<html lang="zh-Hant">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>LP × 支撐壓力：收尾報告</title>
+        <script type="application/ld+json">
+            {
+                "@context": "https://schema.org",
+                "@type": "Report",
+                "identifier": "20261226-lp-support-resistance",
+                "name": "LP × 支撐壓力：收尾報告",
+                "dateCreated": "2026-12-27",
+                "citation": "../research-lineage.md",
+                "isBasedOn": [
+                    {
+                        "@type": "CreativeWork",
+                        "identifier": "20261221-ma-bull-terrain",
+                        "name": "ma-bull-terrain",
+                        "description": "方法來源：逐年往前打分、重抽與 Holm、3 與 1.5 個百分點的判準；承接它的 Q1、Q2",
+                        "url": "https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261221-ma-bull-terrain/report.md"
+                    },
+                    {
+                        "@type": "CreativeWork",
+                        "identifier": "20261223-lei-bottom-patterns",
+                        "name": "lei-bottom-patterns",
+                        "description": "方法來源：先漲或先跌 4 個 ATR 的結果、未決與未知的處理、120 日冷卻、舊支撐的判法",
+                        "url": "https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261223-lei-bottom-patterns/report.md"
+                    },
+                    {
+                        "@type": "CreativeWork",
+                        "identifier": "20261218-volume-terrain",
+                        "name": "volume-terrain",
+                        "description": "方法來源：大量帶的畫法 volume-by-price.v1",
+                        "url": "https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261218-volume-terrain/report.md"
+                    },
+                    {
+                        "@type": "CreativeWork",
+                        "identifier": "20261105-pattern-stops-high-multiples",
+                        "name": "pattern-stops-high-multiples（路標與 LP 的定義卡）",
+                        "description": "方法來源：路標與 LP 的公式和程式、1,942 檔母體、合格日與日曆",
+                        "url": "https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261105-pattern-stops-high-multiples/cards/lei-landmarks-v0.2.md"
+                    }
+                ]
+            }
+        </script>
+        <style>
+            body {
+                font-family:
+                    system-ui,
+                    -apple-system,
+                    "Noto Sans TC",
+                    sans-serif;
+                line-height: 1.6;
+                max-width: 960px;
+                margin: 0 auto;
+                padding: 1rem 1.25rem 3rem;
+                color: #1f2328;
+                background: #fff;
+            }
+            h1 {
+                font-size: 1.6rem;
+            }
+            h2 {
+                font-size: 1.25rem;
+                border-bottom: 1px solid #d0d7de;
+                padding-bottom: 0.25rem;
+                margin-top: 2rem;
+            }
+            h3 {
+                font-size: 1.05rem;
+            }
+            table {
+                border-collapse: collapse;
+                display: block;
+                overflow-x: auto;
+                font-size: 0.9rem;
+            }
+            th,
+            td {
+                border: 1px solid #d0d7de;
+                padding: 0.3rem 0.5rem;
+            }
+            th {
+                background: #f6f8fa;
+            }
+            blockquote {
+                margin: 0;
+                padding: 0.5rem 1rem;
+                border-left: 4px solid #0969da;
+                background: #f6f8fa;
+            }
+            code {
+                font-size: 0.85em;
+                background: #f6f8fa;
+                padding: 0 0.2rem;
+            }
+            pre {
+                overflow-x: auto;
+                background: #f6f8fa;
+                padding: 0.5rem;
+            }
+            .source {
+                font-size: 0.85rem;
+                color: #59636e;
+            }
+            @media (prefers-color-scheme: dark) {
+                body {
+                    color: #e6edf3;
+                    background: #0d1117;
+                }
+                th,
+                blockquote,
+                code,
+                pre {
+                    background: #161b22;
+                }
+                th,
+                td {
+                    border-color: #30363d;
+                }
+                .source {
+                    color: #9198a1;
+                }
+            }
+        </style>
+    </head>
+    <body>
+        <main>
+            <h1 id="lp--支撐壓力收尾報告">LP × 支撐壓力：收尾報告</h1>
+            <p>
+                擁有者原話目的：我比較想要的是靠支撐壓力去幫你們判斷形態有沒有成立
+            </p>
+            <p>
+                狀態：<strong>研究完成。</strong> 比較結果已由 Jean
+                審過並合併（<a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/pull/238"
+                    >#238</a
+                >，<code>d84a24cf</code>）。本報告只整理已保存的紀錄，沒有重跑比較、沒有讀價格、沒有改門檻，也沒有回改任何保存結果。
+            </p>
+            <p>
+                規則與紀錄：<a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261226-lp-support-resistance/direction-draft.md"
+                    >方向草稿</a
+                >（<code>stage: agreed</code>）、<a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261226-lp-support-resistance/mission.md"
+                    >登記</a
+                >、<a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261226-lp-support-resistance/calibration.md"
+                    >假資料校準</a
+                >、<a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261226-lp-support-resistance/counts.md"
+                    >計數</a
+                >、<a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261226-lp-support-resistance/compare.md"
+                    >比較結果</a
+                >、<a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261226-lp-support-resistance/research-lineage.md"
+                    >研究脈絡</a
+                >、<a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261226-lp-support-resistance/web-report/index.html"
+                    >web report</a
+                >。
+            </p>
+            <h2 id="30-秒回顧">30 秒回顧</h2>
+            <ul>
+                <li>
+                    <strong>在問什麼：</strong>
+                    季線往上、收盤在季線上的股票，又出現一個小低點。有的接著往上，有的往下掉。如果只挑「支撐壓力看起來最好」的那一批，會不會比同一個月全部都做更常先漲？
+                </li>
+                <li>
+                    <strong>用到的詞：</strong>
+                    <ul>
+                        <li>
+                            <strong>LP</strong>：上面說的那種日子，程式
+                            <code>entry_rows.py</code> 的
+                            <code>LP_uptrend_pullback</code
+                            >。它是研究代理，不是老雷的名詞，也不保證每張圖都像健康的回檔。
+                        </li>
+                        <li>
+                            <strong>兩把尺</strong
+                            >：支撐壓力的兩種畫法，分開考。一把是<strong>型態自己的價位</strong>（最近的前高和前低），一把是<strong>大量帶</strong>（前
+                            120
+                            日成交最密集的價位）。各問三題：頭上的壓力多遠、腳下的支撐多遠、回檔有沒有踩在支撐上。
+                        </li>
+                        <li>
+                            <strong>ATR</strong>：這檔股票最近 14
+                            天平均一天的波動。
+                        </li>
+                        <li>
+                            <strong>先漲</strong>：120 個交易日內，收盤先漲 4 個
+                            ATR，而不是先跌 4
+                            個。兩邊都沒到叫「未決」，看得到之前就缺價叫「未知」，都另外報。
+                        </li>
+                        <li>
+                            <strong>挑出來的</strong
+                            >：每一年只用以前的資料學，看支撐壓力把先漲的機會往上修正多少；修正幅度超過過去前三分之一門檻的，就挑。
+                        </li>
+                        <li>
+                            <strong>差距</strong
+                            >：挑出來的，減掉同一個月全部的先漲占比，兩邊都先扣掉趨勢、波動、成交額本來就猜得到的部分（下面叫「基準」）。單位是百分點。
+                        </li>
+                        <li>
+                            <strong>排除好處</strong>：差距的 97.5% 範圍上限低於
+                            +3。3 個百分點是看結果前就寫死的「值得用」門檻。
+                        </li>
+                    </ul>
+                </li>
+                <li>
+                    <strong>結論：</strong>
+                    「<strong>分不出來</strong>」。型態自己的價位差距是 -0.9
+                    個百分點，已排除 3 個百分點以上的好處；大量帶是 +0.6
+                    個百分點，範圍從 -2.1 到 +3.2，不能確定。
+                </li>
+                <li>
+                    <strong>這句話不能讀成「支撐壓力普遍沒用」：</strong>
+                    <ul>
+                        <li>
+                            只考了 LP
+                            這一種日子、這兩種畫法、這一種結果，而且是扣掉八項基準之後還剩多少。
+                        </li>
+                        <li>
+                            這個設計看不太到小的好處。假資料裡，兩把尺真的各好約
+                            3 個百分點時，也只有約
+                            <strong>39%</strong> 的機會認得出來。
+                        </li>
+                        <li>
+                            用來扣的基準不是可靠的機率預報，見<a
+                                href="#%E5%9F%BA%E6%BA%96%E6%BA%96%E4%B8%8D%E6%BA%96"
+                                >基準準不準</a
+                            >。
+                        </li>
+                    </ul>
+                </li>
+                <li>
+                    <strong>下一步決定：</strong>
+                    沒有一把尺成為候選，不開新資料確認，也不做帳戶回測。詳見<a
+                        href="#%E6%8E%A5%E4%B8%8B%E4%BE%86"
+                        >接下來</a
+                    >。
+                </li>
+            </ul>
+            <h2 id="頭條">頭條</h2>
+            <p>
+                以下照抄程式輸出（<code>compare/summary.json</code> 的
+                <code>headline.text</code>）：
+            </p>
+            <blockquote>
+                <p>分不出來：沒有一把尺能確定有用，而且大量帶不能確定。</p>
+                <p>
+                    型態自己的價位：排除了 3 個百分點以上的好處，-0.9
+                    個百分點，範圍 -3.4 到 +1.6。
+                </p>
+                <p>
+                    大量帶：不能確定（範圍包含 0；估計不到 3
+                    個百分點，但範圍蓋得到 3；前後段不一致），+0.6
+                    個百分點，範圍 -2.1 到 +3.2。
+                </p>
+            </blockquote>
+            <p>三條限制，也是照抄：</p>
+            <ul>
+                <li>
+                    2010 到 2026-10-12
+                    的價格早就被前作看過，逐年往前打分擋不住這件事；結果沒有算成本、沒有跟
+                    0050 比，不能說會賺錢。
+                </li>
+                <li>
+                    差距說的是「扣掉這八項五格基準之後」。基準扣不完彎的關係：校準裡沒用的尺也留著
+                    0.3 到 0.6 個百分點，因為它替「漲很多或跌很多」代言。
+                </li>
+                <li>
+                    模型可能學到「踩在支撐上反而比較差」。每一題往哪個方向要照各年係數寫，不能寫成「支撐有效」。
+                </li>
+            </ul>
+            <h3 id="為什麼不是不成立">為什麼不是「不成立」</h3>
+            <p>
+                登記的規則要兩把尺都排除 3
+                個百分點以上的好處，才是「不成立」。型態自己的價位做到了，大量帶的範圍上限是
+                +3.21，沒有低於 3，所以是「分不出來」。
+            </p>
+            <p>固定敏感度裡，大量帶有幾項的上限離 3 很近，或掉到 3 以下：</p>
+            <table>
+                <thead>
+                    <tr>
+                        <th>大量帶的做法</th>
+                        <th style="text-align: right">差距</th>
+                        <th style="text-align: right">97.5% 範圍</th>
+                        <th>範圍到得了 3 嗎</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><strong>主結果</strong></td>
+                        <td style="text-align: right"><strong>+0.6</strong></td>
+                        <td style="text-align: right">
+                            <strong>-2.1 到 +3.21</strong>
+                        </td>
+                        <td><strong>到得了</strong></td>
+                    </tr>
+                    <tr>
+                        <td>R1 未決算沒先漲，名單重估</td>
+                        <td style="text-align: right">+0.5</td>
+                        <td style="text-align: right">-2.1 到 +3.02</td>
+                        <td>到得了，多 0.02</td>
+                    </tr>
+                    <tr>
+                        <td>R5 正則化 10</td>
+                        <td style="text-align: right">+0.4</td>
+                        <td style="text-align: right">-2.3 到 +2.99</td>
+                        <td>不到，差 0.01</td>
+                    </tr>
+                    <tr>
+                        <td>R6 年份區塊改半年</td>
+                        <td style="text-align: right">+0.6</td>
+                        <td style="text-align: right">-1.8 到 +2.96</td>
+                        <td>不到，差 0.04</td>
+                    </tr>
+                    <tr>
+                        <td>R4 挑的未知算先跌、其他算先漲（最壞界線）</td>
+                        <td style="text-align: right">-0.7</td>
+                        <td style="text-align: right">-3.4 到 +1.9</td>
+                        <td>不到</td>
+                    </tr>
+                    <tr>
+                        <td>R2 只抽股票，整套重估（200 輪，不放寬）</td>
+                        <td style="text-align: right">+0.6</td>
+                        <td style="text-align: right">-0.9 到 +1.9</td>
+                        <td>不到</td>
+                    </tr>
+                </tbody>
+            </table>
+            <p>
+                其餘四項（R3、R4 反過來、R5 正則化 0.1、R7）都到得了
+                3。敏感度只並列，沒有判定，主判定照登記不變。這張表說明大量帶的上限很靠近門檻，不能拿來改寫成「已排除」，也不能反過來說「差一點就有用」：主結果的差距只有
+                +0.6，範圍包含
+                0，前後段方向也不同。型態自己的價位，每一項敏感度的上限都低於
+                3。
+            </p>
+            <h2 id="頭條發布確認">頭條發布確認</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>項目</th>
+                        <th>內容</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>形狀</td>
+                        <td>
+                            「分不出來」，已同意的五句假頭條之一；不是新的形狀，沒有
+                            amendment
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>結果證據</td>
+                        <td>
+                            <a
+                                href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261226-lp-support-resistance/compare.md#2-%E9%A0%AD%E6%A2%9D"
+                                >compare.md 第 2、3 節</a
+                            >；<code>compare/summary.json</code> 的
+                            <code>headline</code> 與 <code>main</code>（SHA-256
+                            <code
+                                >6b8824c8c3dcee72f96964b5e976adc258e634ebf5b7cea9c78a9c013ee9193a</code
+                            >，記在
+                            <a
+                                href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261226-lp-support-resistance/compare/run_receipt.json"
+                                ><code>run_receipt.json</code></a
+                            >）；Jean 在 #238 的
+                            <a
+                                href="https://github.com/TaiwanCCyoyo/stock-research/pull/238#issuecomment-8115090864"
+                                >審查</a
+                            >
+                            與
+                            <a
+                                href="https://github.com/TaiwanCCyoyo/stock-research/pull/238#issuecomment-8115154674"
+                                >CI 補充</a
+                            >
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>假頭條確認</td>
+                        <td>
+                            Jean 依分工接受的寫法（<a
+                                href="https://github.com/TaiwanCCyoyo/stock-research/pull/231#issuecomment-8088310289"
+                                >#231 複審</a
+                            >，草稿 <code>fake_headline_approved</code>）
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>判定規則來源</td>
+                        <td>
+                            <a
+                                href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261226-lp-support-resistance/mission.md#m9-%E5%88%A4%E5%AE%9A"
+                                >登記 M9</a
+                            >：沒有一把有幫助，也不是兩把都排除好處，就是「分不出來」
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>頭條旁的並列</td>
+                        <td>
+                            登記
+                            M10：和主結果不同的敏感度照實並列；大量帶上限接近門檻的幾項寫在<a
+                                href="#%E7%82%BA%E4%BB%80%E9%BA%BC%E4%B8%8D%E6%98%AF%E4%B8%8D%E6%88%90%E7%AB%8B"
+                                >上面</a
+                            >
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+            <h2 id="主比較">主比較</h2>
+            <p>
+                事件是 2011-01-03 到 2026-04-17 的 LP，每檔相隔超過 120
+                個交易日，共 26,626 筆。基準和兩把尺都算得出來的有 24,676
+                筆；2011–2013 年的 4,337 筆只拿來學，2014 年起的 20,339
+                筆拿來打分。
+            </p>
+            <table>
+                <thead>
+                    <tr>
+                        <th></th>
+                        <th style="text-align: right">型態自己的價位</th>
+                        <th style="text-align: right">大量帶</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>判定</td>
+                        <td style="text-align: right">
+                            <strong>排除好處</strong>
+                        </td>
+                        <td style="text-align: right">
+                            <strong>不能確定</strong>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>原因</td>
+                        <td style="text-align: right">範圍上限低於 3</td>
+                        <td style="text-align: right">
+                            範圍包含 0；估計不到 3，但範圍蓋得到 3；前後段不一致
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>差距</td>
+                        <td style="text-align: right">-0.9</td>
+                        <td style="text-align: right">+0.6</td>
+                    </tr>
+                    <tr>
+                        <td>97.5% 範圍</td>
+                        <td style="text-align: right">-3.4 到 +1.6</td>
+                        <td style="text-align: right">-2.1 到 +3.2</td>
+                    </tr>
+                    <tr>
+                        <td>p（未校正）</td>
+                        <td style="text-align: right">0.38</td>
+                        <td style="text-align: right">0.60</td>
+                    </tr>
+                    <tr>
+                        <td>2014–2017／2018 以後</td>
+                        <td style="text-align: right">-0.7／-1.0</td>
+                        <td style="text-align: right">-0.3／+1.0</td>
+                    </tr>
+                    <tr>
+                        <td>原始差值（不扣基準）</td>
+                        <td style="text-align: right">-0.7</td>
+                        <td style="text-align: right">+0.6</td>
+                    </tr>
+                    <tr>
+                        <td>實際挑了</td>
+                        <td style="text-align: right">31.9%</td>
+                        <td style="text-align: right">33.2%</td>
+                    </tr>
+                    <tr>
+                        <td>挑出且分出勝負</td>
+                        <td style="text-align: right">5,952</td>
+                        <td style="text-align: right">6,171</td>
+                    </tr>
+                    <tr>
+                        <td>比較的全部（分出勝負）</td>
+                        <td style="text-align: right">18,672</td>
+                        <td style="text-align: right">18,672</td>
+                    </tr>
+                </tbody>
+            </table>
+            <ul>
+                <li>兩項一起做多重比較校正（Holm），都沒有拒絕。</li>
+                <li>不扣基準時，兩把尺的差距方向相同、大小也接近。</li>
+                <li>
+                    結果未知的比例，八組都在 0.9% 到 2.0% 之間，上限是
+                    10%。原因全部是缺價。
+                </li>
+                <li>
+                    「排除好處」說的是這份逐年名單沒有 3
+                    個百分點以上的好處，不是證明它比較差：範圍包含 0。
+                </li>
+            </ul>
+            <h3 id="挑出來的四種結果">挑出來的四種結果</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th></th>
+                        <th style="text-align: right">先漲</th>
+                        <th style="text-align: right">先跌</th>
+                        <th style="text-align: right">未決</th>
+                        <th style="text-align: right">未知</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>型態自己的價位：挑的（6,497 筆）</td>
+                        <td style="text-align: right">51.5%（3,343）</td>
+                        <td style="text-align: right">40.2%（2,609）</td>
+                        <td style="text-align: right">6.5%（420）</td>
+                        <td style="text-align: right">1.9%（125）</td>
+                    </tr>
+                    <tr>
+                        <td>型態自己的價位：同月全部</td>
+                        <td style="text-align: right">52.1%</td>
+                        <td style="text-align: right">39.6%</td>
+                        <td style="text-align: right">6.6%</td>
+                        <td style="text-align: right">1.7%</td>
+                    </tr>
+                    <tr>
+                        <td>大量帶：挑的（6,743 筆）</td>
+                        <td style="text-align: right">52.7%（3,555）</td>
+                        <td style="text-align: right">38.8%（2,616）</td>
+                        <td style="text-align: right">6.5%（436）</td>
+                        <td style="text-align: right">2.0%（136）</td>
+                    </tr>
+                    <tr>
+                        <td>大量帶：同月全部</td>
+                        <td style="text-align: right">52.4%</td>
+                        <td style="text-align: right">39.5%</td>
+                        <td style="text-align: right">6.4%</td>
+                        <td style="text-align: right">1.7%</td>
+                    </tr>
+                    <tr>
+                        <td>打分期全部（20,339 筆）</td>
+                        <td style="text-align: right">52.2%（10,614）</td>
+                        <td style="text-align: right">39.6%（8,058）</td>
+                        <td style="text-align: right">6.5%（1,328）</td>
+                        <td style="text-align: right">1.7%（339）</td>
+                    </tr>
+                </tbody>
+            </table>
+            <p>
+                「同月全部」用各月挑出的筆數加權，所以只有比例。未決不算失效。
+            </p>
+            <h2 id="這個結果看得多清楚">這個結果看得多清楚</h2>
+            <p>
+                看結果之前，先用亂數做的假資料考過這套方法（<a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261226-lp-support-resistance/calibration.md"
+                    >校準</a
+                >，九種情境各 1,000 段假歷史）：
+            </p>
+            <ul>
+                <li>
+                    <strong>不容易把沒用的說成有用。</strong>
+                    支撐壓力沒用時，有一把被判「有幫助」最多 1.6%（標準是 5%）。
+                </li>
+                <li>
+                    <strong>但很容易看不出小的好處。</strong> 兩把尺真的各好約 3
+                    個百分點時，至少認出一把的機會是 <strong>39%</strong>，有
+                    58% 會寫「分不出來」。真的好約 5 個百分點時是 88%。
+                </li>
+            </ul>
+            <p>
+                所以「分不出來」的意思是這份資料分辨不了，<strong>不是證明兩邊一樣</strong>。這些比例量的是幾個假世界，真實市場不一定剛好像其中一個。
+            </p>
+            <h2 id="次要結果">次要結果</h2>
+            <p>以下只描述，沒有檢定，不進頭條。</p>
+            <h3 id="基準準不準">基準準不準</h3>
+            <p>
+                基準用八項當天已知的事（近期漲跌、離高點多遠、波動、成交額、離季線多遠、低點大小、大盤漲跌）預測先漲的機會。把分出勝負的
+                18,672 筆按預測值分十等分：
+            </p>
+            <table>
+                <thead>
+                    <tr>
+                        <th>基準預測的十等分</th>
+                        <th style="text-align: right">事件</th>
+                        <th style="text-align: right">預測先漲</th>
+                        <th style="text-align: right">實際先漲</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>1（最低）</td>
+                        <td style="text-align: right">1,868</td>
+                        <td style="text-align: right">31.5%</td>
+                        <td style="text-align: right">55.1%</td>
+                    </tr>
+                    <tr>
+                        <td>2</td>
+                        <td style="text-align: right">1,867</td>
+                        <td style="text-align: right">40.4%</td>
+                        <td style="text-align: right">55.2%</td>
+                    </tr>
+                    <tr>
+                        <td>3</td>
+                        <td style="text-align: right">1,867</td>
+                        <td style="text-align: right">45.3%</td>
+                        <td style="text-align: right">51.1%</td>
+                    </tr>
+                    <tr>
+                        <td>4</td>
+                        <td style="text-align: right">1,867</td>
+                        <td style="text-align: right">48.9%</td>
+                        <td style="text-align: right">53.9%</td>
+                    </tr>
+                    <tr>
+                        <td>5</td>
+                        <td style="text-align: right">1,867</td>
+                        <td style="text-align: right">51.9%</td>
+                        <td style="text-align: right">56.4%</td>
+                    </tr>
+                    <tr>
+                        <td>6</td>
+                        <td style="text-align: right">1,867</td>
+                        <td style="text-align: right">54.7%</td>
+                        <td style="text-align: right">57.0%</td>
+                    </tr>
+                    <tr>
+                        <td>7</td>
+                        <td style="text-align: right">1,867</td>
+                        <td style="text-align: right">57.7%</td>
+                        <td style="text-align: right">56.3%</td>
+                    </tr>
+                    <tr>
+                        <td>8</td>
+                        <td style="text-align: right">1,867</td>
+                        <td style="text-align: right">61.0%</td>
+                        <td style="text-align: right">59.7%</td>
+                    </tr>
+                    <tr>
+                        <td>9</td>
+                        <td style="text-align: right">1,867</td>
+                        <td style="text-align: right">65.2%</td>
+                        <td style="text-align: right">60.7%</td>
+                    </tr>
+                    <tr>
+                        <td>10（最高）</td>
+                        <td style="text-align: right">1,868</td>
+                        <td style="text-align: right">72.0%</td>
+                        <td style="text-align: right">63.0%</td>
+                    </tr>
+                </tbody>
+            </table>
+            <ul>
+                <li>
+                    <strong>基準不是可靠的機率預報。</strong> 最低那一等分預測
+                    31.5%，實際 55.1%；合計也偏低，平均預測 52.8%，實際
+                    56.8%。這是真實的限制。
+                </li>
+                <li>
+                    <strong>原因不知道。</strong>
+                    審查時查過打分和校準的程式，沒有找到確切的錯誤；這些表也不能證明是市場隨年代改變造成的。要查清楚得另外切年份或重估，那是登記以外的比較，這次不做。
+                </li>
+                <li>
+                    <strong>對主結果的影響只能擋掉一部分。</strong>
+                    差距是同一個月裡相減，整個月一起偏的部分會抵銷；同一個月裡，有的股票偏多、有的偏少，就<strong>不保證完全抵銷</strong>。能看到的旁證是扣不扣基準的差距很接近（-0.7
+                    對 -0.9、+0.6 對 +0.6）。
+                </li>
+                <li>
+                    猜錯程度（Brier，越小越準）：只用基準
+                    0.2538，加型態自己的價位 0.2543，加大量帶
+                    0.2542。加了支撐壓力都沒有更準。
+                </li>
+                <li>
+                    基準自己挑預測最高的三分之一，原始差值是 +5.6，範圍 +2.5 到
+                    +8.2，前後段
+                    +5.9／+5.4。它排得出高低，但機率的數字不準，兩件事不衝突。這個數字沒有檢定、沒有扣成本，也是看過的歷史，不能當買進規則。
+                </li>
+            </ul>
+            <h3 id="每一題往哪個方向">每一題往哪個方向</h3>
+            <p>
+                模型每年重學一次。係數大於
+                0，是同樣條件下比較常先漲。相鄰年份的訓練資料大半重疊，所以「每年都一樣」不是
+                13 次獨立驗證。
+            </p>
+            <ul>
+                <li>
+                    <strong>兩把尺的「踩在支撐上」，13 年都是負的</strong
+                    >，也就是同樣條件下比較少先漲；幅度從 2014 年的 -0.11 和
+                    -0.13，縮小到 2026 年的 -0.02 和
+                    -0.03。這只是模型學到的方向，沒有檢定，不能說踩在支撐上比較差，更不能說「支撐有效」。
+                </li>
+                <li>
+                    大量帶「頭上 1 個 ATR 以內就有壓力」，13
+                    年都是負的；「頭上沒有帶」13
+                    年都是正的。型態自己的價位，「頭上沒有前高」13 年都是正的。
+                </li>
+                <li>
+                    全部格子和逐年數字在
+                    <a
+                        href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261226-lp-support-resistance/compare.md#6-%E6%AF%8F%E9%A1%8C%E7%9A%84%E6%96%B9%E5%90%91"
+                        >compare.md 第 6 節</a
+                    >。
+                </li>
+            </ul>
+            <h3 id="在哪裡比較準">在哪裡比較準</h3>
+            <p>
+                同一份名單，在組內和同月同組的全部比。只報範圍，沒有
+                p，也沒有判定。
+            </p>
+            <table>
+                <thead>
+                    <tr>
+                        <th>組</th>
+                        <th>型態自己的價位</th>
+                        <th>大量帶</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>電子</td>
+                        <td>-0.4 [-3.4, +2.6]</td>
+                        <td>+0.3 [-3.2, +3.9]</td>
+                    </tr>
+                    <tr>
+                        <td>非電子</td>
+                        <td>-1.7 [-4.7, +1.6]</td>
+                        <td>+1.1 [-2.3, +4.5]</td>
+                    </tr>
+                    <tr>
+                        <td>大盤多頭</td>
+                        <td>-1.2 [-3.9, +1.8]</td>
+                        <td>+0.4 [-2.8, +3.6]</td>
+                    </tr>
+                    <tr>
+                        <td>大盤非多頭</td>
+                        <td>+0.2 [-6.3, +6.1]</td>
+                        <td>+1.1 [-4.6, +5.8]</td>
+                    </tr>
+                </tbody>
+            </table>
+            <p>
+                八格的範圍都包含 0，看不出哪一組特別準。大盤狀態算不出來的 1,621
+                筆另列在
+                <a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261226-lp-support-resistance/compare.md#8-%E5%88%86%E7%B5%84p5"
+                    >compare.md 第 8 節</a
+                >，不給範圍；產業用的是現在的分類。
+            </p>
+            <h3 id="其他登記過的項目">其他登記過的項目</h3>
+            <ul>
+                <li>
+                    <strong>每年每月挑了多少：</strong> 型態自己的價位每年 28.4%
+                    到 34.5%，大量帶 29.3% 到 39.2%；148
+                    個月裡沒有空月。逐年逐月表在
+                    <a
+                        href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261226-lp-support-resistance/compare.md#7-%E6%AC%A1%E8%A6%81%E9%A0%85%E7%9B%AE"
+                        >compare.md 第 7 節</a
+                    >。
+                </li>
+                <li>
+                    <strong>敏感度 R1–R7：</strong> 兩把尺全部列在
+                    <a
+                        href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261226-lp-support-resistance/compare.md#9-%E6%95%8F%E6%84%9F%E5%BA%A6"
+                        >compare.md 第 9 節</a
+                    >。型態自己的價位只有一項和主結果不同：把挑出來的未知全算先漲、其他全算先跌時，差距變成
+                    +0.3，那是最有利的界線，不是估計。
+                </li>
+                <li>
+                    <strong>先漲／沒先漲</strong
+                    >那次重判和<strong>兩把合起來</strong>都沒做：登記規定至少一把、兩把都有幫助才做。沒做不代表兩把沒有互補。
+                </li>
+            </ul>
+            <h2 id="限制">限制</h2>
+            <ul>
+                <li>
+                    <strong>歷史已經曝光。</strong> 2010 到 2026-10-12
+                    的價格早就被前作看過，選這個題目時也看過前作的結果；這次比較之後，LP
+                    依支撐壓力分組的結果也算看過了。逐年往前學只擋得住「用未來估模型」。
+                </li>
+                <li>
+                    <strong>不是交易績效。</strong>
+                    沒有進出場、沒有算成本、沒有跟 0050 比。先漲 4 個 ATR
+                    也不等於賺到那 4 個 ATR。
+                </li>
+                <li>
+                    <strong>只對這八項、切五格的基準成立。</strong>
+                    換一種基準，剩下多少可能不同；這個基準本身也<a
+                        href="#%E5%9F%BA%E6%BA%96%E6%BA%96%E4%B8%8D%E6%BA%96"
+                        >不夠準</a
+                    >。
+                </li>
+                <li>
+                    範圍說的是這份逐年名單，不含模型重學一次的變動（那是 R2）。
+                </li>
+                <li>
+                    前高離多遠和「最近漲多少」幾乎是同一件事。基準切五格是為了扣掉它，但扣不完彎的關係。
+                </li>
+                <li>
+                    LP 沒有要求回檔多深，低點夠大（1.5 個
+                    ATR）就算。它是常見的事件，不是稀有訊號。
+                </li>
+                <li>
+                    大量帶是日線近似。和分鐘線比，上方約 12%、下方約 8%
+                    會偏超過一格。
+                </li>
+                <li>
+                    產業用現在的分類；母體的下市股不完整，不能排除存活偏差；停牌認不出來，算缺價。
+                </li>
+                <li>
+                    <strong>沒有從逐筆標籤重算差距與範圍。</strong> Jean
+                    的審查用現有的表獨立核對了排定與標籤的主鍵、四種結果、六組未知率和覆蓋加總，不是獨立重抽。
+                </li>
+            </ul>
+            <h2 id="承諾-vs-交付">承諾 vs 交付</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>承諾</th>
+                        <th>實際交付</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>
+                            型態自己的價位、大量帶各自判定，扣掉基準後能不能多分出先漲的
+                        </td>
+                        <td>
+                            <a href="#%E4%B8%BB%E6%AF%94%E8%BC%83">主比較</a
+                            >：型態自己的價位「排除好處」，大量帶「不能確定」；頭條「分不出來」
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>挑出來的和全部，四種結果並列，未決不算失效</td>
+                        <td>
+                            <a
+                                href="#%E6%8C%91%E5%87%BA%E4%BE%86%E7%9A%84%E5%9B%9B%E7%A8%AE%E7%B5%90%E6%9E%9C"
+                                >挑出來的四種結果</a
+                            >
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>
+                            兩把都有幫助時，描述合起來比單獨一把多多少，不判定
+                        </td>
+                        <td>
+                            未交付：條件沒有發生。沒有一把有幫助，照登記不做；沒做不代表沒有互補（<a
+                                href="#%E5%BE%85%E8%A7%A3%E5%95%8F%E9%A1%8C%E7%9A%84%E7%8B%80%E6%85%8B"
+                                >待解問題</a
+                            >的 20261221-ma-bull-terrain#Q2）
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>
+                            原始差值、每年每月挑了多少、基準自己的準度與自己挑的結果
+                        </td>
+                        <td>
+                            原始差值在<a href="#%E4%B8%BB%E6%AF%94%E8%BC%83"
+                                >主比較</a
+                            >；準度與自己挑在<a
+                                href="#%E5%9F%BA%E6%BA%96%E6%BA%96%E4%B8%8D%E6%BA%96"
+                                >基準準不準</a
+                            >；覆蓋率摘要在<a
+                                href="#%E5%85%B6%E4%BB%96%E7%99%BB%E8%A8%98%E9%81%8E%E7%9A%84%E9%A0%85%E7%9B%AE"
+                                >其他登記過的項目</a
+                            >，逐年逐月表在
+                            <a
+                                href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261226-lp-support-resistance/compare.md#7-%E6%AC%A1%E8%A6%81%E9%A0%85%E7%9B%AE"
+                                >compare.md 第 7 節</a
+                            >
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>
+                            電子與非電子、大盤多頭與非多頭各自的差距，只報範圍、不判定
+                        </td>
+                        <td>
+                            <a
+                                href="#%E5%9C%A8%E5%93%AA%E8%A3%A1%E6%AF%94%E8%BC%83%E6%BA%96"
+                                >在哪裡比較準</a
+                            >
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+            <h2 id="待解問題的狀態">待解問題的狀態</h2>
+            <p>方向草稿已凍結，狀態只寫在這裡。</p>
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>狀態</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>20261221-ma-bull-terrain#Q1</td>
+                        <td>
+                            部分回答：LP 依兩把尺挑，分不出來。LS 還沒做，留在
+                            Q3。
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>20261221-ma-bull-terrain#Q2</td>
+                        <td>
+                            部分回答：兩把尺第一次放在同一批事件上各自判定，沒有一把確定有用；照登記不判定兩者高下，也沒有做合起來的版本。
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>Q1</td>
+                        <td>
+                            已關閉（沒有候選）：沒有一把尺「有幫助」，所以沒有東西要在新資料上確認。
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>Q2</td>
+                        <td>
+                            仍開放：突破後回測守住，要當成另一個當時才決策的事件，另開方向。
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>Q3</td>
+                        <td>
+                            仍開放：LS、W 底頸線、2B
+                            站回還沒用這兩把尺考過。要做就另開方向，而且先確認那種事件的筆數看得到多小的差別。
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>新增，未排入</td>
+                        <td>
+                            基準為什麼在預測偏低的那幾等分差這麼多？這是看過結果之後才提出的方法問題。要查就獨立登記、寫明歷史已曝光，不能用來改這次的判定。
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+            <h2 id="資料與產物在哪裡">資料與產物在哪裡</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>內容</th>
+                        <th>位置</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>計數、未知率、比較的彙總與收據</td>
+                        <td>
+                            本任務的 <code>counts/</code>、<code>compare/</code>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>事件表、排定表、逐筆標籤</td>
+                        <td>
+                            研究資料根目錄
+                            <code>tasks/20261226-lp-support-resistance/</code>
+                            的
+                            <code>counts-lp-20261227-2/</code
+                            >、<code>labels-lp-20261227-2/</code>、<code
+                                >compare-lp-20261227-2/</code
+                            >
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>結果曝光紀錄</td>
+                        <td>
+                            <a
+                                href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/docs/en/research-registry.json"
+                                >research-registry.json</a
+                            >
+                            的
+                            <code
+                                >20261226-lp-support-resistance-exposure-lp-20261227-2</code
+                            >
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>共用資料</td>
+                        <td>
+                            <code>adjusted-daily-v1</code> 的世代
+                            <code>2026-12-24-20261225T123048Z</code>，讀到
+                            2026-10-12；取得方式見<a
+                                href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/docs/en/research-derived-data.md"
+                                >資料契約</a
+                            >
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>定義與程式</td>
+                        <td>
+                            <a
+                                href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/docs/en/research-program.md"
+                                >研究總覽</a
+                            >的 <code>lp-support.v1</code>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+            <p>
+                研究資料根目錄是
+                <code>STOCK_RESEARCH_SHARED_ROOT</code>。這個研究沒有 hold
+                資料世代，那個世代之後可能被清掉；彙總和標籤不受影響，但要從價格重算就得用當時的世代重數。結果檔裡的
+                <code>76e19007</code>、<code>6d036277</code> 是 #238
+                裡的提交，squash 合併後不在 <code>main</code> 的歷史上，要從
+                <a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/pull/238/commits"
+                    >#238 的提交紀錄</a
+                >看。
+            </p>
+            <h2 id="接下來">接下來</h2>
+            <ul>
+                <li>
+                    兩把尺都不加到 LP
+                    的規則裡，也不當成單獨的買點或避開的理由。這是「沒有看出差別」，不是「看了會害你」。
+                </li>
+                <li>
+                    不為了大量帶的上限很靠近
+                    3，就換種子、加輪數、改門檻，或另切年份、市場再試。
+                </li>
+                <li>不開新資料確認，不做停損與帳戶回測。</li>
+                <li>
+                    要再問支撐壓力，就換一個問題另外登記，見<a
+                        href="#%E5%BE%85%E8%A7%A3%E5%95%8F%E9%A1%8C%E7%9A%84%E7%8B%80%E6%85%8B"
+                        >待解問題</a
+                    >。
+                </li>
+                <li>#185、#187、#188 維持暫緩，本研究不依賴它們。</li>
+            </ul>
+            <h2 id="讀了什麼">讀了什麼</h2>
+            <p>
+                本報告只整理已保存的紀錄：<a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261226-lp-support-resistance/mission.md"
+                    >mission.md</a
+                >、<a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261226-lp-support-resistance/calibration.md"
+                    >calibration.md</a
+                >、<a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261226-lp-support-resistance/counts.md"
+                    >counts.md</a
+                >、<a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261226-lp-support-resistance/compare.md"
+                    >compare.md</a
+                >、<code>compare/summary.json</code>、<code
+                    >compare/run_receipt.json</code
+                >
+                與 #238 的審查留言。沒有讀價格，沒有打開逐筆標籤檔，也沒有讀
+                2026-10-12 以後的資料。登記寫明合併後不再編輯，所以
+                <a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261226-lp-support-resistance/mission.md"
+                    >mission.md</a
+                >
+                開頭的狀態停在「還沒讀任何真實結果」；現況以本報告為準。
+            </p>
+            <p class="source">
+                本頁由
+                <a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261226-lp-support-resistance/build_web_report.py"
+                    >build_web_report.py</a
+                >
+                從
+                <a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261226-lp-support-resistance/report.md"
+                    >report.md</a
+                >
+                產生，內容以 report.md 為準；連到其他檔案的連結開啟 GitHub 上
+                main 的版本。
+            </p>
+        </main>
+    </body>
+</html>

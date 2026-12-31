@@ -1,0 +1,248 @@
+{
+  "run_id": "lp-20261227-2",
+  "generation": "2026-12-24-20261225T123048Z",
+  "commit": "138d9a41a7ce4e9aa479deddeff265419967f450",
+  "shared_data": {
+    "family": "adjusted-daily-v1",
+    "generation": "2026-12-24-20261225T123048Z",
+    "asof": "2026-12-24",
+    "basis": "reference_factor_adjusted",
+    "file": "D:\\StockData\\stock-research\\derived\\adjusted-daily-v1\\generations\\2026-12-24-20261225T123048Z\\reference_factor_adjusted\\manifest.json",
+    "sha256": "4333405053d4a269428416bad702017ae98c4404ca09ddcdfe1580f8eb36a588",
+    "status_sha256": "1e6be84b6d44e19d50689c3b36f3b34d54d698c8804e5931c70f799859f3020c",
+    "as_of": "2026-10-12",
+    "as_of_method": "price_basis.prepare_prices at as_of from the generation's raw quotes and actions snapshot",
+    "definition": "price-basis.v2",
+    "actions_sha256": "e79109c5cfbf1b92c3c6b54015f5fa6a0f44259c72bcb521598a3e44bed96758",
+    "calendar": {
+      "source": "caller",
+      "sessions": 4110,
+      "first": "2010-01-04",
+      "last": "2026-10-12",
+      "sha256": "be807040b3299ca60b5fd128122c6b71a0606aec0ba941699ffad2e4d37672c0"
+    },
+    "codes": 1
+  },
+  "stocks_this_time": 1942,
+  "workers": 4,
+  "wall_seconds": 1033.2,
+  "definition": "lp-support.v1/counts",
+  "outcome_labels_made": false,
+  "sample": {
+    "first_t0": "2011-01-03",
+    "last_t0": "2026-04-17"
+  },
+  "universe": {
+    "stocks": 1942,
+    "stocks_without_valid_rows": 0,
+    "stocks_last_valid_before_cutoff": 34,
+    "valid_rows": 6266280,
+    "quality_true_bad_ohlc": 0,
+    "widened_high_low": 0,
+    "lp_days": 152628,
+    "eligible_days": 4747637,
+    "eligible_lp_days": 135531,
+    "eligible_unknown_days": 3259,
+    "events": 26626
+  },
+  "events": {
+    "after_cooldown": 26626,
+    "stocks": 1841,
+    "by_year": {
+      "2011": 1143,
+      "2012": 1653,
+      "2013": 1790,
+      "2014": 1464,
+      "2015": 1724,
+      "2016": 1333,
+      "2017": 1948,
+      "2018": 1327,
+      "2019": 1985,
+      "2020": 1987,
+      "2021": 2070,
+      "2022": 1518,
+      "2023": 2276,
+      "2024": 1960,
+      "2025": 1763,
+      "2026": 685
+    }
+  },
+  "baseline_inputs_unknown": {
+    "atr0": 0,
+    "ret20": 0,
+    "ret60": 0,
+    "dd120": 0,
+    "atrp": 0,
+    "liq": 0,
+    "dist60": 0,
+    "size_atr": 0,
+    "mkt60": 110
+  },
+  "unknown": {
+    "baseline": {
+      "events": 26626,
+      "unknown": 110,
+      "share": 0.004131300232855104,
+      "passes": true
+    },
+    "price": {
+      "events": 26516,
+      "unknown": 1582,
+      "share": 0.05966209081309398,
+      "passes": true
+    },
+    "volume": {
+      "events": 26516,
+      "unknown": 1838,
+      "share": 0.06931663901040881,
+      "passes": true
+    }
+  },
+  "unknown_reasons": {
+    "price": {
+      "gap": 1582
+    },
+    "volume": {
+      "bands": 1548,
+      "support_window": 290
+    }
+  },
+  "unknown_by_year": {
+    "price": {
+      "2011": 42,
+      "2012": 84,
+      "2013": 84,
+      "2014": 80,
+      "2015": 59,
+      "2016": 89,
+      "2017": 135,
+      "2018": 87,
+      "2019": 157,
+      "2020": 134,
+      "2021": 122,
+      "2022": 98,
+      "2023": 152,
+      "2024": 137,
+      "2025": 91,
+      "2026": 31
+    },
+    "volume": {
+      "2011": 49,
+      "2012": 94,
+      "2013": 106,
+      "2014": 99,
+      "2015": 72,
+      "2016": 105,
+      "2017": 149,
+      "2018": 106,
+      "2019": 174,
+      "2020": 161,
+      "2021": 140,
+      "2022": 113,
+      "2023": 176,
+      "2024": 157,
+      "2025": 100,
+      "2026": 37
+    }
+  },
+  "unknown_in_both": 1580,
+  "common": {
+    "events": 24676,
+    "scored": 20339,
+    "scored_stocks": 1772,
+    "by_year": {
+      "2011": 1094,
+      "2012": 1559,
+      "2013": 1684,
+      "2014": 1365,
+      "2015": 1652,
+      "2016": 1228,
+      "2017": 1799,
+      "2018": 1221,
+      "2019": 1811,
+      "2020": 1826,
+      "2021": 1930,
+      "2022": 1405,
+      "2023": 2100,
+      "2024": 1802,
+      "2025": 1552,
+      "2026": 648
+    }
+  },
+  "own_sample_scored": {
+    "price": 20558,
+    "volume": 20341
+  },
+  "training_events": {
+    "2014": 3540,
+    "2015": 5167,
+    "2016": 6543,
+    "2017": 7895,
+    "2018": 9513,
+    "2019": 11145,
+    "2020": 12548,
+    "2021": 14441,
+    "2022": 16221,
+    "2023": 17797,
+    "2024": 19710,
+    "2025": 21734,
+    "2026": 23139
+  },
+  "size_problems": [],
+  "cells": {
+    "price": {
+      "up": [
+        6786,
+        5926,
+        4679,
+        862,
+        6423
+      ],
+      "down": [
+        2047,
+        3423,
+        8463,
+        9608,
+        1135
+      ],
+      "on_share": 0.5712838385475766,
+      "on_separates": true
+    },
+    "volume": {
+      "up": [
+        15578,
+        2822,
+        1912,
+        1403,
+        2961
+      ],
+      "down": [
+        7762,
+        4795,
+        6388,
+        5731,
+        0
+      ],
+      "on_share": 0.424298913924461,
+      "on_separates": true
+    },
+    "same_answer": {
+      "up": 0.3066542389366186,
+      "down": 0.30940995299076024,
+      "on": 0.5060382557951045
+    }
+  },
+  "groups": {
+    "electronics": {
+      "0": 12027,
+      "1": 12649
+    },
+    "market_up": {
+      "-1": 1621,
+      "0": 3998,
+      "1": 19057
+    }
+  },
+  "unknown_cause": null,
+  "closed": {}
+}

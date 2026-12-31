@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import subprocess
 from pathlib import Path
 from typing import Any, cast
 
@@ -177,6 +178,48 @@ def test_scheduled_mode_never_reads_a_stale_rebuild_as_a_holiday(tmp_path: Path,
     assert [line["outcome"] for line in forward.read_attempts(tmp_path)] == ["on_time"]
 
 
+def _git_timeout(*_args: Any, **_kwargs: Any) -> dict[str, Any]:
+    raise subprocess.TimeoutExpired(["git", "worktree", "list"], 60)
+
+
+def test_a_git_timeout_while_waiting_does_not_end_the_wait(tmp_path: Path, fake_generation: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> None:
+    clock = _Clock("2026-10-22 21:00")
+    stale = {"generation": "g21", "asof": "2026-10-21", "built_at_utc": "2026-10-21T12:30:00+00:00"}
+    fresh = {"generation": "g22", "asof": "2026-10-22", "built_at_utc": "2026-10-22T13:40:00+00:00"}
+
+    def generation(generation: str | None = None) -> dict[str, Any]:
+        if taipei("2026-10-22 21:10") <= clock.now < taipei("2026-10-22 21:40"):
+            return _git_timeout()
+        return fresh if clock.now >= taipei("2026-10-22 21:40") else stale
+
+    monkeypatch.setattr(forward, "current_generation", generation)
+    path = forward.scheduled_record(tmp_path, ["1101"], code_commit="c" * 40, clock=clock, sleep=clock.sleep)
+    assert path == tmp_path / "days" / "2026-10-22.parquet"
+    assert [line["outcome"] for line in forward.read_attempts(tmp_path)] == ["on_time"]
+
+
+def test_a_closed_day_with_one_git_timeout_ends_not_recorded(tmp_path: Path, fake_generation: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> None:
+    clock = _Clock("2026-12-25 21:00")
+    stale = {"generation": "g24", "asof": "2026-12-24", "built_at_utc": "2026-12-24T12:40:00+00:00"}
+    slow = taipei("2026-12-26 04:00")
+    monkeypatch.setattr(forward, "current_generation", lambda generation=None: _git_timeout() if clock.now == slow else stale)
+    assert forward.scheduled_record(tmp_path, ["1101"], code_commit="c" * 40, clock=clock, sleep=clock.sleep) is None
+    lines = forward.read_attempts(tmp_path)
+    assert [line["outcome"] for line in lines] == ["not_recorded"]
+    assert "not refreshed" in lines[0]["reason"] and lines[0]["generation_asof"] == "2026-12-24"
+    assert clock.now > slow
+
+
+def test_a_wait_that_ends_on_a_git_timeout_is_failed_not_unrecorded(tmp_path: Path, fake_generation: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> None:
+    clock = _Clock("2026-10-22 21:00")
+    monkeypatch.setattr(forward, "current_generation", _git_timeout)
+    with pytest.raises(subprocess.TimeoutExpired):
+        forward.scheduled_record(tmp_path, ["1101"], code_commit="c" * 40, clock=clock, sleep=clock.sleep)
+    lines = forward.read_attempts(tmp_path)
+    assert len(lines) == 1 and lines[0]["outcome"] == "failed" and lines[0]["reason"].startswith("TimeoutExpired")
+    assert taipei("2026-10-23 08:30") <= clock.now <= taipei("2026-10-23 09:00")
+
+
 def test_scheduled_mode_waits_out_a_busy_producer(tmp_path: Path, fake_generation: dict[str, Any]) -> None:
     clock = _Clock("2026-10-22 21:00")
 
@@ -238,8 +281,6 @@ def test_a_failed_record_leaves_one_line_not_two(tmp_path: Path, fake_generation
 
 
 def test_untracked_files_are_ignored_and_code_changes_stay_dirty(tmp_path: Path) -> None:
-    import subprocess
-
     from scripts.record_momentum_forward_day import _code_identity
 
     def git(*arguments: str) -> None:

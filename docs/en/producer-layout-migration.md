@@ -45,7 +45,7 @@ The submodule name and path are `stock-data-downloader`, URL
 `https://github.com/TaiwanCCyoyo/stock-data-downloader`, pinned at
 `8795859880eef99c0968fc6c3bca4863743003d2`. Default live reads use
 `<research checkout>/stock-data-downloader/data`. Query, universe metadata, CLI,
-dashboard metadata/name mapping and nightly preparation share the resolver.
+dashboard metadata/name mapping share the resolver.
 `STOCK_PRODUCER_DATA_ROOT` remains an explicit absolute override; invalid or
 missing configured roots fail without fallback. Explicit task roots and saved
 snapshots remain explicit; historical paths and input provenance are not rewritten.

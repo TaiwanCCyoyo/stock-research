@@ -1,8 +1,8 @@
 # Direction drafts
 
 A direction draft is the reviewable artifact between "an idea came up in conversation" and
-"a mission is written". The owner reads it, confirms the purpose and the shape of the
-answer, and only then does market computation start. It exists because four things went
+"market data is computed": what is asked, what the answer could look like, and what each
+answer would change. It exists because four things went
 missing in the PR17 → PR61 → PR113 chain and could not be recovered afterwards:
 
 | Gap                                    | What happened                                                                                                                                                           |
@@ -18,129 +18,117 @@ The evidence for the cases is in [the examples](#worked-examples). Template:
 
 ## Scope
 
-New studies only. Existing `tasks/*` reports, `study.json` cards and PR113 are not rewritten;
-the examples below are retrospective demonstrations. A study with a draft keeps the draft in
-`tasks/<task-id>/direction-draft.md`. The file is the only record: the PR body collects the
-owner's decisions in plain words (no checkboxes needed), and the agent copies the merged direction
-PR's link into the file. The owner only has to understand what changed in direction; Jean asks
-the owner before merge, or the owner merges after reading it. No formal definition of "consent".
-GitHub keeps the reviewable direction and confirmation record. It is not the only discussion
-surface: when comparing choices, exploring outcome branches or understanding scope benefits
-from interaction, the author must provide an interactive discussion view, not just prose.
-Use the [discussion kit and its data contract](direction-discussion-ui.md); an optional fake
-report can accompany it. Both keep placeholder numbers and visible draft status. The shared
-renderer works standalone and in the Dashboard's dedicated `#directions` / `#direction/<task-id>`
-views. The read-only adapter consumes a reviewed, version-matched model; it does not create a
-research direction. This follows the [2026-11-02 owner clarification](decision-records/2026-11-02-interactive-direction-discussion.md).
-This page changes no study-card or report-kit contract; `study-card.v2` is unchanged (see
-[study-presentation](study-presentation.md#study-cards-v2) for how a `not_evaluated` card may
-point at a draft).
+New studies only. A study keeps its draft in `tasks/<task-id>/direction-draft.md`; that file is
+the only record. Finished reports, cards and drafts are not rewritten.
 
-## Flow
+## Who decides
 
-```mermaid
-flowchart LR
-  A["Draft PR: direction-draft.md<br/>stage: discussing"] --> I["Explore the same revision interactively<br/>compare choices, branches and questions"]
-  I --> J["Export preferences and notes<br/>agent reconciles them into the draft"]
-  J --> B{"Owner confirms the resulting revision:<br/>purpose is right / this is the headline I want"}
-  B -- changes --> A
-  B -- ticked --> C["Agent verifies owner evidence and copies links<br/>stage: agreed; owner merges"]
-  C --> D["Write the mission, then market computation"]
-  D --> E{"Result fits one of the<br/>three headline shapes?"}
-  E -- yes --> F["Fill the numbers, publish"]
-  E -- "no: a fourth shape" --> G["Hold the headline; write<br/>amendments/YYYY-MM-DD-headline-shape.md"]
-  G --> H{"Owner re-ticks and merges the amendment<br/>(still shown with ▢)"} --> F
-```
+The author and Jean decide research choices: the question, definitions, thresholds, what counts as
+useful, and what comes next. The owner handed these over in conversation (2026-12-21, and
+2026-12-25: 「那專案繼續推。這個就交給你了」) and is asked only about **spending money, deleting something that
+cannot be recovered, or changing the long-term direction**. This only covers research choices.
+Everything else that already needs the owner still does: studies put on hold and the other terms
+of the [owner contract](research-owner-contract.md), visual and manual acceptance, scope and data
+authorization, CI and branch protection, security settings, and anything irreversible. So:
 
-| Role                           | Responsibility                                                                                                                                                                                                                                                                                       |
-| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Draft author (Codex or Claude) | Record the owner's purpose and steps remaining; log forks in ⑪ and turn "later" into ⑫ questions. Have a cold-reading subagent state the purpose, main comparison, headline form and primary/secondary boundary from the draft alone. Verify and copy owner confirmations.                           |
-| Executing agent                | Before any market command, verify the agreed draft, owner evidence and merged direction PR. Before publishing, assess the actual result against the agreed shapes; hold any fourth shape for the owner. At closeout write delivery and verbatim purpose in the reports, preserving the frozen draft. |
-| The owner                      | Confirm the purpose, tick the fake headline and the choices C, merge to agree.                                                                                                                                                                                                                       |
+- `owner_purpose` quotes something the owner already said, with its source. Do not ask for a new
+  quote or a tick. With no quote on this exact question, quote the wider direction it serves and
+  say so in ①; never fill one in.
+- `owner_purpose_confirmed` and `fake_headline_approved` hold the link to the review that agreed
+  the draft. They do not claim a new owner confirmation.
+- When one of the three does apply, ask the owner one plain question in conversation. A draft needs
+  no interactive page
+  ([2026-12-28 decision](decision-records/2026-12-28-dashboard-is-a-research-overview.md)).
 
-### GitHub discussion and confirmation
+## Two routes
 
-1. Create `direction-draft.md` from the template with `stage: discussing`. Inventory the
-   predecessor reports and their open questions before proposing scope. Mark unavailable
-   wording or evidence `待確認`; a retrospective example does not authorize a new study.
-2. Open a **draft PR** and append the [direction discussion body](templates/direction-draft-pr.md)
-   to the normal PR description. Link the rendered draft at the exact commit being discussed.
-   The body exposes purpose, the three fake headlines, choices and predecessor dispositions
-   directly on the phone. For a discussion that benefits from interaction, also link a working
-   interactive view and say what the owner can try and what changes as they do. Use the Dashboard
-   entry when a version-matched model is available, or the standalone view. A diagram or short conversational
-   answer remains appropriate for a simpler question; record the presentation choice in ③.
-   Interaction exports preferences and notes tied to the source revision. Reconcile them into
-   the draft and show the resulting change before asking for confirmation; clicks are not approval.
-3. Write the PR body in plain words: what the direction changes, why, and what is given up.
-   Jean asks the owner before merge, or the owner reads it and merges.
-4. Copy the merged direction PR's link into `owner_purpose_confirmed` and
-   `fake_headline_approved`, and record each ⑧ choice as `- C1 決定：…` (or the older
-   `- [x]` plus link); set `stage: agreed`. Changes to purpose, scope or fake headlines go
-   back to the owner in a new direction PR. Freeze the agreed file after merge.
-5. Before opening a computation package, the executing agent reads that evidence again and
-   records the agreed draft commit and the direction PR link in the work package. Once the
-   direction PR is merged, the study may start: the agent writes the mission/preregistration
-   itself (acceptance rules fixed before seeing results) and runs, with no further owner step.
-   A preregistration that changes the owner's question is a direction change and goes back
-   to the owner.
+|                      | History already seen                                                                         | Confirmation on data nobody has read                                                                                           |
+| -------------------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Use it for           | Studies whose **whole outcome window** has already been read, inside work already authorized | A version already frozen, with enough matured new data                                                                         |
+| Pull requests        | Two: the draft with its program, then the results with the report                            | Direction, registration with program, counts, results                                                                          |
+| Rules live in        | The draft; no separate `mission.md`                                                          | `mission.md`                                                                                                                   |
+| Steps                | One run: rows, unknowns and results come out together                                        | [Count first, read outcomes later](artifact-integrity.md#steps-of-one-study-count-first-read-outcomes-later), with its permits |
+| What it may conclude | A description, or a candidate worth confirming later                                         | Whether the candidate held up                                                                                                  |
 
-### Hard gates and their limits
+Go by the last day an outcome reads, not by its start day: today that means every outcome ends by
+2026-10-12. A window that only partly overlaps, or that touches the forward log or a holdout,
+takes the confirmation route.
 
-| Decision | Required behavior                                                                                    | Automatic evidence                                                                                                                                        | Human responsibility                                                                                                                                                                                                                                                                 |
-| -------- | ---------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| D2       | No market computation before the direction PR is merged.                                             | An agreed draft requires approval links and resolved choices. A task with repository-visible results, run receipts or formal reports must pass that gate. | The executing agent verifies the merged direction PR and writes the preregistration before launching any market command. Tests cannot observe earlier executions or external/ignored results absent from CI.                                                                         |
-| D3       | A result outside the three agreed shapes must go back to the owner before any headline is published. | Placeholder/number and title consistency checks catch some wording errors; they cannot classify the result's meaning.                                     | Before publishing report, card or headline, the executing agent records the shape and supporting main-cell evidence in the report's `## 頭條發布確認`; the reviewer checks it. For a fourth shape, both require the owner-confirmed, merged amendment. No self-approved relabelling. |
-| D5       | Every unresolved predecessor question must be carried or explicitly declined with a reason.          | Exact question references, known question states and predecessor dispositions are checked. `closes` alone cannot bypass carrying an unresolved question.  | The draft author inventories actual predecessors and checks closing evidence; the reviewer verifies completeness before owner confirmation. Missing predecessors, old reports without drafts and semantic adequacy of reasons require manual inspection.                             |
+The permits exist so nobody peeks. On history that has been read many times there is nothing
+left to protect, so the short route drops them. It keeps what still changes an answer:
 
-Repository-visible output checks cover non-empty `results/` and `runs/`, `run_receipt.json`,
-`run-receipt.json`, `report.md` and `web-report/index.html` within a task that has a draft.
-Use `preview/index.html` for the fake report. Existing tasks without drafts are not retrofitted.
-These checks are safeguards at review time, not an execution lock or proof of authorization.
+- The comparison, thresholds and what counts as useful are merged before the run and are not
+  changed after it. One run; a correction afterwards is stated as one.
+- **The first number is money:** buying as the rule says, after costs, against 0050 over the same
+  days. Reuse saved trades when they fit. A hit rate or a difference between groups comes second.
+  A question that is not about buying says so in ①.
+- The draft says how small a difference the design could see. If that is larger than what would
+  matter, describe only, or do not run.
+- Every row stays in the denominator, with its unknowns; the program is tested on hand-made cases.
+- One exposure event is committed to the registry before the first outcome is read, so the number
+  of looks at this history stays countable. Saved results keep their final receipt and are frozen.
 
-The shared discussion kit is a presentation layer, not a second approval store. A study-specific
-view must identify its actual task, draft path and exact revision; a demonstrator must say it is
-a demo. Recheck a view against the draft when either changes. The same source and proposed
-feedback contracts apply standalone and in the Dashboard; neither surface may start a run.
+A merged `mission.md` or agreed draft stays in force. To shorten one, the author and Jean write
+down what is dropped and why the answer still means the same, before exposure; the author does not
+decide that alone.
+
+<a id="github-discussion-and-confirmation"></a>
+
+## Steps
+
+1. Read the predecessors' reports and open questions, then write the draft from the
+   [template](templates/direction-draft.md) with `stage: discussing`. Mark unknown wording or
+   evidence `待確認`.
+2. Open the PR with the [short body](templates/direction-draft-pr.md). The body links the draft
+   and does not repeat it.
+3. When Jean agrees, fill in the two links, record each ⑧ choice as `- C1 決定：…` and set
+   `stage: agreed`. After the merge the draft is frozen and the run may start.
+4. No market computation before that merge (D2). The tests check that a task with results has an
+   agreed draft; they cannot see runs outside the repository, so the executing agent checks too.
+5. If the result fits none of the headlines in ②, say so in `report.md`'s `## 頭條發布確認` and
+   propose the wording in the results PR. Jean agrees it there before it is published. The
+   reading of the main number does not change.
+6. Every unresolved predecessor question is carried or declined with a reason. `closes` is a
+   plan, not evidence.
 
 ## Draft contents
 
 Front matter is YAML (the repository already depends on PyYAML). Tables stay in the body
 because they read well on a phone and are parsed row by row.
 
-| Key                                             | Meaning                                                                                                                                                                |
-| ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `schema`, `task_id`, `stage`                    | `direction-draft.v1`; the task directory; `discussing` or `agreed`.                                                                                                    |
-| `owner_purpose`, `owner_purpose_source`         | The owner's own words, one sentence, and where they said it. Never a paraphrase presented as a quote.                                                                  |
-| `owner_purpose_confirmed`                       | `null` until the owner confirms; a link when `agreed`.                                                                                                                 |
-| `fake_headline_approved`                        | `null` until the owner ticks "this is what I want"; a link when `agreed`.                                                                                              |
-| `title`, `title_outcome_multiples`              | The title and the outcome multiples it promises.                                                                                                                       |
-| `outcome_multiples`, `condition_thresholds`     | Outcome targets (`primary`, `secondary`) and look-back condition thresholds, declared apart so thresholds never count.                                                 |
-| `title_outcome_terms`                           | Definitions of outcome words such as 大漲 or 飆股 when the title or card uses them.                                                                                    |
-| `based_on`, `carries`, `closes`, `open_choices` | Predecessors; questions (`<task-id>#Q<n>`) carried or intended to close; owner choices C1… awaiting a tick. `closes` must also be carried and is not closing evidence. |
+| Key                                                 | Meaning                                                                                                                                                           |
+| --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `schema`, `task_id`, `stage`                        | `direction-draft.v1`; the task directory; `discussing` or `agreed`.                                                                                               |
+| `owner_purpose`, `owner_purpose_source`             | The owner's own words, one sentence, and where they said it. Never a paraphrase presented as a quote.                                                             |
+| `owner_purpose_confirmed`, `fake_headline_approved` | `null` while discussing; the link to the agreeing review when `agreed`.                                                                                           |
+| `title`, `title_outcome_multiples`                  | The title and the outcome multiples it promises.                                                                                                                  |
+| `outcome_multiples`, `condition_thresholds`         | Outcome targets (`primary`, `secondary`) and look-back condition thresholds, declared apart so thresholds never count.                                            |
+| `title_outcome_terms`                               | Definitions of outcome words such as 大漲 or 飆股 when the title or card uses them.                                                                               |
+| `based_on`, `carries`, `closes`, `open_choices`     | Predecessors; questions (`<task-id>#Q<n>`) carried or intended to close; choices C1… still to be made. `closes` must also be carried and is not closing evidence. |
 
 Body sections, fixed order, headings `## ①` … `## ⑫`:
 
-| #   | Section                        | Content                                                                                                                                                      |
-| --- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| ①   | Purpose and decisions          | Verbatim purpose; what the owner does if the answer holds / does not hold / cannot be told; numbered table of steps still missing (or "0 步" with a reason). |
-| ②   | Fake headline                  | One `>` line per branch, numbers as `▢▢%`; then "□ 這就是我要的".                                                                                            |
-| ③   | Report skeleton                | 3–5 main panels: sentence, chart, denominator, period, primary or secondary.                                                                                 |
-| ④   | Condition vs outcome legend    | The fixed legend below plus a one-line plain definition for each term.                                                                                       |
-| ⑤   | Predecessor → this → follow-up | Mermaid or table; whether the denominator is shared.                                                                                                         |
-| ⑥   | Data                           | Shared-data IDs; whether the period was already seen.                                                                                                        |
-| ⑦   | Not done / known traps         | Each "not done" that touches the purpose links to a Q in ⑫ or a step in ①.                                                                                   |
-| ⑧   | Owner choices                  | `- C1 …` with what changes if chosen; `- C1 決定：…` once decided (older: `- [x]` plus a link).                                                              |
-| ⑨   | Size limit                     | Work packages, longest computation.                                                                                                                          |
-| ⑩   | Promises                       | One row per promise in the title or card (承諾, 主要／次要, 對應主格). Frozen with the draft; delivery is written in `report.md`, never here.                |
-| ⑪   | Fork log                       | One row per fork, kept even when dropped.                                                                                                                    |
-| ⑫   | Open questions                 | One row per question, with where it is stuck and how it closes.                                                                                              |
+| #   | Section                        | Content                                                                                                                                             |
+| --- | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ①   | Purpose and decisions          | Verbatim purpose; what we do if the answer holds / does not hold / cannot be told; numbered table of steps still missing (or "0 步" with a reason). |
+| ②   | Fake headline                  | One `>` line per branch, numbers as `▢▢%`.                                                                                                          |
+| ③   | Report skeleton                | 3–5 main panels: sentence, chart, denominator, period, primary or secondary.                                                                        |
+| ④   | Condition vs outcome legend    | The legend below when `outcome_multiples` has a value; always a one-line plain definition for each term.                                            |
+| ⑤   | Predecessor → this → follow-up | Mermaid or table; whether the denominator is shared.                                                                                                |
+| ⑥   | Data                           | Shared-data IDs; whether the period was already seen.                                                                                               |
+| ⑦   | Not done / known traps         | Each "not done" that touches the purpose links to a Q in ⑫ or a step in ①.                                                                          |
+| ⑧   | Choices                        | `- C1 …` with what changes if chosen; `- C1 決定：…` once decided (older: `- [x]` plus a link).                                                     |
+| ⑨   | Size limit                     | Work packages, longest computation.                                                                                                                 |
+| ⑩   | Promises                       | One row per promise in the title or card (承諾, 主要／次要, 對應主格). Frozen with the draft; delivery is written in `report.md`, never here.       |
+| ⑪   | Fork log                       | One row per fork, kept even when dropped.                                                                                                           |
+| ⑫   | Open questions                 | One row per question, with where it is stuck and how it closes.                                                                                     |
 
-### Legend (fixed text in ④)
+### Legend (in ④, only for studies with outcome multiples)
 
 Condition numbers are **thresholds** with a stated base; outcome numbers are **targets** with
 the price written out. "翻倍" always means outcome target 2x. Condition and outcome numbers carry
-different small labels on the page. Every draft and report reuses the same 100-yuan example:
+different small labels on the page. Use the same 100-yuan example. A study that asks about
+returns or price moves in percent has no outcome multiple and leaves it out:
 
 ```text
            過去 ◀──────────── 今天 t0（起點 100 元）────────────▶ 未來
@@ -160,7 +148,7 @@ Columns of ⑪: `ID | 日期 | 提出者 | 分岔 | 結果 | 理由 | 來源 | �
   not a source; quote one sentence instead. This is the answer to "the owner could not remember
   why we went this way".
 - While `stage: discussing`, date, proposer and source may say `待確認` (not found). At
-  `agreed` any `待確認` fails, the same as the purpose gate. A fork dropped with "later" must
+  `agreed` any `待確認` fails. A fork dropped with "later" must
   become a question.
 - Carrying a predecessor's question goes in `carries`, not a log row; only declining needs a
   row (result 不承接, with the `<task-id>#Q<n>` named in the fork text and a reason).
@@ -195,34 +183,19 @@ only); the accepted form is `…讓 2 倍機率下降？（另附 3／5／10 倍
 stopped by R1b. The "same bracket" test is deliberately crude; a bracketless secondary clause
 fails and is worded into a bracket.
 
-## Fake headline gate
+## Fake headline
 
-Before any market computation, ② must hold one headline per outcome branch with every number as
-`▢▢%` (no digits before `%`). The owner ticks "this is what I want". Only then is `stage` set
-to `agreed` and the computation package opened. A headline that is a real percentage fails the
-check. Both confirmation links, resolved choices and the manual D2 check above are mandatory;
-a checked box copied by an agent is not sufficient on its own.
-
-A **fourth shape** is a result that fits none of the three branches, for example the direction
-reverses, only a secondary cell moves, one of two conditions holds, samples are too small, or the
-signal is so common that "has signal" is almost everyone. The headline is held, and
-`amendments/YYYY-MM-DD-headline-shape.md` names the shape, why three branches cannot hold it, and
-the new fake headline (still `▢`). It changes presentation only, never the preregistered reading
-of the main cell. The owner re-ticks in a draft PR containing only the amendment; the headline is
-published only after the owner confirms and merges it. Until then the report, card and PR
-description must hold the proposed public headline. In `report.md`'s `## 頭條發布確認`, record
-the chosen shape, supporting result location, and the amendment/owner-confirmation links when
-applicable. A reviewer checks this before publication. Semantic fit is a manual gate; passing
-the wording validator is not proof that the result fits an agreed shape.
+Before any market computation, ② holds one headline per outcome branch with every number as
+`▢▢%` (no digits before `%`). Step 5 above covers a result that fits none of them.
 
 ## From draft to mission and report
 
-| Draft                                 | Goes to                                                                                                                                             |
-| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| ①, ②, ④                               | The mission's plain summary links the draft rather than rewriting it; decisions cite `← C2` / `← L4`.                                               |
-| ②, ③                                  | After the publication gate, promote the optional `preview/index.html` to `web-report/index.html`, replace placeholders and remove the draft banner. |
-| ⑩                                     | A `## 承諾 vs 交付` table in `report.md` (columns 承諾, 實際交付; one row per ⑩ promise) (R5).                                                      |
-| ⑪, ⑫, `based_on`, `carries`, `closes` | The author maintains `research-lineage.md` from these and verified delivery evidence; no generator is provided by this PR.                          |
+| Draft                                 | Goes to                                                                                                                              |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| ①, ②, ④                               | A `mission.md`, where the study has one, links the draft rather than rewriting it.                                                   |
+| ②, ③                                  | At closeout, promote the optional `preview/index.html` to `web-report/index.html`, replace placeholders and remove the draft banner. |
+| ⑩                                     | A `## 承諾 vs 交付` table in `report.md` (columns 承諾, 實際交付; one row per ⑩ promise) (R5).                                       |
+| ⑪, ⑫, `based_on`, `carries`, `closes` | The author maintains `research-lineage.md` from these and verified delivery evidence; no generator is provided by this PR.           |
 
 ### Report links and delivery records
 
@@ -251,8 +224,7 @@ Use the existing report-link conventions without adding fields to `study-card.v2
 
 Before closeout, the reviewer must follow every delivery/evidence or unanswered-question link
 and compare the claim with its source. R5 checks the table's coverage and non-empty cells, not
-the truth of delivery, link availability or adequacy of an answer. Passing it cannot replace
-this review or owner acceptance.
+the truth of delivery, link availability or adequacy of an answer.
 
 This aligns with the lineage conventions in the PR113/PR138 report work. It does not claim
 their presentation has been accepted or modify those studies. The Dashboard direction entry

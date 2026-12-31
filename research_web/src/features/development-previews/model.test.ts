@@ -5,7 +5,6 @@ import {
     localPreviewUrl,
     openMainDashboard,
     readPreviewIndex,
-    startPreview,
 } from "./model.ts";
 
 const item = {
@@ -115,45 +114,6 @@ test("loading is read-only and forwards cancellation without retrying", async ()
     );
 });
 
-test("launch uses explicit protected POST and accepts only ready or starting", async () => {
-    const signal = new AbortController().signal;
-    const fetcher: typeof fetch = async (_url, options) => {
-        assert.equal(options?.method, "POST");
-        assert.equal(
-            new Headers(options?.headers).get("X-Requested-With"),
-            "development-preview",
-        );
-        assert.equal(options?.signal, signal);
-        return Response.json({
-            status: "starting",
-            url: null,
-            message: "正在啟動",
-        });
-    };
-    await startPreview(
-        "/api/development-previews/report-preview/open",
-        signal,
-        fetcher,
-    );
-    await assert.rejects(
-        startPreview(
-            "/api/development-previews/report-preview/open",
-            signal,
-            async () => Response.json({ detail: "來源不符" }, { status: 403 }),
-        ),
-        /來源不符/,
-    );
-    await assert.rejects(
-        startPreview(
-            "/api/development-previews/report-preview/open",
-            signal,
-            async () =>
-                Response.json({ status: "unavailable", message: "目錄不存在" }),
-        ),
-        /目錄不存在/,
-    );
-});
-
 test("network and malformed JSON failures explain the next action in Chinese", async () => {
     const signal = new AbortController().signal;
     const network: typeof fetch = async () => {
@@ -169,21 +129,13 @@ test("network and malformed JSON failures explain the next action in Chinese", a
         loadPreviews("/previews", signal, malformed),
         /預覽清單無法讀取/,
     );
-    await assert.rejects(
-        startPreview("/previews/open", signal, network),
-        /尚未確認是否啟動/,
-    );
-    await assert.rejects(
-        startPreview("/previews/open", signal, malformed),
-        /無法確認啟動結果/,
-    );
 });
 
-test("launch cancellation stays recognizable during fetch and body reading", async () => {
+test("cancellation stays recognizable during fetch and body reading", async () => {
     const signal = new AbortController().signal;
     const abort = new DOMException("Aborted", "AbortError");
     await assert.rejects(
-        startPreview("/previews/open", signal, async () => {
+        loadPreviews("/previews", signal, async () => {
             throw abort;
         }),
         { name: "AbortError" },
@@ -195,9 +147,6 @@ test("launch cancellation stays recognizable during fetch and body reading", asy
         };
         return response;
     };
-    await assert.rejects(startPreview("/previews/open", signal, abortedBody), {
-        name: "AbortError",
-    });
     await assert.rejects(loadPreviews("/previews", signal, abortedBody), {
         name: "AbortError",
     });

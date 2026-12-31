@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { useDirectionResource } from "../direction-discussion/useDirectionResource";
+import { useResource } from "../../api/useResource";
 import { HistoryChartDetail } from "./HistoryChartDetail";
 import { readWaveContext, readWaveDetail, waveHref } from "./stockJourney";
 import type { WaveContext } from "./stockJourney";
@@ -9,10 +9,7 @@ function SavedWave({ context }: { context: WaveContext }) {
         () => (signal: AbortSignal) => readWaveDetail(context, signal),
         [context],
     );
-    const { state, retry } = useDirectionResource(
-        JSON.stringify(context),
-        load,
-    );
+    const { state, retry } = useResource(JSON.stringify(context), load);
     return (
         <div className="u-page">
             <a className="u-btn" href={waveHref(context, "market")}>

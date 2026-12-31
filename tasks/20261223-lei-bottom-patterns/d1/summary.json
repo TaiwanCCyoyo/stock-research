@@ -1,0 +1,236 @@
+{
+  "prerequisites": {
+    "stage": "agreed",
+    "confirmations": {
+      "owner_purpose_confirmed": "https://github.com/TaiwanCCyoyo/stock-research/pull/219#issuecomment-7960597190",
+      "fake_headline_approved": "https://github.com/TaiwanCCyoyo/stock-research/pull/219#issuecomment-7960597190"
+    },
+    "registration_merges": {
+      "#218": "49c4dff33fe331509116898074fbd3bf420c20e7",
+      "#219": "71e39d3c878d32f61e4d8e6d4202e4aebf3dbd6e"
+    },
+    "program_commit_on_main": "e2cfdfe18b76627cb0ba564ccfee1b04ad22f349",
+    "head": "146ae5dfdee2e0e1962abd5c222cdcc8618e1115",
+    "definition_lock_commit": "146ae5dfdee2e0e1962abd5c222cdcc8618e1115",
+    "runner_commit": "146ae5dfdee2e0e1962abd5c222cdcc8618e1115",
+    "record_commits": {
+      "tasks/20261223-lei-bottom-patterns/wp1/run_receipt.json": "fa26a75225e0a52b21991d9c39751256e4366a38",
+      "tasks/20261223-lei-bottom-patterns/diagnostics/2b-near-misses/summary.json": "61b6e9e3608e8d6a685133c5a74a3062dc9bd9c7"
+    }
+  },
+  "generation": "2026-12-24-20261224T123046Z",
+  "workers": 4,
+  "scratch_run": "d1-full-20261226t051837",
+  "wp1_sha256": {
+    "summary.json": "80e10ea7daaf86c57f16b187343a7cd189c0be46f78e637222bfcb732df462ac",
+    "industries.json": "69c82e3633a12c79371ac6120005d7097f91c9bbcaae68bf661364a354072d26",
+    "events.parquet": "aafd6b6400e8bab26b3dccb1bf920fcdf782d8ac4a69ae7377b9a7db2302f500",
+    "status.parquet": "c935f4c9e2b0368d8437a9d2e8dc20687e54e2dffcb3c882bc1dfa5fe2f7333d",
+    "pairs.parquet": "faff3f5576a2cb92f3734dd867d199e72c7f9ad61e04f3ace1dcd31bd86b11ec"
+  },
+  "counts": {
+    "definition": "lei-bottom.v1/d1-leg-only-counts",
+    "outcome_read": false,
+    "p1_pairs_rebuilt_equal": true,
+    "unknown": {
+      "true_days": 3715,
+      "unknown_days": 47,
+      "eligible_days": 4747637,
+      "unknown_share_of_all_days": 9.899661663265325e-06,
+      "event_inputs_of_true_days": 0.0008075370121130552,
+      "event_shape": 0.012493354598617756,
+      "control_shape": 0.00028982839252453377,
+      "event_inputs": 0.0009129640900791236,
+      "control_inputs": 0.0006420382735711313,
+      "over_limit": [],
+      "passes": {
+        "event_shape": true,
+        "control_shape": true,
+        "event_inputs": true,
+        "control_inputs": true
+      },
+      "event_shape_by_year": {
+        "2011": 0.03968253968253968,
+        "2012": 0.0,
+        "2013": 0.007142857142857143,
+        "2014": 0.0,
+        "2015": 0.012448132780082987,
+        "2016": 0.005235602094240838,
+        "2017": 0.014285714285714285,
+        "2018": 0.005128205128205128,
+        "2019": 0.0,
+        "2020": 0.04891304347826087,
+        "2021": 0.022727272727272728,
+        "2022": 0.01279317697228145,
+        "2023": 0.010471204188481676,
+        "2024": 0.0034965034965034965,
+        "2025": 0.005571030640668524,
+        "2026": 0.02040816326530612
+      }
+    },
+    "matching": {
+      "matching": "D1",
+      "events_after_cooldown": 3286,
+      "waterfall": {
+        "atr": 0,
+        "matching_input": 3,
+        "condition_unknown": 0,
+        "unmatched": 32,
+        "matched": 3251
+      },
+      "unmatched_share": 0.009747182455071581,
+      "controls_per_event": {
+        "3": 24,
+        "4": 25,
+        "5": 3202
+      },
+      "years_without_a_matched_event": [],
+      "event": {
+        "count": 3251,
+        "stocks": 1436,
+        "years_with_10": 16,
+        "early": 1286,
+        "late": 1965,
+        "early_years_with_10": 7,
+        "late_years_with_10": 9,
+        "per_year": {
+          "2011": 220,
+          "2012": 232,
+          "2013": 121,
+          "2014": 199,
+          "2015": 219,
+          "2016": 168,
+          "2017": 127,
+          "2018": 177,
+          "2019": 177,
+          "2020": 160,
+          "2021": 189,
+          "2022": 385,
+          "2023": 170,
+          "2024": 248,
+          "2025": 314,
+          "2026": 145
+        },
+        "enough": true
+      },
+      "control": {
+        "count": 15525,
+        "stocks": 1766,
+        "years_with_10": 16,
+        "early": 6090,
+        "late": 9435,
+        "early_years_with_10": 7,
+        "late_years_with_10": 9,
+        "per_year": {
+          "2011": 1072,
+          "2012": 986,
+          "2013": 593,
+          "2014": 932,
+          "2015": 1067,
+          "2016": 819,
+          "2017": 621,
+          "2018": 872,
+          "2019": 835,
+          "2020": 763,
+          "2021": 910,
+          "2022": 1804,
+          "2023": 836,
+          "2024": 1196,
+          "2025": 1521,
+          "2026": 698
+        },
+        "enough": true
+      },
+      "standardized_difference": {
+        "ret20": -0.0003820083424799506,
+        "ret60": -0.0012762666923369743,
+        "dd120": -0.02883182000898877,
+        "atrp": 0.0060089552317463225,
+        "liq": 0.007411174873835083
+      },
+      "comparability": "comparable",
+      "described": {
+        "day_return": {
+          "event_mean": 0.023187405069896957,
+          "control_mean": 0.007493523805257089
+        },
+        "ret5": {
+          "event_mean": -0.01119254193599605,
+          "control_mean": -0.023777612587665458
+        },
+        "sma60_gap": {
+          "event_mean": -2.991536401936228,
+          "control_mean": -2.90337260624889
+        },
+        "raw_close": {
+          "event_mean": 64.71925868963396,
+          "control_mean": 56.08582154208961
+        }
+      }
+    },
+    "against_p1": {
+      "p1_events": 3063,
+      "d1_events": 3286,
+      "same_stock_and_day": 3035,
+      "p1_events_not_in_d1": 28,
+      "d1_events_not_in_p1": 251,
+      "added_true_days": 278,
+      "added_true_days_by_b_state": {
+        "landmark_only": 278
+      },
+      "added_unknown_days": 6
+    },
+    "prior_length_groups": {
+      "21-60": 1376,
+      "<=20": 935,
+      "61-120": 503,
+      ">120": 472
+    },
+    "smallest_visible_difference": {
+      "x1": 0.02961618011744619,
+      "x2": 0.041883603587776805,
+      "x4": 0.05923236023489238
+    },
+    "closed": []
+  },
+  "measurement": {
+    "stocks": {
+      "phase": "stocks",
+      "wall_seconds": 2368.597185499966,
+      "cpu_seconds": 2.453125,
+      "native": {
+        "working_set_after_bytes": 113070080,
+        "peak_working_set_process_lifetime_bytes": 189698048,
+        "io_delta": {
+          "ReadOperationCount": 13634,
+          "WriteOperationCount": 4457,
+          "OtherOperationCount": 24204,
+          "ReadTransferCount": 3278067,
+          "WriteTransferCount": 4215562,
+          "OtherTransferCount": 329468
+        },
+        "io_scope": "Windows process transfer counters, including cached I/O; not physical disk throughput",
+        "memory_scope": "Process lifetime peak observed at phase end; not an isolated phase peak"
+      }
+    },
+    "match": {
+      "phase": "match",
+      "wall_seconds": 166.7064002000261,
+      "cpu_seconds": 115.703125,
+      "native": {
+        "working_set_after_bytes": 1786777600,
+        "peak_working_set_process_lifetime_bytes": 4394397696,
+        "io_delta": {
+          "ReadOperationCount": 16351,
+          "WriteOperationCount": 211,
+          "OtherOperationCount": 52655,
+          "ReadTransferCount": 680365963,
+          "WriteTransferCount": 1874156,
+          "OtherTransferCount": 2078642
+        },
+        "io_scope": "Windows process transfer counters, including cached I/O; not physical disk throughput",
+        "memory_scope": "Process lifetime peak observed at phase end; not an isolated phase peak"
+      }
+    }
+  }
+}

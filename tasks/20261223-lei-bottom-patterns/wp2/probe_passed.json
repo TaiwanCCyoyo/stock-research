@@ -1,0 +1,89 @@
+{
+  "definition": "lei-bottom.v1/wp2 (probe)",
+  "generation": "2026-12-24-20261224T123046Z",
+  "inputs_sha256": {
+    "events.parquet": "aafd6b6400e8bab26b3dccb1bf920fcdf782d8ac4a69ae7377b9a7db2302f500",
+    "status.parquet": "c935f4c9e2b0368d8437a9d2e8dc20687e54e2dffcb3c882bc1dfa5fe2f7333d",
+    "pairs.parquet": "faff3f5576a2cb92f3734dd867d199e72c7f9ad61e04f3ace1dcd31bd86b11ec",
+    "d1_events.parquet": "bd8564c2b23e1cc699d910312cb9933b1da3e4c8a7de422308713c113fbdab92",
+    "d1_status.parquet": "fe12cc2f4eac4c65cf16733abedb2cf460e7b410f88bf9a69bc0127a40f3934a",
+    "d1_pairs.parquet": "39260039a8218650bd016c71ef3204e8e83aa9a65078aa67a0c07acc96de5aec"
+  },
+  "runner_commit": "c94ddc5b9018890b547748af44cbf31cd648cb75",
+  "research_core_tree": "7133ecae5556e776e573ffcc556b493d62f2ec37",
+  "codes": [
+    "1104",
+    "1416",
+    "1589",
+    "2330",
+    "6236",
+    "6986",
+    "6965",
+    "2495",
+    "3014",
+    "1789",
+    "6569",
+    "1533",
+    "2472",
+    "6982",
+    "8067",
+    "4946",
+    "5371",
+    "6230",
+    "8463",
+    "6469"
+  ],
+  "labels": [
+    {
+      "workers": 1,
+      "identical_to_serial": true,
+      "wall_seconds": 18.118358300067484,
+      "extrapolated_full_wall_seconds": 1759.2925909365526
+    },
+    {
+      "workers": 4,
+      "identical_to_serial": true,
+      "wall_seconds": 11.693152299849316,
+      "extrapolated_full_wall_seconds": 1135.4050883153686
+    }
+  ],
+  "scoring": {
+    "outcomes": "random, no price was read for them",
+    "setup_seconds": 23.20975559996441,
+    "full_seconds": {
+      "P1": 3.010501600103453,
+      "P2": 130.74847977724858,
+      "S7:P1": 1.368868793360889,
+      "S7:P2": 8.181591083295643,
+      "S8:P1": 0.7480803998187184,
+      "S8:P2": 2.1700048819184303e-05,
+      "S10:P1": 1.796423783292994,
+      "S10:P2": 1.483080531237647,
+      "A1": 1.6728778895922005,
+      "A2": 1.636918073752895,
+      "A3": 1.659989356994629e-05,
+      "A4": 0.7077753997873515,
+      "A5": 11.240419378736988,
+      "A6": 4.651348191313446,
+      "A7": 5.279648181051016,
+      "A8": 8.91544169280678,
+      "O20:P1": 1.5622619085479528,
+      "O20:P2": 16.98959852801636,
+      "OMA:P1": 0.7877652999013662,
+      "OMA:P2": 8.272350806277245,
+      "electronics:P1": 3.2998417066410184,
+      "electronics:P2": 42.516684206202626,
+      "market_up:P1": 2.66998540610075e-05,
+      "market_up:P2": 26.277702790684998,
+      "resistance:P1": 2.5399960577487946e-05,
+      "resistance:P2": 27.337253289995715,
+      "support:P1": 4.148738702526316,
+      "support:P2": 17.53377630189061,
+      "D1": 3.1984025137498975,
+      "describe:P1": 1.6366752884350717,
+      "describe:P2": 3.032368619926274
+    },
+    "full_seconds_one_worker": 338.0349651379511
+  },
+  "reports": "times only"
+}

@@ -1,0 +1,845 @@
+<!doctype html>
+<html lang="zh-Hant">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>均線多頭排列 × 支撐壓力：收尾報告</title>
+        <script type="application/ld+json">
+            {
+                "@context": "https://schema.org",
+                "@type": "Report",
+                "identifier": "20261221-ma-bull-terrain",
+                "name": "均線多頭排列 × 支撐壓力：收尾報告",
+                "dateCreated": "2026-12-22",
+                "citation": "../research-lineage.md",
+                "isBasedOn": [
+                    {
+                        "@type": "CreativeWork",
+                        "identifier": "20261105-pattern-stops-high-multiples",
+                        "name": "pattern-stops-high-multiples",
+                        "description": "方法來源：MA1 多頭排列首日的定義與程式（entry-states.v1）、1,942 檔母體、合格日與 2010-01-04 起日曆",
+                        "url": "https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261105-pattern-stops-high-multiples/mission.md"
+                    },
+                    {
+                        "@type": "CreativeWork",
+                        "identifier": "20261218-volume-terrain",
+                        "name": "volume-terrain（volume-by-price.v1）",
+                        "description": "方法來源：支撐壓力帶的畫法 volume-by-price.v1 的 bands_at、ATR 座標與按股票重抽的做法",
+                        "url": "https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261218-volume-terrain/cards/volume-by-price.md"
+                    }
+                ]
+            }
+        </script>
+        <style>
+            body {
+                font-family:
+                    system-ui,
+                    -apple-system,
+                    "Noto Sans TC",
+                    sans-serif;
+                line-height: 1.6;
+                max-width: 960px;
+                margin: 0 auto;
+                padding: 1rem 1.25rem 3rem;
+                color: #1f2328;
+                background: #fff;
+            }
+            h1 {
+                font-size: 1.6rem;
+            }
+            h2 {
+                font-size: 1.25rem;
+                border-bottom: 1px solid #d0d7de;
+                padding-bottom: 0.25rem;
+                margin-top: 2rem;
+            }
+            h3 {
+                font-size: 1.05rem;
+            }
+            table {
+                border-collapse: collapse;
+                display: block;
+                overflow-x: auto;
+                font-size: 0.9rem;
+            }
+            th,
+            td {
+                border: 1px solid #d0d7de;
+                padding: 0.3rem 0.5rem;
+            }
+            th {
+                background: #f6f8fa;
+            }
+            blockquote {
+                margin: 0;
+                padding: 0.5rem 1rem;
+                border-left: 4px solid #0969da;
+                background: #f6f8fa;
+            }
+            code {
+                font-size: 0.85em;
+                background: #f6f8fa;
+                padding: 0 0.2rem;
+            }
+            pre {
+                overflow-x: auto;
+                background: #f6f8fa;
+                padding: 0.5rem;
+            }
+            .source {
+                font-size: 0.85rem;
+                color: #59636e;
+            }
+            @media (prefers-color-scheme: dark) {
+                body {
+                    color: #e6edf3;
+                    background: #0d1117;
+                }
+                th,
+                blockquote,
+                code,
+                pre {
+                    background: #161b22;
+                }
+                th,
+                td {
+                    border-color: #30363d;
+                }
+                .source {
+                    color: #9198a1;
+                }
+            }
+        </style>
+    </head>
+    <body>
+        <main>
+            <h1 id="均線多頭排列--支撐壓力收尾報告">
+                均線多頭排列 × 支撐壓力：收尾報告
+            </h1>
+            <p>
+                擁有者原話目的：我比較想要的是靠支撐壓力去幫你們判斷形態有沒有成立，跟假設有人靠均線操作，那麼轉多頭排列的時候，剛好有突破壓力轉支撐，或是剛好是在支撐上面慢慢轉多頭。那麼那個多頭真的最後股價一直往上走的機率比較高
+            </p>
+            <p>
+                狀態：<strong>研究完成。</strong> WP2 結果已由 Jean
+                獨立核對並合併（<a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/pull/216"
+                    >#216</a
+                >，<code>908aa402</code>）。本報告只整理已保存的紀錄，沒有重跑母體、沒有讀新資料，也沒有回改任何保存結果。
+            </p>
+            <p>
+                規則與紀錄：<a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261221-ma-bull-terrain/direction-draft.md"
+                    >方向草稿</a
+                >（<code>stage: agreed</code>）、<a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261221-ma-bull-terrain/mission.md"
+                    >mission</a
+                >、<a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261221-ma-bull-terrain/wp1.md"
+                    >WP1 計數</a
+                >、<a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261221-ma-bull-terrain/wp2.md"
+                    >WP2 結果</a
+                >、<a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261221-ma-bull-terrain/research-lineage.md"
+                    >研究脈絡</a
+                >、<a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261221-ma-bull-terrain/cards/ma-bull-terrain.md"
+                    >定義卡</a
+                >、<a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261221-ma-bull-terrain/web-report/index.html"
+                    >web report</a
+                >。
+            </p>
+            <h2 id="30-秒回顧">30 秒回顧</h2>
+            <ul>
+                <li>
+                    <strong>在問什麼：</strong> 均線剛轉多頭排列（SMA5 &gt;
+                    SMA10 &gt; SMA20 &gt; SMA60
+                    的第一天）時，如果當天以前剛好突破壓力帶、或站在支撐帶上慢慢轉多，之後是不是比其他多頭排列更常「先漲
+                    4 個 ATR」。
+                </li>
+                <li>
+                    <strong>用到的詞：</strong>
+                    <ul>
+                        <li>
+                            <strong>支撐／壓力帶</strong>：前 120
+                            日分價量裡，收盤上方或下方成交最密集的價帶（<code>volume-by-price.v1</code>）。
+                        </li>
+                        <li>
+                            <strong>先漲 4 個 ATR</strong>：轉多頭排列當天之後
+                            120 個交易日內，先收盤漲到「當天收盤 + 4 個
+                            ATR」，還是先收盤跌破季線（最近 60
+                            個有效日的收盤平均）。這是「一直往上走」的代理指標，不等於持續上升，也不等於會賺錢。
+                        </li>
+                        <li>
+                            <strong>ATR</strong>：這檔股票平常一天大約波動多少。
+                        </li>
+                        <li>
+                            <strong>控制後差距</strong>：在離季線多遠、前 20
+                            日漲多少、波動、成交額與年份都差不多時，兩組先漲 4
+                            個 ATR 的機率差幾個百分點。
+                        </li>
+                        <li>
+                            <strong>有幫助</strong
+                            >：事件夠多；四項一起做多重比較校正（Holm）後仍顯著；差距至少
+                            3 個百分點；2010–2017 與 2018 以後兩段各自都至少 1.5
+                            個百分點。四個條件都要過。
+                        </li>
+                        <li>
+                            <strong>看不出差別</strong
+                            >：事件夠多，但不是「有幫助」也不是「反過來」。這不是證明兩組一樣。
+                        </li>
+                    </ul>
+                </li>
+                <li>
+                    <strong>結論：</strong>
+                    頭條「<strong>不成立</strong>」，未達事前判準。突破壓力那一組（P1）高
+                    3.0
+                    個百分點，差距與前後段都到了，但沒有通過多重比較校正；站在支撐上那一組（P3）反而低
+                    4.0 個百分點，區間很寬。一個登記好的敏感度會讓 P1
+                    剛好過線，<a
+                        href="#%E4%B8%BB%E7%B5%90%E6%9E%9C%E8%88%87%E7%BC%BA%E5%83%B9%E6%95%8F%E6%84%9F%E5%BA%A6%E4%B8%A6%E5%88%97"
+                        >頭條旁邊</a
+                    >並列寫出。
+                </li>
+                <li>
+                    <strong>下一步決定：</strong> v1
+                    沒有任何新資料確認的候選，所以不開確認登記；網路上的兩個條件（均線糾結後發散、長均線向上）是描述性的次要結果，不直接讀新資料。詳見<a
+                        href="#%E6%8E%A5%E4%B8%8B%E4%BE%86"
+                        >接下來</a
+                    >。
+                </li>
+            </ul>
+            <h2 id="頭條">頭條</h2>
+            <blockquote>
+                <p>
+                    不成立：4 組都判定得出來，有沒有壓力轉支撐、站在支撐上，先漲
+                    4 個 ATR 的比例和其他多頭排列沒有分出值得用的差距（差
+                    +3.0（壓力轉支撐，P1）與
+                    −4.0（站在支撐上，P3）個百分點；包括範圍包含 0、差距不到 3
+                    個百分點、前後段方向不一致），或反而較低。
+                </p>
+            </blockquote>
+            <p>
+                <strong>未達事前判準。</strong> 這句話照<a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261221-ma-bull-terrain/direction-draft.md"
+                    >方向草稿 ②</a
+                >「不成立」那一條填，只填 ▢。它的意思是 P1、P3 都沒有達到
+                <a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261221-ma-bull-terrain/mission.md"
+                    >mission V4</a
+                >
+                事前寫死的「有幫助」條件，不是證明支撐壓力沒有作用：
+            </p>
+            <ul>
+                <li>
+                    P1（突破壓力帶：回測守住或還沒回測，對其他多頭排列）高 3.0
+                    個百分點，到了 3 個百分點的門檻，前後段（2.3、3.6）也都到了
+                    1.5，但 p = 0.0215，沒有通過 Holm 校正（四項中 p
+                    最小的一項要 ≤ 0.0125）；99% 區間 [−0.32, +6.39] 跨過 0。
+                </li>
+                <li>
+                    P3（站在支撐上，對其他多頭排列）低 4.0 個百分點，99% 區間
+                    [−11.2, +3.7] 很寬；而且 P3 比較用到的事件有 65.1%
+                    落在重疊不足的格子（見<a href="#%E9%99%90%E5%88%B6">限制</a
+                    >）。
+                </li>
+            </ul>
+            <h3 id="主結果與缺價敏感度並列">主結果與缺價敏感度並列</h3>
+            <p>
+                <a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261221-ma-bull-terrain/mission.md"
+                    >mission V2</a
+                >
+                登記了一個敏感度：排除結果決定前有任何缺價日的事件，再做一次判定；主比較仍用完整母體。這份輸入的非有效日都記成缺價（見<a
+                    href="#%E9%99%90%E5%88%B6"
+                    >限制</a
+                >），所以實際拿掉的是決定前碰到任何非有效日的事件。它拿掉 391
+                個事件（其中 271 個在 P1 的兩側），P1
+                就剛好通過校正，頭條會變成「成立」。
+            </p>
+            <table>
+                <thead>
+                    <tr>
+                        <th>樣本</th>
+                        <th>P1 兩側事件</th>
+                        <th>差距（百分點）</th>
+                        <th>99% 區間</th>
+                        <th>p</th>
+                        <th>2,000 輪中差距 ≤ 0</th>
+                        <th>P1 判定</th>
+                        <th>頭條</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>主結果（完整母體 78,878）</td>
+                        <td>33,245 / 17,977</td>
+                        <td>+3.04</td>
+                        <td>[−0.32, +6.39]</td>
+                        <td>0.0215</td>
+                        <td>21 輪</td>
+                        <td>看不出差別</td>
+                        <td><strong>不成立</strong></td>
+                    </tr>
+                    <tr>
+                        <td>拿掉決定前有非有效日（78,487）</td>
+                        <td>33,067 / 17,884</td>
+                        <td>+3.10</td>
+                        <td>[−0.01, +6.59]</td>
+                        <td>0.01249</td>
+                        <td>12 輪</td>
+                        <td>有幫助</td>
+                        <td>成立</td>
+                    </tr>
+                </tbody>
+            </table>
+            <ul>
+                <li>
+                    照
+                    mission，頭條以完整母體的主結果為準；敏感度只看判定會不會改變，不取代主結果。Jean
+                    在 #216 的<a
+                        href="https://github.com/TaiwanCCyoyo/stock-research/pull/216#issuecomment-7951719070"
+                        >審查</a
+                    >同意保留「不成立」，並要求把這個翻轉並列寫出。
+                </li>
+                <li>
+                    主結果離門檻不近：要 12 輪以下才會通過，主結果是 21
+                    輪。敏感度正好 12 輪，多 1 輪就不會通過（p 的算法是 (1 + 2 ×
+                    輪數) ÷ 2,001）。
+                </li>
+                <li>翻轉後的 99% 區間 [−0.01, +6.59] 也跨過 0。</li>
+                <li>
+                    <strong
+                        >這個翻轉不能拿來說「有效」，也不能拿來挑參數或改判準。</strong
+                    >
+                </li>
+            </ul>
+            <h2 id="頭條發布確認">頭條發布確認</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>項目</th>
+                        <th>內容</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>形狀</td>
+                        <td>
+                            「不成立」，三種假頭條之一；不是第四種形狀，沒有
+                            amendment
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>結果證據</td>
+                        <td>
+                            <a
+                                href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261221-ma-bull-terrain/wp2.md#%E9%A0%AD%E6%A2%9D%E8%88%87-p-%E6%97%8F%E4%B8%BB%E6%AF%94%E8%BC%83v4"
+                                >wp2.md 頭條與 P 族</a
+                            >；<code>wp2/full/summary.json</code>（SHA-256
+                            <code
+                                >af59d8947e9197f1ce8321310a084a784bbfdddf0b792dea336dad9a3f14f5ee</code
+                            >）；Jean 在 #216 的<a
+                                href="https://github.com/TaiwanCCyoyo/stock-research/pull/216#issuecomment-7951719070"
+                                >獨立核對</a
+                            >與<a
+                                href="https://github.com/TaiwanCCyoyo/stock-research/pull/216#issuecomment-7951765922"
+                                >複審</a
+                            >
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>假頭條確認</td>
+                        <td>
+                            Jean 依分工接受的三種頭條寫法（<a
+                                href="https://github.com/TaiwanCCyoyo/stock-research/pull/205#issuecomment-7915300359"
+                                >#205 複審</a
+                            >，草稿 <code>fake_headline_approved</code>）
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>判定規則來源</td>
+                        <td>
+                            <a
+                                href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261221-ma-bull-terrain/mission.md"
+                                >mission V4「整體」</a
+                            >：P1、P3
+                            都判定得了，而且都不是「有幫助」，就是不成立
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>敏感度</td>
+                        <td>
+                            拿掉決定前有非有效日的事件會翻成「成立」；照 mission
+                            以主結果為準，並在<a
+                                href="#%E4%B8%BB%E7%B5%90%E6%9E%9C%E8%88%87%E7%BC%BA%E5%83%B9%E6%95%8F%E6%84%9F%E5%BA%A6%E4%B8%A6%E5%88%97"
+                                >頭條旁並列</a
+                            >
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+            <h2 id="主比較">主比較</h2>
+            <p>
+                主樣本 78,878 個事件、1,819 檔，期間
+                2010-01-04..2026-10-12（共用資料
+                <code>adjusted-daily-v1</code>，世代
+                <code>2026-12-21-20261221T123054Z</code
+                >）。差距是控制後的平均邊際效果（AME），單位百分點；99%
+                區間按股票 × 年份區塊重抽 2,000 輪（種子 20261221），每一項
+                2,000 輪都有效。「有幫助」的方向 P1–P3 是較高、P4 是較低。
+            </p>
+            <table>
+                <thead>
+                    <tr>
+                        <th>項</th>
+                        <th>比較</th>
+                        <th>兩側事件</th>
+                        <th style="text-align: right">差距</th>
+                        <th>99% 區間</th>
+                        <th style="text-align: right">p</th>
+                        <th>Holm 拒絕</th>
+                        <th style="text-align: right">前段 2010–2017</th>
+                        <th style="text-align: right">後段 2018–</th>
+                        <th>判定</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>P1</td>
+                        <td>突破壓力帶（G1a + G1b）對其他（G0）</td>
+                        <td>33,245 / 17,977</td>
+                        <td style="text-align: right">+3.0</td>
+                        <td>[−0.3, +6.4]</td>
+                        <td style="text-align: right">0.0215</td>
+                        <td>否</td>
+                        <td style="text-align: right">+2.3</td>
+                        <td style="text-align: right">+3.6</td>
+                        <td><strong>看不出差別</strong></td>
+                    </tr>
+                    <tr>
+                        <td>P2</td>
+                        <td>回測守住（G1a）對還沒回測（G1b）</td>
+                        <td>8,001 / 25,244</td>
+                        <td style="text-align: right">+0.3</td>
+                        <td>[−2.9, +3.0]</td>
+                        <td style="text-align: right">0.8121</td>
+                        <td>否</td>
+                        <td style="text-align: right">−0.1</td>
+                        <td style="text-align: right">+0.5</td>
+                        <td><strong>看不出差別</strong></td>
+                    </tr>
+                    <tr>
+                        <td>P3</td>
+                        <td>站在支撐上（G2）對其他（G0）</td>
+                        <td>932 / 17,977</td>
+                        <td style="text-align: right">−4.0</td>
+                        <td>[−11.2, +3.7]</td>
+                        <td style="text-align: right">0.1564</td>
+                        <td>否</td>
+                        <td style="text-align: right">−6.3</td>
+                        <td style="text-align: right">−2.2</td>
+                        <td><strong>看不出差別</strong></td>
+                    </tr>
+                    <tr>
+                        <td>P4</td>
+                        <td>頭上有壓力（G3）對其他（G0）</td>
+                        <td>21,763 / 17,977</td>
+                        <td style="text-align: right">+0.8</td>
+                        <td>[−2.1, +3.5]</td>
+                        <td style="text-align: right">0.4973</td>
+                        <td>否</td>
+                        <td style="text-align: right">−0.1</td>
+                        <td style="text-align: right">+1.5</td>
+                        <td><strong>看不出差別</strong></td>
+                    </tr>
+                </tbody>
+            </table>
+            <ul>
+                <li>
+                    四項兩側都達到事件、檔數、年份與兩種結果數的門檻，沒有「判定不了」。
+                </li>
+                <li>
+                    沒有控制時的原始比例（先漲 4 個 ATR 的事件占該組事件）：其他
+                    31.5%、回測守住 36.8%、還沒回測 40.7%、突破後回到帶內
+                    35.5%（只描述）、站在支撐上 22.5%、頭上有壓力
+                    31.8%。突破那幾組本來就離季線比較遠、前 20
+                    日漲比較多，所以要看上表控制後的差距。
+                </li>
+                <li>
+                    兩側計數、前後段、重疊格子見
+                    <a
+                        href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261221-ma-bull-terrain/wp2.md#%E9%A0%AD%E6%A2%9D%E8%88%87-p-%E6%97%8F%E4%B8%BB%E6%AF%94%E8%BC%83v4"
+                        >wp2.md</a
+                    >。
+                </li>
+            </ul>
+            <h2 id="次要結果">次要結果</h2>
+            <p>以下都只報，不進頭條。</p>
+            <h3 id="獨立旗標與價格前高前低對照">獨立旗標與價格前高前低對照</h3>
+            <p>
+                X 族四項都看不出差別。X1、X3（突破上方帶）通過 Holm，但差距
+                2.3、2.9 個百分點沒到 3；X2、X4（站在支撐上）沒通過。X4
+                用的價格支撐旗標只有 7 筆，分不太出差別。
+            </p>
+            <p>
+                mission
+                寫的「沒有看到分價量在價格前高前低之外多給資訊的證據」只在 P1 或
+                P3 有幫助時才用；這次 P1、P3 都不是有幫助，所以不套這句話。
+            </p>
+            <h3 id="網路上的其他條件">網路上的其他條件</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>項</th>
+                        <th>條件</th>
+                        <th style="text-align: right">差距</th>
+                        <th>99% 區間</th>
+                        <th style="text-align: right">p</th>
+                        <th>判定</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>W1</td>
+                        <td>均線糾結後發散</td>
+                        <td style="text-align: right">+3.3</td>
+                        <td>[+1.0, +5.8]</td>
+                        <td style="text-align: right">0.0005</td>
+                        <td><strong>有幫助</strong>（較高）</td>
+                    </tr>
+                    <tr>
+                        <td>W2</td>
+                        <td>相對放量</td>
+                        <td style="text-align: right">+2.0</td>
+                        <td>[−0.1, +4.3]</td>
+                        <td style="text-align: right">0.0175</td>
+                        <td>看不出差別</td>
+                    </tr>
+                    <tr>
+                        <td>W3</td>
+                        <td>長均線向上</td>
+                        <td style="text-align: right">+3.5</td>
+                        <td>[+1.3, +5.8]</td>
+                        <td style="text-align: right">0.0005</td>
+                        <td><strong>有幫助</strong>（較高）</td>
+                    </tr>
+                    <tr>
+                        <td>W4</td>
+                        <td>接近一年高點</td>
+                        <td style="text-align: right">+2.0</td>
+                        <td>[−1.1, +5.8]</td>
+                        <td style="text-align: right">0.1284</td>
+                        <td>看不出差別</td>
+                    </tr>
+                </tbody>
+            </table>
+            <ul>
+                <li>
+                    兩個方向用同一個門檻。W2 通過 Holm 但沒到 3 個百分點；W4
+                    沒通過 Holm。
+                </li>
+                <li>
+                    <strong>W1、W3 是描述性的次要結果。</strong> 它們不在 v1
+                    的新資料確認清單裡（mission V7 的清單只收 P 族有幫助與 S
+                    族校正後拒絕的項目），不直接開新資料，也不提升頭條。
+                </li>
+            </ul>
+            <h3 id="子群">子群</h3>
+            <p>
+                S 族（P1、P3
+                在電子／非電子、大盤多頭／非多頭之間的差）四項都沒通過
+                Holm，沒有確認候選。P3
+                在大盤非多頭的那一格，站在支撐上的事件只有 150 個、5
+                個年份，沒達門檻。子群結果不寫成「只在電子股有效」或「只在多頭有效」。
+            </p>
+            <h3 id="扣成本的單筆報酬">扣成本的單筆報酬</h3>
+            <p>
+                照 mission V6
+                的規則進出：轉多頭排列後第一個能成交的開盤買，結果決定後第一個有效開盤賣，扣手續費與證交稅，和同一進出日期的
+                0050 比。
+            </p>
+            <ul>
+                <li>
+                    <strong>每一組的平均都輸同期 0050</strong>：平均超額從
+                    −0.24%（站在支撐上）到 −1.21%（其他）。
+                </li>
+                <li>
+                    其他各組比「其他多頭排列」多 0.69 到 0.97
+                    個百分點；只有頭上有壓力（G3）的 99% 區間 [+0.07, +1.40] 在
+                    0 以上。差距主要來自「其他」這組本身最差。
+                </li>
+                <li>
+                    前 20 日平均成交額 ≥ NT$30m 的子集：「其他」的平均超額
+                    −2.19%；只有站在支撐上的一組是
+                    +0.02%，其餘都是負的。其他各組比「其他」多 1.16 到 2.21
+                    個百分點，除了突破後回到帶內（G1c，[−0.10, +2.39]）以外，99%
+                    區間都在 0
+                    以上；這仍然是「其他」這組在大成交額股票裡特別差，不是策略獲利。
+                </li>
+                <li>
+                    這些是單筆、扣成本的描述，不是策略獲利；各組事件流、持有天數、最大跌幅見
+                    <a
+                        href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261221-ma-bull-terrain/wp2.md#v6-%E5%96%AE%E7%AD%86%E9%80%B2%E5%87%BA%E6%8F%8F%E8%BF%B0%E4%B8%8D%E6%98%AF%E7%AD%96%E7%95%A5%E7%8D%B2%E5%88%A9"
+                        >wp2.md</a
+                    >。
+                </li>
+            </ul>
+            <h3 id="逐年猜錯程度與重疊">逐年猜錯程度與重疊</h3>
+            <ul>
+                <li>
+                    逐年往前打分（2014–2026），加了分組的模型和只用控制變數的基準模型，每年的猜錯程度（Brier）差不到
+                    0.0007。只描述。
+                </li>
+                <li>
+                    離季線距離 × 前 20 日漲幅的格子裡，P1、P2、P4
+                    沒有重疊不足的格子；P3 有 65.1%
+                    的事件落在重疊不足的格子：站在支撐上的事件幾乎都離季線近、前
+                    20 日沒漲（收盤高於季線的距離中位數 0.61 個 ATR、前 20
+                    日漲幅中位數 −0.2%），其他多頭排列是 1.77 個 ATR、+5.4%。
+                </li>
+            </ul>
+            <h2 id="敏感度">敏感度</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>版本</th>
+                        <th>拿掉的事件</th>
+                        <th>P 族判定</th>
+                        <th>頭條</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>拿掉中途停止交易的事件</td>
+                        <td>0（主樣本沒有這種事件）</td>
+                        <td>和主結果完全相同</td>
+                        <td>不成立</td>
+                    </tr>
+                    <tr>
+                        <td>拿掉決定前有非有效日的事件</td>
+                        <td>
+                            391（G0 93、G1a 41、G1b 137、G1c 20、G2 1、G3 99；P1
+                            兩側共 271）
+                        </td>
+                        <td>P1 變成有幫助；P2–P4 不變</td>
+                        <td><strong>變成成立</strong></td>
+                    </tr>
+                </tbody>
+            </table>
+            <ul>
+                <li>「拿掉中途停止」沒有對象，不能當成穩健性的證據。</li>
+                <li>
+                    非有效日的分法見<a href="#%E9%99%90%E5%88%B6">限制</a
+                    >第一點。
+                </li>
+            </ul>
+            <h2 id="限制">限制</h2>
+            <ul>
+                <li>
+                    <strong>真實停牌無法辨識。</strong>
+                    此世代輸入無可辨識的零成交量列，因此觀察到的停牌計數為
+                    0；非有效日落入缺價類，不能判斷哪些實際是停牌。上面的缺價敏感度拿掉的，是決定前碰到任何非有效日的事件。
+                </li>
+                <li>
+                    <strong>母體的下市股覆蓋不完整</strong>（<a
+                        href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/docs/en/research-stock-membership-evidence.md"
+                        >母體成員證據</a
+                    >）。母體有 34 檔最後有效日早於
+                    2026-10-12，主樣本沒有任何事件在結果決定前停止交易；這兩個觀察都不能證明存活偏差已經消除，各組的存活選樣也可能不同。
+                </li>
+                <li>
+                    <strong>結果只是描述。</strong> 2010-01-04..2026-10-12
+                    的價格全部被前作看過，沒有保留驗證段；前後段同方向只是最低限度擋住「只是某幾年運氣」。
+                </li>
+                <li>
+                    <strong>頭條會被一個敏感度翻轉</strong>，見<a
+                        href="#%E4%B8%BB%E7%B5%90%E6%9E%9C%E8%88%87%E7%BC%BA%E5%83%B9%E6%95%8F%E6%84%9F%E5%BA%A6%E4%B8%A6%E5%88%97"
+                        >並列表</a
+                    >。
+                </li>
+                <li>
+                    <strong>P3 的差距有一部分依賴模型在重疊不足處的外推</strong
+                    >（P3 比較用到的事件有 65.1%
+                    在重疊不足的格子）；站在支撐上的事件在大盤非多頭時太少。
+                </li>
+                <li>
+                    「先漲 4 個
+                    ATR」是代理指標，不是「一直漲」，也不是「會賺錢」。
+                </li>
+                <li>
+                    還原價從簡，不重建公告時點；產業用現在的分類；成本不含滑價；一價到底的日子當成交不到。
+                </li>
+                <li>
+                    收尾沒有另做資料品質盤點。之後若要做，只限 2026-10-12
+                    以前的資料，或寫明不涉及本研究的結果。
+                </li>
+            </ul>
+            <h2 id="承諾-vs-交付">承諾 vs 交付</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>承諾</th>
+                        <th>實際交付</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>
+                            壓力轉支撐、回測守住、在支撐上、頭上有壓力四個比較，各自判定有沒有幫助
+                        </td>
+                        <td>
+                            <a href="#%E4%B8%BB%E6%AF%94%E8%BC%83">主比較</a
+                            >：P1–P4
+                            都判定得了，都是看不出差別；頭條「不成立」，缺價敏感度的翻轉<a
+                                href="#%E4%B8%BB%E7%B5%90%E6%9E%9C%E8%88%87%E7%BC%BA%E5%83%B9%E6%95%8F%E6%84%9F%E5%BA%A6%E4%B8%A6%E5%88%97"
+                                >並列</a
+                            >
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>扣成本後各組單筆平均比同期 0050 多或少多少</td>
+                        <td>
+                            <a
+                                href="#%E6%89%A3%E6%88%90%E6%9C%AC%E7%9A%84%E5%96%AE%E7%AD%86%E5%A0%B1%E9%85%AC"
+                                >扣成本的單筆報酬</a
+                            >：每組平均都輸 0050（−0.24% 到
+                            −1.21%）；相對「其他」的差、成交額 ≥ NT$30m
+                            子集；各組 99% 區間與事件流見
+                            <a
+                                href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261221-ma-bull-terrain/wp2.md#v6-%E5%96%AE%E7%AD%86%E9%80%B2%E5%87%BA%E6%8F%8F%E8%BF%B0%E4%B8%8D%E6%98%AF%E7%AD%96%E7%95%A5%E7%8D%B2%E5%88%A9"
+                                >wp2.md</a
+                            >
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>網路上另外四種條件各自有沒有幫助</td>
+                        <td>
+                            <a
+                                href="#%E7%B6%B2%E8%B7%AF%E4%B8%8A%E7%9A%84%E5%85%B6%E4%BB%96%E6%A2%9D%E4%BB%B6"
+                                >網路上的其他條件</a
+                            >：均線糾結後發散、長均線向上有幫助（較高）；相對放量、接近一年高點看不出差別
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>電子股、大盤多頭的子群差異</td>
+                        <td>
+                            <a href="#%E5%AD%90%E7%BE%A4">子群</a
+                            >：四項都沒通過校正，沒有確認候選
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>寫死新資料確認的規則與讀取時點</td>
+                        <td>
+                            規則寫在
+                            <a
+                                href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261221-ma-bull-terrain/mission.md"
+                                >mission V7</a
+                            >：先另開確認登記，查核暴露、凍結候選、寫死一次性讀取門檻。v1
+                            沒有候選（P 族沒有有幫助、S
+                            族沒有校正後拒絕），所以不開 v1 的確認登記；W1、W3
+                            不在清單裡
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+            <h2 id="待解問題的狀態">待解問題的狀態</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>狀態</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>Q1</td>
+                        <td>
+                            仍開放：型態版（LW 頸線突破、2B
+                            站回、LS/LP）依支撐壓力分組，要另開方向 PR。
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>Q2</td>
+                        <td>仍開放：併入 Q1。</td>
+                    </tr>
+                    <tr>
+                        <td>Q3</td>
+                        <td>
+                            已關閉（v1 沒有候選）：歷史上沒有一個 P
+                            族項目有幫助，S 族也沒有校正後拒絕的項目，所以 v1
+                            沒有東西要在新資料上確認。W1、W3 不在 v1 的清單。
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>Q4</td>
+                        <td>
+                            仍開放：下市股的價格覆蓋不完整；本研究只數到 34
+                            檔提早結束、0
+                            個中途停止的事件，不能證明存活偏差已消除。補資料另開
+                            PR。
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+            <h2 id="接下來">接下來</h2>
+            <p>
+                以下依
+                <a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261221-ma-bull-terrain/mission.md"
+                    >mission</a
+                >
+                V7、V8 與 Jean 在 #216 的<a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/pull/216#issuecomment-7951719070"
+                    >審查</a
+                >：
+            </p>
+            <ul>
+                <li>
+                    照事前判準寫「不成立」，不因缺價敏感度的翻轉改判，也不開 v2
+                    去調門檻、K 或結果定義。
+                </li>
+                <li>
+                    v1 不開新資料確認登記。W1、W3
+                    只當描述性的次要結果，不直接讀新資料、不提升頭條。
+                </li>
+                <li>
+                    之後若要驗證其他假設（例如 W1、W3 本身，或型態版
+                    Q1），另外預先登記，在讀任何結果之前寫死判準。
+                </li>
+                <li>
+                    共用還原價世代 <code>2026-12-21-20261221T123054Z</code> 的
+                    hold（holder <code>ma-bull-terrain</code>）在本收尾合併後才
+                    release。
+                </li>
+            </ul>
+            <h2 id="讀了什麼">讀了什麼</h2>
+            <p>
+                本報告只整理已保存的紀錄：<a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261221-ma-bull-terrain/wp1.md"
+                    >wp1.md</a
+                >、<a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261221-ma-bull-terrain/wp2.md"
+                    >wp2.md</a
+                >、<code>wp2/full/summary.json</code>、#216
+                的審查留言。沒有讀價格，沒有重跑母體，沒有另做資料盤點，也沒有讀
+                2026-10-12 以後的資料。
+            </p>
+            <p class="source">
+                本頁由
+                <a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261221-ma-bull-terrain/build_web_report.py"
+                    >build_web_report.py</a
+                >
+                從
+                <a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261221-ma-bull-terrain/report.md"
+                    >report.md</a
+                >
+                產生，內容以 report.md 為準；連到其他檔案的連結開啟 GitHub 上
+                main 的版本。
+            </p>
+        </main>
+    </body>
+</html>
