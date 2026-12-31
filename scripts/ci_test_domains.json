@@ -642,6 +642,7 @@
         "volume_by_price": {
             "paths": [
                 "research_core/volume_by_price_v1.py",
+                "research_core/kit/volume.py",
                 "scripts/check_volume_by_price.py"
             ],
             "tests": ["scripts/tests/test_volume_by_price_v1.py"],
