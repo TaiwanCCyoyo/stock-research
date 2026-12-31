@@ -409,10 +409,12 @@ def _acquire_lock(family: Path) -> IO[bytes]:
 
 
 def _retry_while_in_use(what: str, action: Callable[[Path, Path], None], source: Path, destination: Path) -> None:
-    """Run a rename, trying again while Windows reports the file as in use; the last failure is raised.
+    """Run a rename, trying again while Windows refuses it as if the file were in use.
 
-    `action` runs unchanged each time, so a no-replace publication stays no-replace. Every other
-    error, an existing destination included, is raised at once. The caller keeps the writer lock.
+    `action` runs unchanged each time and keeps its own rule: `publish_noreplace` never replaces a
+    generation and fails at once when it exists; `os.replace` swaps the existing `current.json`
+    atomically. ERROR_ACCESS_DENIED can also be a real permission problem, so a refusal that lasts
+    is raised as it came. Every other error is raised at once. The caller keeps the writer lock.
     """
     attempts = len(FILE_IN_USE_DELAYS_SECONDS) + 1
     for attempt in range(1, attempts + 1):
@@ -422,10 +424,10 @@ def _retry_while_in_use(what: str, action: Callable[[Path, Path], None], source:
             if getattr(error, "winerror", None) not in FILE_IN_USE_WINERRORS:
                 raise
             if attempt == attempts:
-                LOGGER.error("%s: still in use on attempt %d/%d, giving up: %s", what, attempt, attempts, error)
+                LOGGER.error("%s: still refused on attempt %d/%d, giving up: %s", what, attempt, attempts, error)
                 raise
             delay = FILE_IN_USE_DELAYS_SECONDS[attempt - 1]
-            LOGGER.warning("%s: in use on attempt %d/%d, trying again in %.0fs: %s", what, attempt, attempts, delay, error)
+            LOGGER.warning("%s: refused, perhaps in use, on attempt %d/%d, trying again in %.0fs: %s", what, attempt, attempts, delay, error)
             _sleep(delay)
         else:
             if attempt > 1:
