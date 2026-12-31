@@ -621,10 +621,7 @@
             "tests": ["scripts/tests/test_study_folders.py"]
         },
         "study_kit": {
-            "paths": [
-                "research_core/kit/*.py",
-                "scripts/check_kit_core_stop.py"
-            ],
+            "paths": ["research_core/kit/*.py", "scripts/check_kit_trades.py"],
             "tests": [
                 "scripts/tests/test_kit_compare.py",
                 "scripts/tests/test_kit_market.py",
@@ -857,9 +854,13 @@
             "paths": [
                 "tasks/research-overview.json",
                 "research_core/research_overview.py",
-                "research_api/research_overview.py"
+                "research_api/research_overview.py",
+                "scripts/list_studies.py"
             ],
-            "tests": ["scripts/tests/test_research_overview.py"],
+            "tests": [
+                "scripts/tests/test_research_overview.py",
+                "scripts/tests/test_list_studies.py"
+            ],
             "frontend": true
         },
         "direction_drafts": {
