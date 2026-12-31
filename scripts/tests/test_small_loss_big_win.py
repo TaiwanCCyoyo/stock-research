@@ -3,8 +3,13 @@
 from __future__ import annotations
 
 import importlib.util
+import json
 import math
+import sqlite3
+import subprocess
 import sys
+from contextlib import closing
+from functools import partial
 from pathlib import Path
 from types import ModuleType
 from typing import Any
@@ -13,6 +18,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from research_core import study_steps_v1 as steps
 from research_core.kit import compare, market, trades
 from research_core.patterns.lei_v1 import structure
 from research_core.studies.small_loss_big_win import purchases, rules, summary
@@ -54,7 +60,9 @@ def test_a_week_ends_on_its_last_session_and_the_last_week_is_not_over() -> None
 def test_the_pullback_low_is_the_shared_landmark() -> None:
     rng = np.random.default_rng(5)
     middle = 100 * np.exp(np.cumsum(rng.normal(0, 0.03, 900)))
-    high, low = (np.round(middle * np.exp(sign * np.abs(rng.normal(0, 0.03, 900))), 0) for sign in (1, -1))  # whole numbers: many equal bars
+    high, low = (
+        np.asarray(np.round(middle * np.exp(sign * np.abs(rng.normal(0, 0.03, 900))), 0), dtype=np.float64) for sign in (1, -1)
+    )  # whole numbers: many equal bars
     confirmed, _, _ = structure._walk(high, low, np.ones(900, dtype=np.bool_))
     want = {z: low[x] for side, _, x, z, _ in confirmed if side == "bottom"}
     found = rules.pullback_lows(high, low)
@@ -72,7 +80,7 @@ def weeks(last_close: float, last_high: float = 106.0, low: float = 88.0, volume
     return pd.DataFrame({"high": high, "low": bottom, "close": close, "volume": np.broadcast_to(volume, 60)})
 
 
-def last(table: pd.DataFrame) -> pd.Series:
+def last(table: pd.DataFrame) -> Any:
     return rules._study(table, rules.WEEKLY).iloc[-1]
 
 
@@ -126,7 +134,7 @@ def test_a_split_changes_neither_volume_nor_market_value() -> None:
     plain = stock(frame(close, volume=1000.0))
     cut = frame(close, volume=np.where(after, 4000.0, 1000.0)).assign(RawClose=np.where(after, close / 4, close))
     whole = stock(cut, factor=np.where(after, 1.0, 0.25), shares={2015: 50_000_000, 2016: 50_000_000, 2017: 200_000_000, 2018: 200_000_000})
-    assert DAYS[split].year == 2017
+    assert market.years(DAYS)[split] == 2017
     for name in ("noise", "turnover", "event", "liquid"):
         np.testing.assert_allclose(getattr(whole.bars["weekly"], name), getattr(plain.bars["weekly"], name))
     year = market.years(DAYS)
@@ -405,3 +413,95 @@ def test_the_range_is_the_shared_one() -> None:
     table = made_up(0.2, 0.3)
     want = compare.average(table.assign(gap=table["ahead"]))
     assert told(table)["P1"]["ahead"] == {"mean": want.mean, "low": want.low, "high": want.high}
+
+
+# --- the runner -----------------------------------------------------------------------------------------------------------
+
+
+def _git(root: Path, *args: str) -> None:
+    subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", *args], cwd=root, check=True, capture_output=True)
+
+
+def _shares_db(path: Path, codes: list[str], years: range, skip: str = "") -> None:
+    with closing(sqlite3.connect(path)) as conn, conn:
+        conn.execute("CREATE TABLE issued_shares (market TEXT, code TEXT, date TEXT, name TEXT, shares INTEGER, source TEXT, fetched_at TEXT)")
+        for year in years:
+            for k, code in enumerate(codes):
+                place = "TWSE" if k % 2 else "TPEx"
+                if f"{place} {year}" != skip:
+                    conn.execute("INSERT INTO issued_shares VALUES (?, ?, ?, '', ?, '', '')", (place, code, f"{year}-12-31", 10_000_000 * (k + 1)))
+
+
+@pytest.fixture
+def runner(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Any:
+    """The runner on a repository, a calendar and twelve stocks of its own."""
+    module = load(ROOT / "tasks/20261231-small-loss-big-win/run.py")
+    root = tmp_path / "repo"
+    for name in (summary.STUDY.registration, *summary.STUDY.programs):
+        (root / name).parent.mkdir(parents=True, exist_ok=True)
+        (root / name).write_text(name, encoding="utf-8")
+    (root / steps.REGISTRY).parent.mkdir(parents=True, exist_ok=True)
+    (root / steps.REGISTRY).write_text(json.dumps({"schema_version": "research-registry.v1", "history_complete": False, "events": []}), encoding="utf-8")
+    _git(root, "init", "-b", "task")
+    _git(root, "add", "-A")
+    _git(root, "commit", "-m", "merged")
+    _git(root, "update-ref", "refs/remotes/origin/main", "HEAD")
+    codes = [str(1000 + seed) for seed in range(12)]
+
+    def read(code: str, basis: str, generation: str, cutoff: str, days: pd.DatetimeIndex) -> tuple[pd.DataFrame, dict[str, Any]]:
+        assert (generation, cutoff) == ("g1", "2026-10-12") and days.equals(DAYS)
+        table = frame(path(1, 0.008, 0.0003)) if code == "0050" else frame(path(int(code), 0.018, 0.0015), volume=3000.0)
+        return table.assign(restatement_factor=1.0), {"generation": generation, "basis": basis}
+
+    monkeypatch.setattr(module, "REPO_ROOT", root)
+    monkeypatch.setattr(module, "SCRIPT", root / summary.STUDY.programs[1])
+    monkeypatch.setattr(module, "_days", lambda: DAYS)
+    monkeypatch.setattr(module, "shares_file", lambda: tmp_path / "issued_shares.sqlite")
+    monkeypatch.setattr(module, "assert_producer_idle", lambda: None)
+    monkeypatch.setattr(module, "current_generation", lambda: {"generation": "g1", "asof": "2026-12-30"})
+    monkeypatch.setattr(module.market, "codes", lambda: tuple(codes))
+    monkeypatch.setattr(module.shared, "read_on_calendar", read)
+    monkeypatch.setattr(module.steps, "merged_commits", partial(steps.merged_commits, fetch=False))
+    for part, name in zip((rules, purchases, summary), summary.STUDY.programs[2:5], strict=True):
+        monkeypatch.setattr(part, "__file__", str(root / name))
+    return module
+
+
+def test_from_check_to_the_result(runner: Any, tmp_path: Path) -> None:
+    root, out = runner.REPO_ROOT, tmp_path / "result"
+    assert list(runner.share_years()) == [2016, 2017]  # the last signal of these 160 weeks is early in 2018
+    with pytest.raises(steps.StudyStop, match="--without-shares"):
+        runner.run_exposure("g1", "one", False)
+    _shares_db(tmp_path / "issued_shares.sqlite", list(runner.market.codes()), range(2016, 2018))
+    checked = runner.run_check()
+    assert checked["share_counts_missing"] == [] and checked["stocks_of_the_universe_with_a_count"] == {2016: 12, 2017: 12}
+    with pytest.raises(steps.StudyStop, match="cannot be had"):
+        runner.run_exposure("g1", "one", True)
+    with pytest.raises(steps.StudyStop, match="before the results are made"):
+        runner.run_study("g1", "one", 1, out, False)
+    registry = json.loads((root / steps.REGISTRY).read_text(encoding="utf-8"))
+    registry["events"].append(runner.run_exposure("g1", "one", False))
+    (root / steps.REGISTRY).write_text(json.dumps(registry), encoding="utf-8")
+    with pytest.raises(steps.StudyStop, match="uncommitted changes"):
+        runner.run_study("g1", "one", 1, out, False)
+    _git(root, "commit", "-am", "exposure")
+    with pytest.raises(steps.StudyStop, match="before the results are made"):
+        runner.run_study("g1", "two", 1, out, False)
+    found = runner.run_study("g1", "one", 1, out, False)
+    kept = json.loads((out / "summary.json").read_text(encoding="utf-8"))
+    assert kept["headline"] == found["headline"] and kept["turnover_used"] and kept["stocks_read"] == 12 and kept["P5"]
+    receipt = json.loads((out / "run_receipt.json").read_text(encoding="utf-8"))
+    assert set(receipt["results"]) == {"summary", "main", "thirds", "daily"} and "code_drift" not in receipt
+    assert len(pd.read_parquet(out / "main.parquet")) == kept["P1"]["fates"]["signals"] > 0
+    with pytest.raises(steps.RedoStep, match="new folder"):
+        runner.run_study("g1", "one", 1, out, False)
+
+
+def test_one_market_year_without_counts_is_the_fallback_and_is_said(runner: Any, tmp_path: Path) -> None:
+    _shares_db(tmp_path / "issued_shares.sqlite", list(runner.market.codes()), range(2016, 2018), skip="TWSE 2016")
+    assert runner.run_check()["share_counts_missing"] == ["TWSE 2016"]
+    assert "P5 is not made" in runner.run_exposure("g1", "one", True)["note"]
+
+
+def test_the_registration_names_files_that_exist() -> None:
+    assert all((ROOT / name).is_file() for name in (summary.STUDY.registration, *summary.STUDY.programs))
