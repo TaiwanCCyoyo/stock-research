@@ -8,6 +8,7 @@ import sqlite3
 import subprocess
 import sys
 import time
+from collections.abc import Callable
 from pathlib import Path
 from typing import cast
 
@@ -309,6 +310,33 @@ def test_an_existing_generation_is_never_replaced_by_a_retry(environment: tuple[
     assert [path.name for path in targets[0].iterdir()] == ["foreign.bin"]
     assert (targets[0] / "foreign.bin").read_bytes() == b"foreign"
     assert (family / "current.json").read_bytes() == pointer
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows refuses to rename what another handle holds open")
+@pytest.mark.parametrize("held", ["a file in the staging directory", "current.json"])
+def test_windows_really_refuses_and_then_accepts_the_rename(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, held: str) -> None:
+    action: Callable[[Path, Path], None]
+    if held == "current.json":
+        source, destination = tmp_path / ".current-1.json", tmp_path / "current.json"
+        source.write_bytes(b"new")
+        destination.write_bytes(b"old")
+        action, watched, result = os.replace, destination, destination
+    else:
+        source, destination = tmp_path / ".staging-g", tmp_path / "g"
+        source.mkdir()
+        (source / "part.parquet").write_bytes(b"new")
+        action, watched, result = maintained_adjusted_daily.publish_noreplace, source / "part.parquet", destination / "part.parquet"
+    waits: list[float] = []
+    with watched.open("rb") as reader:
+
+        def wait(seconds: float) -> None:
+            waits.append(seconds)
+            reader.close()
+
+        monkeypatch.setattr(maintained_adjusted_daily, "_sleep", wait)
+        maintained_adjusted_daily._retry_while_in_use(held, action, source, destination)
+
+    assert waits == [2.0] and result.read_bytes() == b"new" and not source.exists()
 
 
 def test_a_permission_error_that_is_not_a_held_file_is_not_retried(environment: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch) -> None:
