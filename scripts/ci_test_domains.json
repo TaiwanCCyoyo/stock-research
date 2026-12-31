@@ -1278,7 +1278,6 @@
         "tests/test_opportunity_history_versions.py",
         "tests/test_opportunity_history_view.py",
         "tests/test_post_checkout_hook.py",
-        "tests/test_prepare_nightly_research.py",
         "tests/test_producer_data_root.py",
         "tests/test_research_api.py",
         "tests/test_research_api_security.py",
