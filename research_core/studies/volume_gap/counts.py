@@ -122,7 +122,7 @@ def judge(events: pd.DataFrame, days: Mapping[str, int]) -> dict[str, Any]:
     problems: list[str] = []
 
     unknown = {
-        "days": _share(days[rules.LEVEL] + days[rules.LOST], days["looked_at"]),
+        "days": _share(sum(days[name] for name in rules.BROKEN), days["looked_at"]),
         "inputs": _share(int(events["state"].eq(rules.UNKNOWN).sum()), int(events["state"].isin([rules.UNKNOWN, rules.USABLE]).sum())),
         **{f"path_{GROUPS[g]}": _share(int((~can_follow & outer["group"].eq(g)).sum()), int(outer["group"].eq(g).sum())) for g in (EMPTIEST, FULLEST)},
     }
@@ -137,11 +137,10 @@ def judge(events: pd.DataFrame, days: Mapping[str, int]) -> dict[str, Any]:
     halves = {label: _by_group(cast(pd.DataFrame, kept.loc[kept["year"].between(*span)])) for label, span in HALVES.items()}
     problems += [f"{label} {name}: {n} events" for label, part in halves.items() for name, n in part.items() if n < LEAST_IN_HALF]
 
-    visible = None
-    if min(have.values()) and kept["year"].nunique() > 1:
-        visible = gaps.smallest_visible(kept)
+    visible = gaps.smallest_visible(kept) if min(have.values()) and kept["year"].nunique() > 1 else None
     if visible is None or visible["smallest_visible"] > VISIBLE:
-        problems.append(f"smallest visible difference: {None if visible is None else round(visible['smallest_visible'], 2)} points, at most {VISIBLE:g}")
+        told = "cannot be worked out" if visible is None else f"{visible['smallest_visible']:.2f} points"
+        problems.append(f"smallest visible difference: {told}, at most {VISIBLE:g}")
     return {
         "unknown": unknown,
         "outer_thirds": _by_group(outer),
@@ -198,7 +197,7 @@ def describe(events: pd.DataFrame, days: Mapping[str, int]) -> dict[str, Any]:
             }
             for name, part in grouped.items()
         },
-        "days_without_price_in_window": _spread(cast(pd.Series, usable["days_without_price"])),
+        "days_without_quote_in_window": _spread(cast(pd.Series, usable["days_without_quote"])),
     }
 
 

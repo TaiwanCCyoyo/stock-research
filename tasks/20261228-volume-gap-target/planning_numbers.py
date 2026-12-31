@@ -97,8 +97,11 @@ def main() -> None:
     for keep in (0.5, 0.75, 1.0):
         fewer = rows.sample(frac=keep, random_state=SEED)
         seen = gaps.smallest_visible(fewer)
+        assert seen is not None
         print(f"  {keep:.0%} of the events: " + ", ".join(f"{name} {value:.2f}" for name, value in seen.items()))
-    size = gaps.smallest_visible(rows)["smallest_visible"]
+    whole = gaps.smallest_visible(rows)
+    assert whole is not None
+    size = whole["smallest_visible"]
     for label, shared in (("as assumed", dict(gaps.SHARED)), ("harder", HARDER)):
         above, below, half = tried(rows, shared, 0.0)
         power, _, _ = tried(rows, shared, size)

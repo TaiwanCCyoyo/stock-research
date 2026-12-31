@@ -169,20 +169,56 @@ def test_a_split_or_a_later_dividend_leaves_the_event_alone() -> None:
     assert not np.allclose(wrong["fill"].dropna().iloc[:1], plain["fill"].dropna().iloc[:1])  # without the factor it would matter
 
 
+NONE = {"looked_at": 1, rules.LEVEL: 0, rules.LOST: 0, rules.BAD: 0}
+
+
 @pytest.mark.parametrize(("length", "unknown"), [(20, 0), (21, 1)])
 def test_a_halt_is_skipped_and_a_long_hole_makes_the_day_unknown(length: int, unknown: int) -> None:
     table = unusable(frame([LOWER, EMPTY, UPPER], 100), slice(500, 500 + length))
     found = rules.scan("1101", made(table), T0, T0)
-    assert found.days == {"looked_at": 1, rules.LEVEL: 0, rules.LOST: unknown} and len(found.events) == 1 - unknown
+    assert found.days == {**NONE, rules.LOST: unknown} and len(found.events) == 1 - unknown
     if not unknown:
-        assert found.events["days_without_price"].tolist() == [20] and found.events["upper_low"].tolist() == pytest.approx([120])
+        assert found.events["days_without_quote"].tolist() == [20] and found.events["upper_low"].tolist() == pytest.approx([120])
+
+
+@pytest.mark.parametrize("what", ["factor", "lots", "quality", "bar"])
+def test_a_quote_that_cannot_be_used_is_no_halt(what: str) -> None:
+    """Three days with a real quote whose shares or price are unknown: their volume is unknown, not zero."""
+
+    def spoiled(days: slice) -> rules.Stock:
+        table, factor = frame([LOWER, EMPTY, UPPER], 100), pd.Series(1.0, index=CAL)
+        if what == "factor":
+            factor.iloc[days] = np.nan
+        elif what == "lots":
+            table.iloc[days, table.columns.get_loc("VolumeLots")] = np.nan
+        elif what == "quality":
+            table.iloc[days, table.columns.get_loc("Quality")] = False
+        else:
+            table.iloc[days, table.columns.get_loc("High")] = 1.0
+        return made(table, factor)
+
+    found = rules.scan("1101", spoiled(slice(500, 503)), T0, T0)
+    assert found.events.empty and found.days == {**NONE, rules.BAD: 1}
+    later = rules.scan("1101", spoiled(slice(T0 + 10, T0 + 13)), T0, T0).events.iloc[0]
+    assert later[["path", "path_day"]].tolist() == ([rules.BAD, 10] if what in ("quality", "bar") else [rules.WHOLE, 0])  # after the day only closes matter
+
+
+@pytest.mark.parametrize("day", [T0 - 1, T0])
+def test_an_eligible_day_next_to_an_unusable_one_is_counted_as_unknown(day: int) -> None:
+    table = frame([LOWER, EMPTY, UPPER], 100)
+    table.iloc[day, table.columns.get_loc("High")] = 1.0  # Quality is True, the bar is impossible
+    assert made(table).eligible[T0] and rules.scan("1101", made(table), T0, T0).days == {**NONE, rules.BAD: 1}
+    factor = pd.Series(1.0, index=CAL)
+    factor.iloc[day] = np.nan
+    found = rules.scan("1101", made(frame([LOWER, EMPTY, UPPER], 100), factor), T0, T0)
+    assert (found.days == {**NONE, rules.BAD: 1}) if day < T0 else (len(found.events) == 1)  # today's own shares are not used
 
 
 def test_a_missing_change_of_par_value_makes_the_day_unknown_not_a_no() -> None:
     table = frame([LOWER, EMPTY, UPPER], 100)
     table.iloc[:300, [table.columns.get_loc(name) for name in ("Open", "High", "Low", "Close")]] *= 10
     found = rules.scan("1101", made(table), T0, T0)
-    assert found.events.empty and found.days == {"looked_at": 1, rules.LEVEL: 1, rules.LOST: 0}
+    assert found.events.empty and found.days == {**NONE, rules.LEVEL: 1}
     assert counts.level_change_dates(made(table), CAL, LAST) == [str(CAL[300])[:10]]
 
 
@@ -193,7 +229,7 @@ def test_a_stock_without_three_years_of_quotes_is_not_looked_at_and_a_masked_pas
     masked = table.copy()  # quoted all along, but an action nobody could apply blanks the adjusted prices before it
     masked.iloc[:300, [masked.columns.get_loc(name) for name in ("Open", "High", "Low", "Close")]] = np.nan
     masked.iloc[:300, masked.columns.get_loc("Quality")] = False
-    assert rules.scan("1101", made(masked), T0, T0).days == {"looked_at": 1, rules.LEVEL: 0, rules.LOST: 1}
+    assert rules.scan("1101", made(masked), T0, T0).days == {**NONE, rules.BAD: 1}
 
 
 def test_the_time_after_says_only_whether_it_can_be_followed() -> None:
@@ -258,11 +294,11 @@ def sample(n: int = 3200, seed: int = 0, years: tuple[int, int] = (2013, 2025)) 
     table = pd.DataFrame({"code": [f"{k:04d}" for k in rng.integers(0, 900, n)], "t0": np.arange(n), "state": rules.USABLE, "year": year})
     return table.assign(
         month=year * 100 + rng.integers(1, 13, n), fill=empty, distance=np.exp(2 - 0.6 * empty + rng.normal(0, 0.5, n)), gain=rng.normal(0, 0.4, n),
-        path=rules.WHOLE, path_day=0, close0=100.0, days_without_price=0,
+        path=rules.WHOLE, path_day=0, close0=100.0, days_without_quote=0,
     )  # fmt: skip
 
 
-DAYS = {"looked_at": 1000, rules.LEVEL: 10, rules.LOST: 10}
+DAYS = {"looked_at": 1000, rules.LEVEL: 10, rules.LOST: 10, rules.BAD: 0}
 
 
 def test_a_years_cuts_come_from_earlier_years_alone() -> None:
@@ -321,14 +357,15 @@ def test_the_range_uses_the_widest_error_and_few_years() -> None:
 def test_the_smallest_visible_difference_by_hand_and_what_makes_it_larger() -> None:
     rows = _outer()
     seen = gaps.smallest_visible(rows)
+    assert seen is not None
     pull = gaps.pull(gaps.design(rows))
     assert seen["error_if_unrelated"] == pytest.approx(50 * np.sqrt((pull**2).sum()))
     assert seen["widening_used"] == 1.5 and seen["smallest_visible"] == pytest.approx((2.201 + 0.8416) * 1.5 * seen["error_if_unrelated"])
     assert seen["error_if_unrelated"] > seen["error_without_adjusting"]  # what the overlap with the distance costs
-    fewer = gaps.smallest_visible(rows.iloc[::2])["smallest_visible"]
-    assert fewer == pytest.approx(np.sqrt(2) * seen["smallest_visible"], rel=0.05)
+    fewer = gaps.smallest_visible(rows.iloc[::2])
+    assert fewer is not None and fewer["smallest_visible"] == pytest.approx(np.sqrt(2) * seen["smallest_visible"], rel=0.05)
     one_month = gaps.smallest_visible(rows.assign(month=rows["year"], code="1101"))
-    assert one_month["widening_from_structure"] > 1.5 and one_month["smallest_visible"] > seen["smallest_visible"]
+    assert one_month is not None and one_month["widening_from_structure"] > 1.5 and one_month["smallest_visible"] > seen["smallest_visible"]
 
 
 # --- gates ------------------------------------------------------------------------------------------------------------------------
@@ -377,6 +414,19 @@ def test_each_gate_stops_alone(case: str) -> None:
     assert any(want in problem for problem in problems), problems
     if case in ("few", "days", "inputs", "path"):
         assert len(problems) == 1
+
+
+def test_groups_that_follow_from_the_controls_stop_at_the_last_gate_with_a_whole_summary() -> None:
+    """Every distance third, gain third and year holds both groups, yet the logarithm of the distance is the group."""
+    k = np.arange(4000)
+    rows = pd.DataFrame({"group": 2 * (k % 2), "distance_third": k // 2 % 3, "gain_third": k // 6 % 3, "year": 2014 + k // 18 % 12, "code": k % 700})
+    rows = rows.assign(distance=np.exp(rows["group"]), month=rows["year"] * 100 + 1, state=rules.USABLE, path=rules.WHOLE)
+    assert counts.common_support(rows).left_out == [] and gaps.smallest_visible(rows) is None
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(counts, "with_thirds", lambda events: events)
+        judged = counts.judge(rows, DAYS)
+    assert judged["visible"] is None and judged["compared"] == {"emptiest": 2000, "fullest": 2000}
+    assert [problem for problem in judged["problems"] if "cannot be worked out" in problem] == judged["problems"]
 
 
 # --- the runner and the charts ------------------------------------------------------------------------------------------------------

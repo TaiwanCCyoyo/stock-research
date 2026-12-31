@@ -51,9 +51,14 @@ def design(rows: pd.DataFrame) -> Floats:
     return np.column_stack(columns).astype(np.float64)
 
 
+def separable(matrix: Floats) -> bool:
+    """Whether the group is more than a mix of the year, the distance and the gain in these rows."""
+    return bool(np.linalg.matrix_rank(np.delete(matrix, 0, axis=1)) < np.linalg.matrix_rank(matrix))
+
+
 def pull(matrix: Floats) -> Floats:
     """How much each row's outcome moves the adjusted difference; adds up to +1 over the emptiest and to -1 over the fullest."""
-    if np.linalg.matrix_rank(np.delete(matrix, 0, axis=1)) == np.linalg.matrix_rank(matrix):
+    if not separable(matrix):
         raise ValueError("the groups cannot be told apart from the year, the distance and the gain")
     return np.asarray(np.linalg.pinv(matrix)[0], dtype=np.float64)
 
@@ -80,8 +85,10 @@ def adjusted_gap(rows: pd.DataFrame, outcome: Floats) -> Gap:
     return Gap(gap, gap - reach, gap + reach, errors)
 
 
-def smallest_visible(rows: pd.DataFrame) -> dict[str, Any]:
+def smallest_visible(rows: pd.DataFrame) -> dict[str, Any] | None:
     """The smallest true difference, in points, that this sample's range would keep above zero in 80 of 100 tries.
+
+    None when the groups cannot be told apart from what is adjusted for: then no difference is visible at all.
 
         variance = 0.25 * [ (1 - sum rho) * sum a^2 + sum over kinds of rho * sum over (group, piece) of (sum a)^2 ]
 
@@ -89,7 +96,10 @@ def smallest_visible(rows: pd.DataFrame) -> dict[str, Any]:
     an assumption fixed before the count (`SHARED`): what a stock, a month or a year does to one group alone. The standard error
     is never taken below `LEAST_WIDENING` times that of unrelated rows.
     """
-    own = pull(design(rows))
+    matrix = design(rows)
+    if not separable(matrix):
+        return None
+    own = pull(matrix)
     unrelated = float((own**2).sum())
     parts = {"own": (1 - sum(SHARED.values())) * unrelated}
     for name, rho in SHARED.items():

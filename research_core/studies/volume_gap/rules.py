@@ -29,13 +29,14 @@ COOLDOWN = 120  # sessions between two breakdowns of one stock
 NEAREST = 2.0  # the next zone is at least this many usual daily moves away
 MOVE_DAYS, GAIN_DAYS = 20, 250
 HORIZON = 250  # sessions a later comparison follows
-PAUSE = 20  # so many sessions in a row without a price may be a halt; more cannot be told from lost data
+PAUSE = 20  # so many sessions in a row without a quote are taken for a halt (unproven); more cannot be told from lost data
 TOL = 1e-9  # floating-point slack, not an economic margin
 
 LOWEST, INSIDE, NEAR, UNKNOWN, USABLE = "lowest_zone", "already_in_or_through_the_next", "too_near", "unknown_input", "usable"
 STATES = (LOWEST, INSIDE, NEAR, UNKNOWN, USABLE)
-WHOLE, PAUSED, LEVEL, LOST = "whole", "paused", "price_level", "no_price"
-PATHS = (WHOLE, PAUSED, LEVEL, LOST)
+WHOLE, PAUSED, LEVEL, LOST, BAD = "whole", "paused", "price_level", "no_quote", "unusable_quote"
+BROKEN = (LEVEL, LOST, BAD)  # when several start on one day, the first of these is named
+PATHS = (WHOLE, PAUSED, *BROKEN)
 FOLLOWED = (WHOLE, PAUSED)
 
 Floats = NDArray[np.float64]
@@ -51,18 +52,21 @@ class Zone(NamedTuple):
 
 @dataclass(frozen=True, eq=False)
 class Stock:
-    """One stock on the calendar; prices and shares are NaN on a day without a usable price.
+    """One stock on the calendar; prices are NaN on a day without a usable price, shares also where their number is unknown.
 
-    `lost`: days in a run without a price that is longer than `PAUSE` or never ends. `first_quote`: -1 when there is none.
+    `lost`: days in a run without any quote that is longer than `PAUSE` or never ends. `bad_price`: quoted, but the price cannot
+    be used. `bad_shares`: the price can be used, the number of shares cannot. `first_quote`: -1 when there is none.
     """
 
     high: Floats
     low: Floats
     close: Floats
     shares: Floats
-    valid: Bools
+    valid: Bools  # of the price
     jumps: Bools
     lost: Bools
+    bad_price: Bools
+    bad_shares: Bools
     eligible: Bools
     first_quote: int
 
@@ -77,20 +81,22 @@ def stock(reference: pd.DataFrame, share_factor: pd.Series) -> Stock:
     prices = market.prices(reference)
     lots, factor = (np.asarray(pd.to_numeric(column), dtype=np.float64) for column in (reference["VolumeLots"], share_factor))
     with np.errstate(invalid="ignore"):
-        valid = prices.valid & np.isfinite(lots) & (lots >= 0) & np.isfinite(factor) & (factor > 0)
-        shares = np.where(valid, lots / np.where(factor > 0, factor, np.nan), np.nan)
-    high, low, close = (np.where(valid, values, np.nan) for values in (prices.high, prices.low, prices.close))
-    quoted = np.flatnonzero(np.isfinite(np.asarray(reference["RawClose"], dtype=np.float64)))
-    first_quote = int(quoted[0]) if len(quoted) else -1
-    return Stock(high, low, close, shares, valid, prices.jumps, _lost(valid, max(first_quote, 0)), market.eligible(reference), first_quote)
+        counted = np.isfinite(lots) & (lots >= 0) & np.isfinite(factor) & (factor > 0)
+        shares = np.where(prices.valid & counted, lots / np.where(factor > 0, factor, np.nan), np.nan)
+        quoted = np.asarray(reference["RawClose"], dtype=np.float64) > 0
+    first = int(np.argmax(quoted)) if quoted.any() else -1
+    return Stock(
+        prices.high, prices.low, prices.close, shares, prices.valid, prices.jumps,
+        _lost(quoted, max(first, 0)), quoted & ~prices.valid, prices.valid & ~counted, market.eligible(reference), first,
+    )  # fmt: skip
 
 
-def _lost(valid: Bools, first: int) -> Bools:
-    """Runs of unusable days from the first quote on that are too long for a halt or never end."""
-    out = np.zeros(len(valid), dtype=np.bool_)
-    edges = np.flatnonzero(np.diff(np.concatenate([[0], (~valid[first:]).astype(np.int8), [0]]))) + first
+def _lost(quoted: Bools, first: int) -> Bools:
+    """Runs of days without a quote, from the first quote on, that are too long for a halt or never end."""
+    out = np.zeros(len(quoted), dtype=np.bool_)
+    edges = np.flatnonzero(np.diff(np.concatenate([[0], (~quoted[first:]).astype(np.int8), [0]]))) + first
     for start, stop in zip(edges[::2], edges[1::2], strict=True):
-        out[start:stop] = stop - start > PAUSE or stop == len(valid)
+        out[start:stop] = stop - start > PAUSE or stop == len(quoted)
     return out
 
 
@@ -136,7 +142,7 @@ def _below(price: float, edge: float) -> bool:
 
 
 def profile_before(one: Stock, day: int) -> Profile | None:
-    """Shares by price of the `WINDOW` sessions before `day`; a day without a price adds nothing."""
+    """Shares by price of the `WINDOW` sessions before `day`; a day without a quote adds nothing."""
     rows = slice(day - WINDOW, day)
     use = one.valid[rows]
     return build_profile(one.high[rows][use], one.low[rows][use], one.shares[rows][use], BANDS)
@@ -147,7 +153,7 @@ def profile_before(one: Stock, day: int) -> Profile | None:
 EVENT_COLUMNS: dict[str, Any] = {
     "code": object, "t0": np.int64, "state": object, "close0": np.float64,
     "upper_low": np.float64, "upper_high": np.float64, "lower_low": np.float64, "lower_high": np.float64,
-    "fill": np.float64, "distance": np.float64, "gain": np.float64, "path": object, "path_day": np.int64, "days_without_price": np.int64,
+    "fill": np.float64, "distance": np.float64, "gain": np.float64, "path": object, "path_day": np.int64, "days_without_quote": np.int64,
 }  # fmt: skip
 
 
@@ -162,17 +168,18 @@ def scan(code: str, one: Stock, first: int, last: int) -> Scan:
     """Every breakdown of `first`..`last`, both included.
 
     A day is looked at when the stock is eligible, was quoted 750 sessions earlier, closed lower than the day before and is
-    not within 120 sessions of its last breakdown. If the 750 sessions hold a change of price level or a stretch without
-    prices, it is unknown whether the day is a breakdown: such days are counted, never taken for "no".
+    not within 120 sessions of its last breakdown. If the 750 sessions hold a change of price level, a long stretch without
+    quotes or a quote whose price or shares cannot be used, it is unknown whether the day is a breakdown: such days are
+    counted, never taken for "no". So is an eligible day when its close or the one before cannot be used.
     """
-    level_before, lost_before = (np.concatenate([[0], np.cumsum(marks)]) for marks in (one.jumps, one.lost))
+    level_before, lost_before, bad_before = (np.concatenate([[0], np.cumsum(marks)]) for marks in (one.jumps, one.lost, one.bad_price | one.bad_shares))
     start = max(first, WINDOW, one.first_quote + WINDOW) if one.first_quote >= 0 else last + 1
     bottoms, tops = _extremes(one)
-    days = {"looked_at": 0, LEVEL: 0, LOST: 0}
+    days = {"looked_at": 0, **dict.fromkeys(BROKEN, 0)}
     rows: list[dict[str, Any]] = []
     previous = -COOLDOWN
     for day in range(start, last + 1):
-        if day - previous < COOLDOWN or not one.eligible[day] or not one.close[day] < one.close[day - 1]:
+        if day - previous < COOLDOWN or not one.eligible[day] or one.close[day] >= one.close[day - 1]:  # an unknown close goes on
             continue
         days["looked_at"] += 1
         if level_before[day + 1] > level_before[day - WINDOW + 1]:
@@ -180,6 +187,9 @@ def scan(code: str, one: Stock, first: int, last: int) -> Scan:
             continue
         if lost_before[day] > lost_before[day - WINDOW]:
             days[LOST] += 1
+            continue
+        if bad_before[day] > bad_before[day - WINDOW] or not one.valid[day]:
+            days[BAD] += 1
             continue
         before, today = float(one.close[day - 1]), float(one.close[day])
         if not _an_edge_between(bottoms[day], tops[day], before, today):
@@ -222,7 +232,7 @@ def _event(one: Stock, day: int, profile: Profile, found: list[Zone], lost: int)
     row = {
         "state": state, "close0": today, "upper_low": edges[upper.first], "upper_high": edges[upper.stop],
         "lower_low": math.nan, "lower_high": math.nan, "fill": math.nan, "distance": math.nan, "gain": math.nan,
-        "path": path, "path_day": path_day, "days_without_price": int((~one.valid[day - WINDOW : day]).sum()),
+        "path": path, "path_day": path_day, "days_without_quote": int((~one.valid[day - WINDOW : day]).sum()),
     }  # fmt: skip
     if lower is None:
         return row
@@ -240,14 +250,14 @@ def _event(one: Stock, day: int, profile: Profile, found: list[Zone], lost: int)
 def path_after(one: Stock, day: int) -> tuple[str, int]:
     """Whether the `HORIZON` sessions after `day` can be followed, and the session on which that ends (0 when it does not).
 
-    `paused`: some days had no price, at most `PAUSE` in a row, and a price came back. Only this is said of the time after `day`.
+    `paused`: some days had no quote, at most `PAUSE` in a row, and a quote came back. Only this is said of the time after `day`.
     """
     rows = slice(day + 1, day + 1 + HORIZON)
     if len(one.valid[rows]) < HORIZON:
         raise ValueError("the sessions to follow must end by the cutoff")
-    ends = {name: int(np.argmax(marks)) + 1 for name, marks in ((LEVEL, one.jumps[rows]), (LOST, one.lost[rows])) if marks.any()}
+    ends = {name: int(np.argmax(marks)) + 1 for name, marks in zip(BROKEN, (one.jumps[rows], one.lost[rows], one.bad_price[rows]), strict=True) if marks.any()}
     if ends:
-        name = min(ends, key=lambda key: (ends[key], key))
+        name = min(ends, key=lambda key: ends[key])
         return name, ends[name]
     return (WHOLE if one.valid[rows].all() else PAUSED), 0
 
