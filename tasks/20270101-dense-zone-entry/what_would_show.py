@@ -39,7 +39,7 @@ Arrays = Any
 
 
 def zone_around(past: Any, day: int, stock: int, low: float, window: int, bands: int) -> tuple[float, float]:
-    """Lower and upper edge of the dense zone that holds `low`, from the sessions before `day`; NaN when no zone does."""
+    """Lower and upper edge of the dense zone that holds `low`, from the sessions before the low's own `day`; NaN when no zone does."""
     rows = slice(day - window, day)
     profile = build_profile(past.high[rows, stock], past.low[rows, stock], past.volume[rows, stock], bands)
     for zone in zones(profile.volume) if profile is not None else []:
@@ -82,22 +82,25 @@ def world(task: tuple[int, float]) -> dict[str, float]:
     last = len(past.close) - 52 * base.WEEK - 2
     bar, one = np.nonzero(weekly.event & busy)
     day = (bar + 1) * base.WEEK - 1
-    keep = (day >= LONG[0]) & (day < last)
+    keep = (day >= LONG[0] + 60) & (day < last)
     old = base.play(past, weekly, base.WEEKLY, bar[keep], one[keep], weekly.risk[bar[keep], one[keep]])
     # a daily three-bar bottom while the last finished week, and today's close, are above a rising 20-week average
     day, stock = np.nonzero(np.isfinite(daily.stop) & busy)
-    keep = (day >= LONG[0]) & (day < last)
+    keep = (day >= LONG[0] + 60) & (day < last)
     day, stock = day[keep], stock[keep]
     week = (day + 1) // base.WEEK - 1
     keep = weekly.trend[week, stock] & (past.close[day, stock] > weekly.average[week, stock])
     day, stock, week = day[keep], stock[keep], week[keep]
     close, low, wiggle = past.close[day, stock], daily.stop[day, stock], daily.noise[day, stock]
-    lower, upper = edges(past, day, stock, low, WINDOW, BANDS)
+    bottom = day - 1  # the day of the low: zones are those known before it, so the fall itself cannot make one
+    while (wrong := past.low[bottom, stock] != low).any():
+        bottom = bottom - wrong
+    lower, upper = edges(past, bottom, stock, low, WINDOW, BANDS)
     near = (close > upper) & (close - upper <= wiggle * close)
     risk = (close - lower) / close
     signal, free = near & (risk >= base.MIN_RISK), np.isnan(lower)
     some = np.arange(0, len(day), 10)
-    far, top = edges(past, day[some], stock[some], low[some], *LONG)
+    far, top = edges(past, bottom[some], stock[some], low[some], *LONG)
     at = (close[some] > top) & (close[some] - top <= wiggle[some] * close[some])
     every = play(past, weekly.average, day[signal], stock[signal], risk[signal])
     alone = base.one_at_a_time(every)
@@ -124,6 +127,7 @@ def world(task: tuple[int, float]) -> dict[str, float]:
     return {
         "stop below the close, three-year zones of #277": float(np.median(1 - far[at] / close[some][at])),
         "stop below the close, 120-session zones": float(np.median(risk[near])),
+        "signals": float(signal.sum()),
         "purchases": float(len(rows)),
         "purchases of the old weekly rule": float(base.one_at_a_time(old).sum()),
         "paired": float(pair.mean()),
