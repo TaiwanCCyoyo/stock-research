@@ -1,0 +1,50 @@
+{
+    "schema": "study-card.v2",
+    "task_id": "20261228-volume-gap-target",
+    "kind": "study",
+    "question": "跌破上面的大量區以後，中間越空，是不是越常一路掉到下面的大量區？",
+    "answer": "分不出來，停在數次數。能比的有 2,638 次，差一點點不夠：看得到的最小差別是 10.12 個百分點，事先寫死最多 10。沒有看之後的漲跌，所以不是有用，也不是沒用。",
+    "verdict": "not_evaluated",
+    "data_period": {
+        "from": "2010-01-04",
+        "to": "2026-10-12"
+    },
+    "key_numbers": [
+        {
+            "label": "跌破大量區",
+            "value": 13562,
+            "unit": "count",
+            "highlight": false,
+            "source_excerpt": "| 全部跌破大量區                  | 13,562 |  100% |"
+        },
+        {
+            "label": "下面還有一塊、可以用",
+            "value": 4226,
+            "unit": "count",
+            "highlight": false,
+            "source_excerpt": "| 可用                            |  4,226 | 31.2% |"
+        },
+        {
+            "label": "最空和最不空，能比的",
+            "value": 2638,
+            "unit": "count",
+            "highlight": true,
+            "source_excerpt": "登記時就估過很可能停在這裡：兩組合計要 2,720 次才剛好到 10 個百分點，實際是 2,638 次。"
+        }
+    ],
+    "limitation": "只數了次數，沒有看漲跌；大量區怎麼算是我們選的，不是老雷說的。",
+    "report": {
+        "web_report": "web-report/index.html",
+        "markdown": "report.md"
+    },
+    "account_run": null,
+    "delivery_state": "research_complete",
+    "scratch_run": null,
+    "provenance": {
+        "answer_source": "次數差一點點不夠：看得到的最小差別是 10.12 個百分點，事先寫死最多 10。",
+        "report_sha256": null,
+        "publication": null,
+        "shared_data": ["adjusted-daily-v1"],
+        "legacy_history_id": null
+    }
+}

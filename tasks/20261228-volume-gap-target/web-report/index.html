@@ -1,0 +1,602 @@
+<!doctype html>
+<html lang="zh-Hant">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>兩個大量區中間越空，越容易掉到下一塊嗎：收尾報告</title>
+        <script type="application/ld+json">
+            {
+                "@context": "https://schema.org",
+                "@type": "Report",
+                "identifier": "20261228-volume-gap-target",
+                "name": "兩個大量區中間越空，越容易掉到下一塊嗎：收尾報告",
+                "dateCreated": "2027-01-01",
+                "citation": "../research-lineage.md",
+                "isBasedOn": [
+                    {
+                        "@type": "CreativeWork",
+                        "identifier": "20261218-volume-terrain",
+                        "name": "volume-terrain",
+                        "description": "方法來源：分價量的算法；承接它的 Q6、Q8",
+                        "url": "https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261218-volume-terrain/report.md"
+                    },
+                    {
+                        "@type": "CreativeWork",
+                        "identifier": "20261228-lei-source-reread",
+                        "name": "lei-source-reread",
+                        "description": "方法來源：老雷公開判斷的盤點、先數次數再決定的做法；承接它的 Q2",
+                        "url": "https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261228-lei-source-reread/report.md"
+                    }
+                ]
+            }
+        </script>
+        <style>
+            body {
+                font-family:
+                    system-ui,
+                    -apple-system,
+                    "Noto Sans TC",
+                    sans-serif;
+                line-height: 1.6;
+                max-width: 960px;
+                margin: 0 auto;
+                padding: 1rem 1.25rem 3rem;
+                color: #1f2328;
+                background: #fff;
+            }
+            h1 {
+                font-size: 1.6rem;
+            }
+            h2 {
+                font-size: 1.25rem;
+                border-bottom: 1px solid #d0d7de;
+                padding-bottom: 0.25rem;
+                margin-top: 2rem;
+            }
+            h3 {
+                font-size: 1.05rem;
+            }
+            table {
+                border-collapse: collapse;
+                display: block;
+                overflow-x: auto;
+                font-size: 0.9rem;
+            }
+            th,
+            td {
+                border: 1px solid #d0d7de;
+                padding: 0.3rem 0.5rem;
+            }
+            th {
+                background: #f6f8fa;
+            }
+            blockquote {
+                margin: 0;
+                padding: 0.5rem 1rem;
+                border-left: 4px solid #0969da;
+                background: #f6f8fa;
+            }
+            code {
+                font-size: 0.85em;
+                background: #f6f8fa;
+                padding: 0 0.2rem;
+            }
+            pre {
+                overflow-x: auto;
+                background: #f6f8fa;
+                padding: 0.5rem;
+            }
+            .source {
+                font-size: 0.85rem;
+                color: #59636e;
+            }
+            @media (prefers-color-scheme: dark) {
+                body {
+                    color: #e6edf3;
+                    background: #0d1117;
+                }
+                th,
+                blockquote,
+                code,
+                pre {
+                    background: #161b22;
+                }
+                th,
+                td {
+                    border-color: #30363d;
+                }
+                .source {
+                    color: #9198a1;
+                }
+            }
+        </style>
+    </head>
+    <body>
+        <main>
+            <h1 id="兩個大量區中間越空越容易掉到下一塊嗎收尾報告">
+                兩個大量區中間越空，越容易掉到下一塊嗎：收尾報告
+            </h1>
+            <p>
+                擁有者原話目的：這個也是我覺得一個支撐壓力的概念，然後真的有算準的案例
+            </p>
+            <p>
+                狀態：<strong>研究結束，停在計數。</strong>
+                四關過了三關，第四關差一點沒過，照登記不做比較，所以<strong>沒有看過任何一次跌破之後的漲跌</strong>。
+            </p>
+            <p>
+                規則與紀錄：<a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261228-volume-gap-target/direction-draft.md"
+                    >方向草稿</a
+                >（<code>stage: agreed</code>）、<a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261228-volume-gap-target/lei-nvda.md"
+                    >老雷的 NVDA 案例</a
+                >、<a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261228-volume-gap-target/mission.md"
+                    >登記</a
+                >、<a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261228-volume-gap-target/counts.md"
+                    >計數結果</a
+                >、<a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261228-volume-gap-target/research-lineage.md"
+                    >研究脈絡</a
+                >、<a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261228-volume-gap-target/web-report/index.html"
+                    >web report</a
+                >。
+            </p>
+            <h2 id="30-秒回顧">30 秒回顧</h2>
+            <ul>
+                <li>
+                    <strong>在問什麼：</strong> 老雷看 NVDA
+                    的理由是：上面的大量區跌破了，中間很空，所以會滑到下面的大量區。台股也這樣嗎？中間越空，是不是越常一路掉到下一塊？
+                </li>
+                <li>
+                    <strong>用到的詞：</strong>
+                    <ul>
+                        <li>
+                            <strong>大量區</strong
+                            >：過去三年裡成交特別多的一段價位。
+                        </li>
+                        <li>
+                            <strong>中間多空</strong
+                            >：兩塊大量區中間，每個價位的平均成交量和全部平均比。1
+                            是普通，越小越空。
+                        </li>
+                        <li>
+                            <strong>看得到的最小差別</strong
+                            >：真的差這麼多時，有八成機會看得出來。
+                        </li>
+                    </ul>
+                </li>
+                <li>
+                    <strong>結論：</strong>
+                    「<strong>分不出來</strong>」。次數差一點點不夠：看得到的最小差別是
+                    10.12 個百分點，事先寫死最多 10。
+                </li>
+                <li>
+                    <strong
+                        >不能讀成「中間空沒有用」，也不能讀成「有用」。</strong
+                    >
+                    跌破之後的漲跌根本沒有看。
+                </li>
+                <li>
+                    <strong>差多少沒過：</strong>
+                    非常接近。標準誤放寬幾倍是在數之前就選定的嚴格值（1.5
+                    倍）；照實際結構算是 1.31
+                    倍，會過。看到次數以後才改成寬的，就是為了過關改規則，所以不改。
+                </li>
+                <li>
+                    <strong>下一步決定：</strong> 停在這裡。NVDA
+                    留作單一例子：那一次位置抓得準，但還不能說這個方法在台股有用。
+                </li>
+            </ul>
+            <h2 id="頭條">頭條</h2>
+            <blockquote>
+                <p>
+                    分不出來：次數不夠。最空和最不空兩組合計 2,638
+                    次，看得到的最小差別是 10.12 個百分點，上限是
+                    10。沒有看漲跌。
+                </p>
+            </blockquote>
+            <h2 id="頭條發布確認">頭條發布確認</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>項目</th>
+                        <th>內容</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>形狀</td>
+                        <td>
+                            「分不出來」。<a
+                                href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261228-volume-gap-target/direction-draft.md"
+                                >方向草稿</a
+                            >
+                            C4 和<a
+                                href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261228-volume-gap-target/mission.md"
+                                >登記</a
+                            >
+                            V7
+                            事先寫死：有一關沒過就停，寫「分不出來」和是哪一關。沒有
+                            amendment
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>和假頭條不同</td>
+                        <td>
+                            假頭條「分不出來」那一句要填差距和範圍；這次沒有讀結果，沒有東西可填，改寫停止原因。沒有拿別的數字代替
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>結果證據</td>
+                        <td>
+                            <a
+                                href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261228-volume-gap-target/counts.md"
+                                >counts.md</a
+                            >
+                            開頭的表與第 5、6 節；<a
+                                href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261228-volume-gap-target/counts/summary.json"
+                                ><code>counts/summary.json</code></a
+                            >
+                            的 <code>gates</code> 與 <code>closed</code>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>假頭條確認</td>
+                        <td>
+                            Jean 依分工接受的寫法（<a
+                                href="https://github.com/TaiwanCCyoyo/stock-research/pull/257#issuecomment-8148907974"
+                                >#257 複審</a
+                            >，草稿 <code>fake_headline_approved</code>）
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+            <h2 id="主要結果數到幾次">主要結果：數到幾次</h2>
+            <p>
+                跌破的日子從 2013-01-04 到 2025-09-25，同一檔兩次至少隔 120
+                個交易日。
+            </p>
+            <table>
+                <thead>
+                    <tr>
+                        <th>跌破之後怎麼分</th>
+                        <th style="text-align: right">次數</th>
+                        <th style="text-align: right">占比</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>下面沒有另一塊大量區</td>
+                        <td style="text-align: right">8,328</td>
+                        <td style="text-align: right">61.4%</td>
+                    </tr>
+                    <tr>
+                        <td>已經掉進或穿過下一塊</td>
+                        <td style="text-align: right">101</td>
+                        <td style="text-align: right">0.7%</td>
+                    </tr>
+                    <tr>
+                        <td>離下一塊太近（不到 2 天份波動）</td>
+                        <td style="text-align: right">883</td>
+                        <td style="text-align: right">6.5%</td>
+                    </tr>
+                    <tr>
+                        <td>算不出距離或漲幅，未知</td>
+                        <td style="text-align: right">24</td>
+                        <td style="text-align: right">0.2%</td>
+                    </tr>
+                    <tr>
+                        <td>可用</td>
+                        <td style="text-align: right">4,226</td>
+                        <td style="text-align: right">31.2%</td>
+                    </tr>
+                    <tr>
+                        <td>全部跌破大量區</td>
+                        <td style="text-align: right">13,562</td>
+                        <td style="text-align: right">100%</td>
+                    </tr>
+                </tbody>
+            </table>
+            <p>可用的依中間多空分成三組，只比最空和最不空的：</p>
+            <table>
+                <thead>
+                    <tr>
+                        <th>中位數</th>
+                        <th style="text-align: right">最空</th>
+                        <th style="text-align: right">最不空</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>中間多空（1 是普通）</td>
+                        <td style="text-align: right">0.54</td>
+                        <td style="text-align: right">0.97</td>
+                    </tr>
+                    <tr>
+                        <td>離下一塊幾天份的平常波動</td>
+                        <td style="text-align: right">10.6</td>
+                        <td style="text-align: right">5.2</td>
+                    </tr>
+                    <tr>
+                        <td>之前 250 日漲幅</td>
+                        <td style="text-align: right">38.1%</td>
+                        <td style="text-align: right">16.8%</td>
+                    </tr>
+                </tbody>
+            </table>
+            <ul>
+                <li>能比的是最空 1,408 次、最不空 1,230 次。</li>
+                <li>
+                    像 NVDA 那樣中間幾乎全空的（0.5 以下）有 521
+                    次，都在最空那組。
+                </li>
+                <li>
+                    最空的離得比較遠、之前也漲得比較多，所以直接比兩組會看錯，要先扣掉這兩件事。
+                </li>
+            </ul>
+            <h2 id="四關過了三關">四關過了三關</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>關卡</th>
+                        <th>數到什麼</th>
+                        <th>標準</th>
+                        <th>過關</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>一、未知</td>
+                        <td>四個比例最高 1.10%</td>
+                        <td>各 ≤ 10%</td>
+                        <td>是</td>
+                    </tr>
+                    <tr>
+                        <td>二、還像</td>
+                        <td>兩組都留下 100%，沒有拿掉任何一格</td>
+                        <td>各 ≥ 一半</td>
+                        <td>是</td>
+                    </tr>
+                    <tr>
+                        <td>三、筆數</td>
+                        <td>最空 1,408 次、最不空 1,230 次</td>
+                        <td>各 ≥ 300 次、50 檔、5 年；前後兩段各 ≥ 100 次</td>
+                        <td>是</td>
+                    </tr>
+                    <tr>
+                        <td><strong>四、看得到的最小差別</strong></td>
+                        <td><strong>10.12 個百分點</strong></td>
+                        <td>≤ 10 個百分點</td>
+                        <td><strong>否</strong></td>
+                    </tr>
+                </tbody>
+            </table>
+            <p>
+                登記時就估過很可能停在這裡：兩組合計要 2,720 次才剛好到 10
+                個百分點，實際是 2,638 次。
+            </p>
+            <h2 id="限制">限制</h2>
+            <ul>
+                <li>
+                    <strong>沒有回答原本的問題。</strong>
+                    中間空不空和會不會掉到下一塊的關係，這次沒有答案。
+                </li>
+                <li>
+                    <strong>大量區的寫法是我們選的。</strong> 三年、40
+                    格、平均的 1.2 倍、至少占
+                    15%，老雷都沒有說。他說的是一檔美股，也沒說期限。
+                </li>
+                <li>
+                    <strong>歷史已經看過。</strong> 2010 到 2026-10-12
+                    的價格前作都看過；這次又看過各組幾次。之後不論登記什麼，都要寫明這件事。
+                </li>
+                <li>
+                    有 78 檔的還原價格在某一天跳了 40%
+                    以上，原因不明，當成接不上，沒有補。小於 40% 的漏收抓不到。
+                </li>
+                <li>
+                    就算過了關、也成立，這題也沒有算買賣和成本，不能照著買。
+                </li>
+            </ul>
+            <h2 id="承諾-vs-交付">承諾 vs 交付</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>承諾</th>
+                        <th>實際交付</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>
+                            跌破大量區後，最空和最不空的，先到下面、先反彈、都沒到、未知各幾成，先到下面的差多少
+                        </td>
+                        <td>
+                            未交付：第四關沒過（<a
+                                href="#%E5%9B%9B%E9%97%9C%E9%81%8E%E4%BA%86%E4%B8%89%E9%97%9C"
+                                >四關</a
+                            >），照登記不比較，沒有讀過漲跌
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>只看有分先後的，先到下面占幾成</td>
+                        <td>未交付，原因同上</td>
+                    </tr>
+                    <tr>
+                        <td>60 個交易日內走到的各幾成、花了幾天</td>
+                        <td>未交付，原因同上</td>
+                    </tr>
+                    <tr>
+                        <td>走到以後先反彈還是再跌破（只描述）</td>
+                        <td>未交付，原因同上</td>
+                    </tr>
+                    <tr>
+                        <td>大盤多頭、不是多頭時各是多少（只描述）</td>
+                        <td>未交付，原因同上</td>
+                    </tr>
+                </tbody>
+            </table>
+            <p>這五項的問題都留在下面的「新增，未排入」。</p>
+            <h2 id="待解問題的狀態">待解問題的狀態</h2>
+            <p>方向草稿已凍結，狀態只寫在這裡。</p>
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>狀態</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>20261218-volume-terrain#Q6</td>
+                        <td>
+                            部分回答，仍開放：相鄰的密集價位併成一塊的寫法有了，也數過次數；這樣併有沒有比較準，沒有測。
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>20261218-volume-terrain#Q8</td>
+                        <td>
+                            仍開放：價帶會不會讓股價變慢或變快。這題原本會看多快走到，沒有走到那一步。
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>20261228-lei-source-reread#Q2</td>
+                        <td>
+                            仍開放：他當時公開的判斷，成功和失敗各有多少。多了
+                            NVDA
+                            這一個位置準的例子，還沒找到能確定沒中的，算不出命中率。見<a
+                                href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261228-volume-gap-target/lei-nvda.md"
+                                >整理</a
+                            >。
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>Q1</td>
+                        <td>
+                            仍開放，未排入：到了下面的大量區，等日線確認才買，扣成本後賺不賺錢。原本要這題成立才另開。
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>Q2</td>
+                        <td>
+                            仍開放，未排入：法人那時買還是賣，會不會改變結果。
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>Q3</td>
+                        <td>
+                            仍開放，未排入：是不是只在某些產業有用。分開以後次數更少。
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>Q4</td>
+                        <td>
+                            仍開放：老雷 12/16 說的 MU
+                            價位，後來怎麼走。還沒有整理。
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>新增，未排入</td>
+                        <td>
+                            中間越空，是不是越常一路掉到下一塊？這次沒有答到。要再問就換比法、另開方向，並寫明這些次數已經看過；不能把
+                            1.5 倍、10 個百分點、格數或天數放寬後重數。
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+            <h2 id="資料與產物在哪裡">資料與產物在哪裡</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>內容</th>
+                        <th>位置</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>計數彙總</td>
+                        <td>
+                            本任務的
+                            <a
+                                href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261228-volume-gap-target/counts/summary.json"
+                                ><code>counts/summary.json</code></a
+                            >，整理成表在
+                            <a
+                                href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261228-volume-gap-target/counts.md"
+                                >counts.md</a
+                            >
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>事件表與例圖</td>
+                        <td>
+                            研究資料根目錄
+                            <code
+                                >tasks/20261228-volume-gap-target/counts-gap-20270101/</code
+                            >；<code>planned</code> 表是空的
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>共用資料</td>
+                        <td>
+                            <code>adjusted-daily-v1</code> 的世代
+                            <code>2026-12-31-20261231T123055Z</code>，讀到
+                            2026-10-12；取得方式見<a
+                                href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/docs/en/research-derived-data.md"
+                                >資料契約</a
+                            >
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>定義與程式</td>
+                        <td>
+                            <a
+                                href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/docs/en/research-program.md"
+                                >研究總覽</a
+                            >的 <code>volume-gap-target.v1</code>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>結果曝光紀錄</td>
+                        <td>沒有。這個研究沒有讀結果，所以沒有登記曝光</td>
+                    </tr>
+                </tbody>
+            </table>
+            <p>
+                研究資料根目錄是
+                <code>STOCK_RESEARCH_SHARED_ROOT</code>。這個研究沒有 hold
+                資料世代，那個世代之後可能被清掉；彙總不受影響，但要從價格重算就得用當時的世代重數。
+            </p>
+            <h2 id="接下來">接下來</h2>
+            <ul>
+                <li>
+                    停在這裡。不寫比較的程式，不看漲跌，也不換窗口、格數或門檻再數一次。
+                </li>
+                <li>報告和圖上不把「中間很空」當成會跌到哪裡的證據。</li>
+                <li>
+                    下一題照<a
+                        href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/docs/en/research-roadmap.md"
+                        >路線圖</a
+                    >，是賠少賺多。
+                </li>
+            </ul>
+            <p class="source">
+                本頁由
+                <a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261228-volume-gap-target/build_web_report.py"
+                    >build_web_report.py</a
+                >
+                從
+                <a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261228-volume-gap-target/report.md"
+                    >report.md</a
+                >
+                產生，內容以 report.md 為準；連到其他檔案的連結開啟 GitHub 上
+                main 的版本。
+            </p>
+        </main>
+    </body>
+</html>
