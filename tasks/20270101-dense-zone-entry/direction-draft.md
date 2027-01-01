@@ -1,11 +1,11 @@
 ---
 schema: direction-draft.v1
 task_id: 20270101-dense-zone-entry
-stage: discussing # discussing | agreed
+stage: agreed # discussing | agreed
 owner_purpose: "有沒有辦法優化成屬於我們的賠少賺多，且可以盡量復現重製的方法"
 owner_purpose_source: "對話 2026-12-31：擁有者原話。「密集區像彈簧」是 2027-01-01 對 Jean 說的，Jean 以信件轉述，不是逐字"
-owner_purpose_confirmed: null # agreed 時填同意這份草稿的審查連結
-fake_headline_approved: null # 同上
+owner_purpose_confirmed: "https://github.com/TaiwanCCyoyo/stock-research/pull/285#issuecomment-8284446095" # 原話在對話；研究取捨依擁有者 2026-12-21 的分工由 Coda 與 Jean 決定，Jean 在此同意方向，不是擁有者新的確認
+fake_headline_approved: "https://github.com/TaiwanCCyoyo/stock-research/pull/285#issuecomment-8284446095" # Jean 依同一分工複審同意；擁有者沒有逐字勾選
 title: "在成交密集區反彈的第一天買、停損放下緣外，有沒有比不在密集區的反彈好？"
 outcome_multiples: { primary: [], secondary: [] } # 主要數字是每冒 1 元拿回幾元，沒有倍數目標
 condition_thresholds: []
@@ -147,10 +147,12 @@ P3 再好看，也不能改 P1 的判定。拿掉最賺的 10 筆和最好的一
 
 ## ⑧ 要決定的選擇
 
-- C1 買點用「日線第一天站回」，不等週線 —— 等週線，會漏掉彈兩天、週五又回落的，買價也離密集區更遠；那樣考的是「週線買點加位置」，不是密集區的反彈。只跑這一種。
-- C2 密集區用 120 日，不用 #277 的三年 —— 用三年，停損要放到三成以外，就不是「跌破就小賠」。兩邊的算法都是現成的，只是合在一起。
-- C3 有用的線是 0.15 元 —— 停損大約一成多，等於每筆多賺約 2 個百分點。用 0.1 元，這個筆數看不出來；用 0.2 元，會把每筆多 2 到 3 個百分點的也說成沒用。
-- C4 不設次數關卡，一次算完 —— 手上有股票時不重複買，所以真的筆數要看賣出日才知道，沒辦法「沒看漲跌就先數好」。這段歷史都看過，多一道關卡只省 20 幾分鐘。次數不夠，範圍自然會太寬，照 ① 寫「分不出來」。
+由作者和審查者決定。Jean 在[複審](https://github.com/TaiwanCCyoyo/stock-research/pull/285#issuecomment-8284446095)同意四項。
+
+- C1 決定：買點用「日線第一天站回」，不等週線 —— 等週線，會漏掉彈兩天、週五又回落的，買價也離密集區更遠；那樣考的是「週線買點加位置」，不是密集區的反彈。只跑這一種。
+- C2 決定：密集區用 120 日，不用 #277 的三年 —— 用三年，停損要放到三成以外，就不是「跌破就小賠」。兩邊的算法都是現成的，只是合在一起。
+- C3 決定：有用的線是 0.15 元 —— 停損大約一成多，等於每筆多賺約 2 個百分點。用 0.1 元，這個筆數看不出來；用 0.2 元，會把每筆多 2 到 3 個百分點的也說成沒用。
+- C4 決定：不設次數關卡，一次算完 —— 手上有股票時不重複買，所以真的筆數要看賣出日才知道，沒辦法「沒看漲跌就先數好」。這段歷史都看過，多一道關卡只省 20 幾分鐘。次數不夠，範圍自然會太寬，照 ① 寫「分不出來」。
 
 ## ⑨ 規模上限
 
