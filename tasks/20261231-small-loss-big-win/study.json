@@ -1,0 +1,57 @@
+{
+    "schema": "study-card.v2",
+    "task_id": "20261231-small-loss-big-win",
+    "kind": "study",
+    "question": "週線回檔站回就買、停在回檔低點、跌破均線才賣，扣掉成本，有沒有贏同期 0050？",
+    "answer": "分不出來。每計畫冒 1 元，平均和同期 0050 幾乎一樣，範圍是少 0.29 到多 0.28 元，太寬。自己平均賺 0.23 元，賺的比賠的大，但錢集中在少數幾筆；買點也看不出比長得像的股票好。",
+    "verdict": "mixed",
+    "data_period": {
+        "from": "2010-01-04",
+        "to": "2026-10-12"
+    },
+    "key_numbers": [
+        {
+            "label": "每冒 1 元，減同期 0050（元）",
+            "value": -0.0027,
+            "unit": "twd",
+            "highlight": true,
+            "source_excerpt": "寫到小數四位是 −0.0027 元"
+        },
+        {
+            "label": "自己平均賺賠（每冒 1 元）",
+            "value": 0.23,
+            "unit": "twd",
+            "highlight": false,
+            "source_excerpt": "自己平均賺 +0.23 元"
+        },
+        {
+            "label": "賺錢的占比",
+            "value": 26.4,
+            "unit": "percent",
+            "highlight": false,
+            "source_excerpt": "26.4%，3.8 次賺一次"
+        },
+        {
+            "label": "可比的買賣",
+            "value": 6244,
+            "unit": "count",
+            "highlight": false,
+            "source_excerpt": "6,244"
+        }
+    ],
+    "limitation": "歷史早就看過；範圍太寬，只多 0.1 元多半分不出來；平均靠少數大賺的買賣；每筆冒一樣多，不是帳戶報酬；下市股不完整，不能照著交易。",
+    "report": {
+        "web_report": "web-report/index.html",
+        "markdown": "report.md"
+    },
+    "account_run": null,
+    "delivery_state": "research_complete",
+    "scratch_run": null,
+    "provenance": {
+        "answer_source": "有用的線是多 0.1 元，這個範圍裡有用和沒用都有可能。",
+        "report_sha256": null,
+        "publication": null,
+        "shared_data": ["adjusted-daily-v1"],
+        "legacy_history_id": null
+    }
+}
