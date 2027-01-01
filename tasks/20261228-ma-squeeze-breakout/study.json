@@ -1,0 +1,50 @@
+{
+    "schema": "study-card.v2",
+    "task_id": "20261228-ma-squeeze-breakout",
+    "kind": "study",
+    "question": "均線糾結後轉成多頭排列，照著買、扣掉成本，有沒有贏同期 0050？",
+    "answer": "沒有。平均每筆比同期 0050 少 0.72 個百分點，中位數少 2.28；照事先定的算法，估計範圍的上限是多 0.48，沒到 1 個百分點。和同一個月的其他多頭排列比幾乎一樣，看不出這個條件有幫忙挑。",
+    "verdict": "no_edge",
+    "data_period": {
+        "from": "2010-01-04",
+        "to": "2026-10-12"
+    },
+    "key_numbers": [
+        {
+            "label": "每筆減同期 0050（百分點）",
+            "value": -0.72,
+            "unit": "percent",
+            "highlight": true,
+            "source_excerpt": "平均每筆比同期 0050 差 −0.72 個百分點（範圍 −1.93 到 +0.48）"
+        },
+        {
+            "label": "賠錢的占比",
+            "value": 60.47,
+            "unit": "percent",
+            "highlight": false,
+            "source_excerpt": "賠錢的占 60.47%"
+        },
+        {
+            "label": "可比的買賣",
+            "value": 17388,
+            "unit": "count",
+            "highlight": false,
+            "source_excerpt": "糾結組 17,388 筆"
+        }
+    ],
+    "limitation": "歷史早就看過；漲 4 個 ATR 就賣，會切掉大漲；條件比網路上說的寬鬆，沒有測長紅帶量；每筆一樣重，不是帳戶報酬，不能照著交易。",
+    "report": {
+        "web_report": "web-report/index.html",
+        "markdown": "report.md"
+    },
+    "account_run": null,
+    "delivery_state": "research_complete",
+    "scratch_run": null,
+    "provenance": {
+        "answer_source": "和同一個月的其他多頭排列比，只多 0.05 個百分點，幾乎一樣。",
+        "report_sha256": null,
+        "publication": null,
+        "shared_data": ["adjusted-daily-v1"],
+        "legacy_history_id": null
+    }
+}

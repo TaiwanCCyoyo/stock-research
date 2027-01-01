@@ -1,0 +1,906 @@
+<!doctype html>
+<html lang="zh-Hant">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>均線糾結後轉成多頭排列，照著買有沒有贏同期 0050：報告</title>
+        <script type="application/ld+json">
+            {
+                "@context": "https://schema.org",
+                "@type": "Report",
+                "identifier": "20261228-ma-squeeze-breakout",
+                "name": "均線糾結後轉成多頭排列，照著買有沒有贏同期 0050：報告",
+                "dateCreated": "2027-01-01",
+                "citation": "../research-lineage.md",
+                "isBasedOn": [
+                    {
+                        "@type": "CreativeWork",
+                        "identifier": "20261221-ma-bull-terrain",
+                        "name": "ma-bull-terrain",
+                        "description": "直接基線：糾結後散開（W1）的定義、78,878 筆事件、算好的單筆買賣和同期 0050",
+                        "url": "https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261221-ma-bull-terrain/report.md"
+                    },
+                    {
+                        "@type": "CreativeWork",
+                        "identifier": "20260905-weekly-structure",
+                        "name": "weekly-structure",
+                        "description": "基線：週均線密集的方向性線索",
+                        "url": "https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20260905-weekly-structure/report.md"
+                    },
+                    {
+                        "@type": "CreativeWork",
+                        "identifier": "20261004-feature-discrimination-atlas",
+                        "name": "feature-discrimination-atlas",
+                        "description": "背景：均線很靠近的股票，半年翻倍的比例",
+                        "url": "https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261004-feature-discrimination-atlas/report.md"
+                    },
+                    {
+                        "@type": "CreativeWork",
+                        "identifier": "20261027-multi-timeframe-ma",
+                        "name": "multi-timeframe-ma",
+                        "description": "背景：日線和週線一起看，還沒跑過，不是同一題",
+                        "url": "https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261027-multi-timeframe-ma/mission.md"
+                    }
+                ]
+            }
+        </script>
+        <style>
+            body {
+                font-family:
+                    system-ui,
+                    -apple-system,
+                    "Noto Sans TC",
+                    sans-serif;
+                line-height: 1.6;
+                max-width: 960px;
+                margin: 0 auto;
+                padding: 1rem 1.25rem 3rem;
+                color: #1f2328;
+                background: #fff;
+            }
+            h1 {
+                font-size: 1.6rem;
+            }
+            h2 {
+                font-size: 1.25rem;
+                border-bottom: 1px solid #d0d7de;
+                padding-bottom: 0.25rem;
+                margin-top: 2rem;
+            }
+            h3 {
+                font-size: 1.05rem;
+            }
+            table {
+                border-collapse: collapse;
+                display: block;
+                overflow-x: auto;
+                font-size: 0.9rem;
+            }
+            th,
+            td {
+                border: 1px solid #d0d7de;
+                padding: 0.3rem 0.5rem;
+            }
+            th {
+                background: #f6f8fa;
+            }
+            blockquote {
+                margin: 0;
+                padding: 0.5rem 1rem;
+                border-left: 4px solid #0969da;
+                background: #f6f8fa;
+            }
+            code {
+                font-size: 0.85em;
+                background: #f6f8fa;
+                padding: 0 0.2rem;
+            }
+            pre {
+                overflow-x: auto;
+                background: #f6f8fa;
+                padding: 0.5rem;
+            }
+            .source {
+                font-size: 0.85rem;
+                color: #59636e;
+            }
+            @media (prefers-color-scheme: dark) {
+                body {
+                    color: #e6edf3;
+                    background: #0d1117;
+                }
+                th,
+                blockquote,
+                code,
+                pre {
+                    background: #161b22;
+                }
+                th,
+                td {
+                    border-color: #30363d;
+                }
+                .source {
+                    color: #9198a1;
+                }
+            }
+        </style>
+    </head>
+    <body>
+        <main>
+            <h1 id="均線糾結後轉成多頭排列照著買有沒有贏同期-0050報告">
+                均線糾結後轉成多頭排列，照著買有沒有贏同期 0050：報告
+            </h1>
+            <p>擁有者原話目的：確定網路上策略到底有沒有用</p>
+            <p>
+                狀態：<strong>研究完成，不成立。</strong>
+                這是看過的歷史上的探索，範圍是估計，不是檢定。
+            </p>
+            <p>
+                規則與紀錄：<a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261228-ma-squeeze-breakout/direction-draft.md"
+                    >方向稿</a
+                >、<a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261228-ma-squeeze-breakout/mission.md"
+                    >登記</a
+                >、<a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261228-ma-squeeze-breakout/runbook.md"
+                    >手冊</a
+                >、<a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261228-ma-squeeze-breakout/research-lineage.md"
+                    >研究脈絡</a
+                >、<a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261228-ma-squeeze-breakout/web-report/index.html"
+                    >web report</a
+                >；數字全部抄自
+                <a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261228-ma-squeeze-breakout/results/summary.json"
+                    ><code>results/summary.json</code></a
+                >。
+            </p>
+            <h2 id="頭條">頭條</h2>
+            <blockquote>
+                <p>
+                    在這段歷史、照這個買賣方法，均線糾結後轉成多頭排列沒有贏到有用的程度：平均每筆比同期
+                    0050 差 −0.72 個百分點（範圍 −1.93 到
+                    +0.48），比同月其他多頭排列差 +0.05；淨報酬中位數
+                    −2.60%，賠錢的占 60.47%。
+                </p>
+            </blockquote>
+            <h2 id="30-秒回顧">30 秒回顧</h2>
+            <ul>
+                <li>
+                    <strong>在問什麼：</strong>
+                    網路上常說，幾條均線擠在一起再往上散開，就是起漲點。照著買、扣掉成本，有沒有贏同一段時間的
+                    0050？
+                </li>
+                <li>
+                    <strong>糾結後散開：</strong> 5、10、20、60
+                    日均線排成多頭的第一天；前 10
+                    日至少有一天，四條線的最高和最低相距不超過 1 個
+                    ATR，今天拉開到那時的兩倍以上，而且 5 日線比昨天高。ATR
+                    是這檔股票平常一天大約波動多少。
+                </li>
+                <li>
+                    <strong>怎麼買賣：</strong>
+                    隔天起第一個買得到的開盤買；收盤漲 4 個
+                    ATR、收盤跌破季線，或滿 120 個交易日，隔天開盤賣。平均抱
+                    18.3 個交易日。
+                </li>
+                <li>
+                    <strong>沒有贏：</strong> 平均每筆自己賺
+                    +0.55%，同一段時間比 0050 少 0.72 個百分點，中位數少
+                    2.28。十筆裡大約六筆賠錢、四筆贏 0050。
+                </li>
+                <li>
+                    <strong>0050 也算買賣成本的話：</strong> 平均少 0.13
+                    個百分點，範圍的上限 +1.07，剛好超過事先定的 1
+                    點。這一行是事先定好只並列的，不改判讀。
+                </li>
+                <li>
+                    <strong>看不出條件有幫忙挑：</strong>
+                    和同一個月的其他多頭排列比，只多 0.05 個百分點，幾乎一樣。
+                </li>
+                <li>
+                    <strong>不能讀成什麼：</strong>
+                    不是「均線糾結沒用」，也不是「糾結後不會大漲」。這個賣法漲 4
+                    個 ATR
+                    就賣，會切掉大漲；也沒有測「擠了好一陣子」、長紅或帶量。
+                </li>
+            </ul>
+            <h2 id="頭條發布確認">頭條發布確認</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>項目</th>
+                        <th>內容</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>形狀</td>
+                        <td>
+                            方向稿 ① 的「不成立」：範圍的上限
+                            +0.48，低於事先定的 1 個百分點。不是新的形狀
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>和假頭條的不同</td>
+                        <td>
+                            程式照方向稿 ②
+                            填字，一字未改；中位數那裡多了「淨報酬」三個字，是登記第
+                            2 列事先寫明的
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>範圍的意思</td>
+                        <td>
+                            範圍包含
+                            0，所以也不能說一定輸；能說的是，在這個估計裡，好處沒有到
+                            1 個百分點
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>先後順序</td>
+                        <td>
+                            先核對存檔和公布的一樣，曝光
+                            commit（<code>977ec2d0</code>）以後才算，只算一次
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+            <h2 id="每一筆的下場">每一筆的下場</h2>
+            <p>
+                <a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261221-ma-bull-terrain/report.md"
+                    >均線多頭那題</a
+                >的 78,878 筆多頭排列，2010-01-04 到
+                2026-10-12。買賣都是那題算好存下來的，沒有重算。
+            </p>
+            <table>
+                <thead>
+                    <tr>
+                        <th>組</th>
+                        <th style="text-align: right">全部</th>
+                        <th style="text-align: right">買不到</th>
+                        <th style="text-align: right">進場前已決定</th>
+                        <th style="text-align: right">沒結算</th>
+                        <th style="text-align: right">0050 沒報價</th>
+                        <th style="text-align: right">真的能比</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>糾結後散開</td>
+                        <td style="text-align: right">17,490</td>
+                        <td style="text-align: right">4</td>
+                        <td style="text-align: right">34</td>
+                        <td style="text-align: right">0</td>
+                        <td style="text-align: right">64</td>
+                        <td style="text-align: right">17,388</td>
+                    </tr>
+                    <tr>
+                        <td>其他多頭排列</td>
+                        <td style="text-align: right">61,388</td>
+                        <td style="text-align: right">9</td>
+                        <td style="text-align: right">48</td>
+                        <td style="text-align: right">0</td>
+                        <td style="text-align: right">119</td>
+                        <td style="text-align: right">61,212</td>
+                    </tr>
+                    <tr>
+                        <td>判不出來</td>
+                        <td style="text-align: right">0</td>
+                        <td style="text-align: right">0</td>
+                        <td style="text-align: right">0</td>
+                        <td style="text-align: right">0</td>
+                        <td style="text-align: right">0</td>
+                        <td style="text-align: right">0</td>
+                    </tr>
+                </tbody>
+            </table>
+            <p>「進場前已決定」是還沒買到，就已經先漲 4 個 ATR 或跌破季線。</p>
+            <h2 id="p1-有沒有贏-0050">P1 有沒有贏 0050</h2>
+            <p>
+                主要比較只有這一個。「減 0050」是個股淨報酬減掉同樣兩天的
+                0050，單位是百分點；淨報酬已扣手續費、稅和滑價。
+            </p>
+            <table>
+                <thead>
+                    <tr>
+                        <th>組</th>
+                        <th style="text-align: right">筆數</th>
+                        <th style="text-align: right">檔數</th>
+                        <th style="text-align: right">淨報酬平均</th>
+                        <th style="text-align: right">淨報酬中位數</th>
+                        <th style="text-align: right">賠錢占比</th>
+                        <th style="text-align: right">減 0050 平均</th>
+                        <th style="text-align: right">減 0050 中位數</th>
+                        <th style="text-align: right">贏 0050 占比</th>
+                        <th style="text-align: right">平均抱幾日</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>糾結後散開</td>
+                        <td style="text-align: right">17,388</td>
+                        <td style="text-align: right">1,742</td>
+                        <td style="text-align: right">+0.55%</td>
+                        <td style="text-align: right">−2.60%</td>
+                        <td style="text-align: right">60.5%</td>
+                        <td style="text-align: right">
+                            <strong>−0.72</strong>
+                        </td>
+                        <td style="text-align: right">−2.28</td>
+                        <td style="text-align: right">40.7%</td>
+                        <td style="text-align: right">18.3</td>
+                    </tr>
+                    <tr>
+                        <td>其他多頭排列</td>
+                        <td style="text-align: right">61,212</td>
+                        <td style="text-align: right">1,809</td>
+                        <td style="text-align: right">+0.41%</td>
+                        <td style="text-align: right">−2.51%</td>
+                        <td style="text-align: right">63.1%</td>
+                        <td style="text-align: right">
+                            <strong>−0.88</strong>
+                        </td>
+                        <td style="text-align: right">−2.38</td>
+                        <td style="text-align: right">38.0%</td>
+                        <td style="text-align: right">17.8</td>
+                    </tr>
+                </tbody>
+            </table>
+            <table>
+                <thead>
+                    <tr>
+                        <th>糾結組減 0050</th>
+                        <th style="text-align: right">平均</th>
+                        <th style="text-align: right">99% 的範圍</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><strong>主要數字</strong>：0050 不扣成本</td>
+                        <td style="text-align: right">
+                            <strong>−0.72</strong>
+                        </td>
+                        <td style="text-align: right">−1.93 到 +0.48</td>
+                    </tr>
+                    <tr>
+                        <td>並列：0050 也扣買賣成本</td>
+                        <td style="text-align: right">−0.13</td>
+                        <td style="text-align: right">−1.33 到 +1.07</td>
+                    </tr>
+                </tbody>
+            </table>
+            <ul>
+                <li>
+                    <strong
+                        >0050 也扣成本的那一行，上限是 +1.07，剛好超過 1
+                        個百分點。</strong
+                    >
+                    照這個算法，不能排除有用程度的好處。方向稿事先寫明它只並列、不改主要數字，所以判讀仍是不成立；平均還是沒有贏。
+                </li>
+                <li>
+                    範圍只把「信號那一年」當成獨立的一塊。在比較不利的假資料裡，這種
+                    99% 的範圍約 97% 包到真值，不是 99%。
+                </li>
+            </ul>
+            <p>
+                <strong>每一筆減 0050 的分布</strong>（糾結組 17,388
+                筆，單位是百分點；由 <code>distribution</code> 存好的格子合併成
+                10 點一格）
+            </p>
+            <table>
+                <thead>
+                    <tr>
+                        <th>減 0050</th>
+                        <th style="text-align: right">筆數</th>
+                        <th style="text-align: right">占比</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>少 30 以上</td>
+                        <td style="text-align: right">65</td>
+                        <td style="text-align: right">0.4%</td>
+                        <td>█</td>
+                    </tr>
+                    <tr>
+                        <td>少 20 到 30</td>
+                        <td style="text-align: right">395</td>
+                        <td style="text-align: right">2.3%</td>
+                        <td>█</td>
+                    </tr>
+                    <tr>
+                        <td>少 10 到 20</td>
+                        <td style="text-align: right">2,352</td>
+                        <td style="text-align: right">13.5%</td>
+                        <td>███████</td>
+                    </tr>
+                    <tr>
+                        <td>少 0 到 10</td>
+                        <td style="text-align: right">7,502</td>
+                        <td style="text-align: right">43.1%</td>
+                        <td>
+                            ██████████████████████ ← 平均 −0.72、中位數 −2.28
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>多 0 到 10</td>
+                        <td style="text-align: right">4,276</td>
+                        <td style="text-align: right">24.6%</td>
+                        <td>████████████</td>
+                    </tr>
+                    <tr>
+                        <td>多 10 到 20</td>
+                        <td style="text-align: right">2,237</td>
+                        <td style="text-align: right">12.9%</td>
+                        <td>██████</td>
+                    </tr>
+                    <tr>
+                        <td>多 20 到 30</td>
+                        <td style="text-align: right">459</td>
+                        <td style="text-align: right">2.6%</td>
+                        <td>█</td>
+                    </tr>
+                    <tr>
+                        <td>多 30 以上</td>
+                        <td style="text-align: right">102</td>
+                        <td style="text-align: right">0.6%</td>
+                        <td>█</td>
+                    </tr>
+                </tbody>
+            </table>
+            <h2 id="p2-有沒有比較會挑">P2 有沒有比較會挑</h2>
+            <p>和同一個月的其他多頭排列比，用糾結組的筆數加權。</p>
+            <table>
+                <thead>
+                    <tr>
+                        <th>項目</th>
+                        <th style="text-align: right">數字</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>糾結組比同月其他多頭排列多</td>
+                        <td style="text-align: right">+0.05 個百分點</td>
+                    </tr>
+                    <tr>
+                        <td>蓋到糾結組幾成</td>
+                        <td style="text-align: right">100%</td>
+                    </tr>
+                    <tr>
+                        <td>糾結組</td>
+                        <td style="text-align: right">
+                            17,388 筆、1,742 檔、17 個年份
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>其他多頭排列</td>
+                        <td style="text-align: right">
+                            61,212 筆、1,809 檔、17 個年份
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+            <ul>
+                <li>
+                    兩邊的筆數夠比。同月的差只存了平均，沒有範圍，也沒有中位數；兩組各自的中位數在
+                    P1 那張表，也差不多：−2.28 和 −2.38。
+                </li>
+                <li>
+                    <strong>先漲的機會比較高，沒有變成賺比較多。</strong>
+                    前一題看到，其他條件相近時，糾結組先漲 4 個 ATR 的機會多 3.3
+                    個百分點；這裡它賠錢的占比也低一點（60.5% 對
+                    63.1%），但平均每筆賺的幾乎一樣。
+                </li>
+            </ul>
+            <h2 id="p3-靠不靠少數">P3 靠不靠少數</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>糾結組減 0050 的平均</th>
+                        <th style="text-align: right">百分點</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>原本</td>
+                        <td style="text-align: right">−0.72</td>
+                    </tr>
+                    <tr>
+                        <td>拿掉最好的一年（2022 年）</td>
+                        <td style="text-align: right">−0.88</td>
+                    </tr>
+                    <tr>
+                        <td>拿掉最賺的 10 筆</td>
+                        <td style="text-align: right">−0.76</td>
+                    </tr>
+                </tbody>
+            </table>
+            <p>
+                「最好的一年」是每筆的差合計最多的那年；「最賺的 10
+                筆」是每筆的差最大的 10
+                筆。各拿掉一次，不是一起拿掉。這張表和逐年那張，彙總只存了平均，沒有中位數。
+            </p>
+            <p>
+                <strong>成交額較大的股票</strong>（前 20 日平均每天 3
+                千萬元以上，6,391 筆、1,198 檔）：平均比 0050 少 1.22
+                個百分點，範圍 −2.22 到 −0.22，中位數少 3.31。自己的淨報酬平均
+                +0.10%、中位數 −3.67%。只列出來，不判斷。
+            </p>
+            <p>
+                <strong>逐年</strong>（年份是多頭排列第一天那年，單位是百分點）
+            </p>
+            <table>
+                <thead>
+                    <tr>
+                        <th style="text-align: right">年</th>
+                        <th style="text-align: right">糾結組筆數</th>
+                        <th style="text-align: right">減 0050</th>
+                        <th style="text-align: right">其他多頭排列筆數</th>
+                        <th style="text-align: right">減 0050</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td style="text-align: right">2010</td>
+                        <td style="text-align: right">455</td>
+                        <td style="text-align: right">−1.13</td>
+                        <td style="text-align: right">1,721</td>
+                        <td style="text-align: right">−1.93</td>
+                    </tr>
+                    <tr>
+                        <td style="text-align: right">2011</td>
+                        <td style="text-align: right">636</td>
+                        <td style="text-align: right">−1.28</td>
+                        <td style="text-align: right">2,079</td>
+                        <td style="text-align: right">−1.14</td>
+                    </tr>
+                    <tr>
+                        <td style="text-align: right">2012</td>
+                        <td style="text-align: right">972</td>
+                        <td style="text-align: right">+1.12</td>
+                        <td style="text-align: right">3,208</td>
+                        <td style="text-align: right">−0.86</td>
+                    </tr>
+                    <tr>
+                        <td style="text-align: right">2013</td>
+                        <td style="text-align: right">1,136</td>
+                        <td style="text-align: right">+1.38</td>
+                        <td style="text-align: right">3,960</td>
+                        <td style="text-align: right">+1.28</td>
+                    </tr>
+                    <tr>
+                        <td style="text-align: right">2014</td>
+                        <td style="text-align: right">1,086</td>
+                        <td style="text-align: right">−0.71</td>
+                        <td style="text-align: right">3,741</td>
+                        <td style="text-align: right">−1.03</td>
+                    </tr>
+                    <tr>
+                        <td style="text-align: right">2015</td>
+                        <td style="text-align: right">795</td>
+                        <td style="text-align: right">−0.79</td>
+                        <td style="text-align: right">3,189</td>
+                        <td style="text-align: right">−0.27</td>
+                    </tr>
+                    <tr>
+                        <td style="text-align: right">2016</td>
+                        <td style="text-align: right">961</td>
+                        <td style="text-align: right">−1.30</td>
+                        <td style="text-align: right">3,468</td>
+                        <td style="text-align: right">−1.01</td>
+                    </tr>
+                    <tr>
+                        <td style="text-align: right">2017</td>
+                        <td style="text-align: right">1,193</td>
+                        <td style="text-align: right">−0.12</td>
+                        <td style="text-align: right">4,256</td>
+                        <td style="text-align: right">−0.04</td>
+                    </tr>
+                    <tr>
+                        <td style="text-align: right">2018</td>
+                        <td style="text-align: right">987</td>
+                        <td style="text-align: right">−0.08</td>
+                        <td style="text-align: right">3,093</td>
+                        <td style="text-align: right">−0.77</td>
+                    </tr>
+                    <tr>
+                        <td style="text-align: right">2019</td>
+                        <td style="text-align: right">1,091</td>
+                        <td style="text-align: right">−1.67</td>
+                        <td style="text-align: right">4,424</td>
+                        <td style="text-align: right">−1.43</td>
+                    </tr>
+                    <tr>
+                        <td style="text-align: right">2020</td>
+                        <td style="text-align: right">1,030</td>
+                        <td style="text-align: right">−2.62</td>
+                        <td style="text-align: right">4,769</td>
+                        <td style="text-align: right">−2.71</td>
+                    </tr>
+                    <tr>
+                        <td style="text-align: right">2021</td>
+                        <td style="text-align: right">1,379</td>
+                        <td style="text-align: right">+1.11</td>
+                        <td style="text-align: right">4,782</td>
+                        <td style="text-align: right">+0.27</td>
+                    </tr>
+                    <tr>
+                        <td style="text-align: right">2022</td>
+                        <td style="text-align: right">1,098</td>
+                        <td style="text-align: right">+1.56</td>
+                        <td style="text-align: right">3,564</td>
+                        <td style="text-align: right">+0.97</td>
+                    </tr>
+                    <tr>
+                        <td style="text-align: right">2023</td>
+                        <td style="text-align: right">1,354</td>
+                        <td style="text-align: right">+0.07</td>
+                        <td style="text-align: right">5,476</td>
+                        <td style="text-align: right">+0.46</td>
+                    </tr>
+                    <tr>
+                        <td style="text-align: right">2024</td>
+                        <td style="text-align: right">1,432</td>
+                        <td style="text-align: right">−2.16</td>
+                        <td style="text-align: right">4,619</td>
+                        <td style="text-align: right">−2.66</td>
+                    </tr>
+                    <tr>
+                        <td style="text-align: right">2025</td>
+                        <td style="text-align: right">1,225</td>
+                        <td style="text-align: right">−3.22</td>
+                        <td style="text-align: right">3,697</td>
+                        <td style="text-align: right">−3.32</td>
+                    </tr>
+                    <tr>
+                        <td style="text-align: right">2026</td>
+                        <td style="text-align: right">558</td>
+                        <td style="text-align: right">−5.09</td>
+                        <td style="text-align: right">1,166</td>
+                        <td style="text-align: right">−2.89</td>
+                    </tr>
+                </tbody>
+            </table>
+            <ul>
+                <li>
+                    糾結組 17 個年份裡，平均贏 0050 的有 5
+                    年：2012、2013、2021、2022、2023。
+                </li>
+                <li>2026 年只到 2026-10-12。</li>
+            </ul>
+            <h2 id="限制">限制</h2>
+            <ul>
+                <li>
+                    <strong>範圍是探索性的估計，不是檢定。</strong> 原因寫在
+                    P1。
+                </li>
+                <li>
+                    <strong>這段歷史早就看過</strong
+                    >，糾結這個條件也是從同一段看到的。就算這次是「成立」，也只能寫「值得等新資料確認」。
+                </li>
+                <li>
+                    <strong>「不成立」只說這個條件加這個短抱的賣法。</strong> 漲
+                    4 個 ATR
+                    就賣會切掉大漲，不能說糾結後不會大漲，也不能說均線糾結沒用。
+                </li>
+                <li>
+                    <strong>條件比網路上說的寬鬆。</strong> 只要求前 10
+                    日「有一天」夠近，不是「擠了好一陣子」；沒有測長紅帶量。
+                </li>
+                <li>
+                    <strong>不是帳戶報酬。</strong>
+                    每筆一樣重，同一天可能出現很多筆，買不完。
+                </li>
+                <li>
+                    <strong>下市股不完整，停牌認不出來。</strong>
+                    沿用前一題的限制。
+                </li>
+                <li>
+                    <strong>公司行動可能有漏收。</strong>
+                    強勢股停損那題查到有股票的變更面額和減資沒收進資料（<a
+                        href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261228-core-entry-conditions/report.md#%E9%99%90%E5%88%B6"
+                        >說明</a
+                    >）。這題用的是同一種還原價，有沒有受影響、影響多大，沒有查。
+                </li>
+            </ul>
+            <h2 id="核對過什麼">核對過什麼</h2>
+            <ul>
+                <li>跑之前，19 個測試全部通過，包括方向稿要求的人工反例。</li>
+                <li>
+                    存檔的 SHA-256 和前一題公布的一樣；糾結 17,490 筆、其他
+                    61,388 筆、判不出來 0 筆，也一樣。
+                </li>
+                <li>
+                    程式先核對六個支撐壓力組的筆數和平均都和公布的一樣，才寫結果。
+                </li>
+                <li>
+                    報告的表格由程式從
+                    <code>summary.json</code>
+                    填。照手冊沒有另外寫程式重算分組，所以分組的數字只有一套程式算過。
+                </li>
+                <li>
+                    收據裡 <code>runtime_code_verified</code> 是
+                    <code>false</code
+                    >：開始時沒有另外記下原始檔的狀態。開始和結束是同一個
+                    commit，也沒有未提交的修改。
+                </li>
+            </ul>
+            <h2 id="承諾-vs-交付">承諾 vs 交付</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>承諾</th>
+                        <th>實際交付</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>
+                            糾結後轉多頭排列，扣成本後平均每筆比同期 0050
+                            差多少，附中位數和賠錢占比
+                        </td>
+                        <td>
+                            <a
+                                href="#p1-%E6%9C%89%E6%B2%92%E6%9C%89%E8%B4%8F-0050"
+                                >P1</a
+                            >：平均少 0.72 個百分點
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>和同一個月的其他多頭排列差多少</td>
+                        <td>
+                            <a
+                                href="#p2-%E6%9C%89%E6%B2%92%E6%9C%89%E6%AF%94%E8%BC%83%E6%9C%83%E6%8C%91"
+                                >P2</a
+                            >：多 0.05 個百分點，幾乎一樣
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>
+                            逐年、拿掉最好的一年和最賺的 10 筆、成交額較大的股票
+                        </td>
+                        <td>
+                            <a
+                                href="#p3-%E9%9D%A0%E4%B8%8D%E9%9D%A0%E5%B0%91%E6%95%B8"
+                                >P3</a
+                            >：都沒有變成贏；逐年和拿掉之後只有平均
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+            <h2 id="待解問題的狀態">待解問題的狀態</h2>
+            <p>方向稿已凍結，狀態只寫在這裡。</p>
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>狀態</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>Q1</td>
+                        <td>
+                            仍開放，但現在不做：沒有「成立」，沒有東西可以拿新資料確認
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>Q2</td>
+                        <td>
+                            仍開放：抱久一點抓不抓得到大漲，這題沒有答案。方向稿說「不是明顯落後」才另開；這次平均落後、範圍包含
+                            0，要不要開由審查者決定
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>Q3</td>
+                        <td>
+                            仍開放：要擠一陣子、再長紅帶量突破的版本沒有測。看完這題再決定要不要開
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+            <h2 id="資料與產物在哪裡">資料與產物在哪裡</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>內容</th>
+                        <th>位置</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>彙總、收據</td>
+                        <td>
+                            本任務的
+                            <a
+                                href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261228-ma-squeeze-breakout/results"
+                                ><code>results/</code></a
+                            >；原檔在研究資料根目錄（<code>STOCK_RESEARCH_SHARED_ROOT</code>）的
+                            <code
+                                >tasks/20261228-ma-squeeze-breakout/result/</code
+                            >。<code>summary.json</code> 逐位元組相同，repo
+                            的收據只多一個結尾換行
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>逐筆買賣</td>
+                        <td>
+                            前一題的
+                            <code
+                                >tasks/20261221-ma-bull-terrain/wp2/full/outcomes.parquet</code
+                            >，只讀，見<a
+                                href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261221-ma-bull-terrain/wp2.md"
+                                >它的結果紀錄</a
+                            >
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>共用資料</td>
+                        <td>
+                            那些買賣用的是 <code>adjusted-daily-v1</code> 的世代
+                            <code>2026-12-21-20261221T123054Z</code>，讀到
+                            2026-10-12。這題沒有讀價格，見<a
+                                href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/docs/en/research-derived-data.md"
+                                >資料契約</a
+                            >
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>定義與程式</td>
+                        <td>
+                            <a
+                                href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/docs/en/research-program.md"
+                                >研究總覽</a
+                            >的 <code>ma-squeeze-breakout.v1</code>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>結果曝光紀錄</td>
+                        <td>
+                            <a
+                                href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/docs/en/research-registry.json"
+                                ><code>research-registry.json</code></a
+                            >
+                            的
+                            <code
+                                >20261228-ma-squeeze-breakout-exposure-squeeze-saved-20261222</code
+                            >
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+            <h2 id="接下來">接下來</h2>
+            <ul>
+                <li>
+                    這個條件加這個賣法停在這裡。這一題裡不換條件、天數或賣法重試；抱久一點（Q2）、長紅帶量（Q3）要另開方向，由審查者決定。
+                </li>
+                <li>
+                    路線圖的下一題是<a
+                        href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261231-small-loss-big-win/direction-draft.md"
+                        >屬於我們的賠少賺多</a
+                    >。
+                </li>
+                <li>#185、#187、#188 維持暫緩，本研究不依賴它們。</li>
+            </ul>
+            <p class="source">
+                本頁由
+                <a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261228-ma-squeeze-breakout/build_web_report.py"
+                    >build_web_report.py</a
+                >
+                從
+                <a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261228-ma-squeeze-breakout/report.md"
+                    >report.md</a
+                >
+                產生，內容以 report.md 為準；連到其他檔案的連結開啟 GitHub 上
+                main 的版本。
+            </p>
+        </main>
+    </body>
+</html>
