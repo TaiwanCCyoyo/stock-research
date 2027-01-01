@@ -20,17 +20,16 @@ import pandas as pd
 from numpy.typing import NDArray
 
 from research_core.kit import market
-from research_core.kit.volume import Profile, build_profile
+from research_core.kit.volume import EPS as TOL
+from research_core.kit.volume import Profile, Zone, build_profile, zones
 
 DEFINITION_ID = "volume-gap-target.v1"
 WINDOW, BANDS = 750, 40
-DENSE, ZONE_SHARE = 1.2, 0.15
 COOLDOWN = 120  # sessions between two breakdowns of one stock
 NEAREST = 2.0  # the next zone is at least this many usual daily moves away
 MOVE_DAYS, GAIN_DAYS = 20, 250
 HORIZON = 250  # sessions a later comparison follows
 PAUSE = 20  # so many sessions in a row without a quote are taken for a halt (unproven); more cannot be told from lost data
-TOL = 1e-9  # floating-point slack, not an economic margin
 
 LOWEST, INSIDE, NEAR, UNKNOWN, USABLE = "lowest_zone", "already_in_or_through_the_next", "too_near", "unknown_input", "usable"
 STATES = (LOWEST, INSIDE, NEAR, UNKNOWN, USABLE)
@@ -41,13 +40,6 @@ FOLLOWED = (WHOLE, PAUSED)
 
 Floats = NDArray[np.float64]
 Bools = NDArray[np.bool_]
-
-
-class Zone(NamedTuple):
-    """Bands `first` to `stop - 1` of a profile."""
-
-    first: int
-    stop: int
 
 
 @dataclass(frozen=True, eq=False)
@@ -100,17 +92,7 @@ def _lost(quoted: Bools, first: int) -> Bools:
     return out
 
 
-# --- zones ----------------------------------------------------------------------------------------------------------------------
-
-
-def zones(volume: Floats) -> list[Zone]:
-    """Heavy zones from the lowest up."""
-    dense = volume >= DENSE * volume.mean() * (1 - TOL)
-    inside = dense.copy()
-    inside[1:-1] |= dense[:-2] & dense[2:]
-    edges = np.flatnonzero(np.diff(np.concatenate([[0], inside.astype(np.int8), [0]])))
-    runs = [Zone(int(a), int(b)) for a, b in zip(edges[::2], edges[1::2], strict=True)]
-    return [run for run in runs if volume[run.first : run.stop].sum() >= ZONE_SHARE * volume.sum() * (1 - TOL)]
+# --- the zones of a day -------------------------------------------------------------------------------------------------------------
 
 
 def lost_today(found: list[Zone], edges: Floats, before: float, today: float) -> int | None:

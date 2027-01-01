@@ -13,8 +13,8 @@ import numpy as np
 import pandas as pd
 
 from research_core.kit import compare
+from research_core.kit.stops import FATES, PRICED
 from research_core.studies.small_loss_big_win.purchases import COLD, HOT, MIDDLE, SKIPPED
-from research_core.studies.small_loss_big_win.rules import FATES, GONE, HELD, SOLD
 from research_core.study_steps_v1 import Study
 
 STUDY = Study(
@@ -33,6 +33,8 @@ STUDY = Study(
         "research_core/kit/trades.py",
         "research_core/kit/compare.py",
         "research_core/kit/bars.py",
+        "research_core/kit/stops.py",
+        "research_core/kit/turnover.py",
     ),
     comparisons=("P1",),
     window={"start": "2010-01-04", "end": "2026-10-12"},
@@ -40,7 +42,6 @@ STUDY = Study(
 )
 USEFUL = 0.1  # planned losses a trade
 MATCHED = 0.5  # of the compared purchases, how many need look-alikes before "holds" may be said
-PRICED = (SOLD, HELD, GONE)
 FUND_MISSING, COMPARED = "fund_missing", "compared"
 EDGES = tuple(round(-3 + 0.25 * step, 2) for step in range(53))  # -3 to 10
 HOLDS, FAILS, UNCLEAR = "成立", "不成立", "分不出來"

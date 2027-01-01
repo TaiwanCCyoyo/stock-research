@@ -14,9 +14,9 @@ import pandas as pd
 
 from research_core.kit import market
 from research_core.kit.market import Prices
+from research_core.kit.turnover import ALL, COLD, HOT, MIDDLE, UNKNOWN, add_thirds
 from research_core.studies.small_loss_big_win.rules import DAILY, HOLD, WEEKLY, Speed, Stock, play, week_ends
 
-COLD, MIDDLE, HOT, UNKNOWN, ALL = "cold", "middle", "hot", "unknown", "all"
 SKIPPED = "already_held"
 PICKS, FEWEST = 5, 3  # look-alikes of one purchase, and how many must have a known result
 COLUMNS = ("code", "tier", "risk", "year", "month", "t0", "entry", "exit", "fate", "gain", "ahead", "points", "room", "zero", "free")
@@ -38,18 +38,6 @@ def liquid_rows(stocks: Mapping[str, Stock], speed: Speed, last: int) -> pd.Data
             pd.DataFrame({name: getattr(bars, name)[use] for name in ("day", "trend", "event", "close", "low", "noise", "turnover")}).assign(code=code)
         )
     return pd.concat(parts, ignore_index=True) if parts else pd.DataFrame()
-
-
-def add_thirds(rows: pd.DataFrame, use_turnover: bool) -> pd.DataFrame:
-    """`tier` by traded over market value among the liquid stocks of that day; `all` when the shares issued cannot be had."""
-    if not use_turnover:
-        return rows.assign(tier=ALL)
-    ordered = rows.sort_values(["day", "turnover", "code"], kind="stable")
-    known = ordered["turnover"].notna()
-    place = ordered.groupby("day").cumcount()  # unknown ones sort last
-    size = known.groupby(ordered["day"]).transform("sum")
-    tier = np.select([~known, place * 3 < size, place * 3 >= 2 * size], [UNKNOWN, COLD, HOT], MIDDLE)
-    return cast(pd.DataFrame, ordered.assign(tier=tier).sort_index())
 
 
 def bought(rows: pd.DataFrame, stocks: Mapping[str, Stock], fund: Prices, days: pd.DatetimeIndex, tiers: Sequence[str], speed: Speed = WEEKLY) -> pd.DataFrame:
