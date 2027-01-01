@@ -431,6 +431,26 @@
                 "cutoff": "2026-10-12"
             },
             "note": "Exploratory, no test: the saved one-year net results of the cooled CORE events (20261228-core-stop-net-return) minus 0050, split by whether their industry was strong together (HOT) and whether 0050 was above its 200-day average. Only HOT may be called worth confirming, by the rule fixed in the registration. Already seen: all prices of the window; that CORE was chosen on it; the average of all events and of each year. Not seen: any result split by either condition. After this, CORE with HOT of 20261024-tenbagger-drivers counts as seen too. Dates after 2026-10-12 are not read."
+        },
+        {
+            "id": "20261228-ma-squeeze-breakout-exposure-squeeze-saved-20261222",
+            "kind": "exposure",
+            "scope": "taiwan-price-strategy",
+            "state": "viewed",
+            "window": {
+                "start": "2010-01-04",
+                "end": "2026-10-12"
+            },
+            "recorded_on": "2027-01-01",
+            "source": "tasks/20261228-ma-squeeze-breakout/mission.md",
+            "run": {
+                "task": "20261228-ma-squeeze-breakout",
+                "definition": "ma-squeeze-breakout.v1",
+                "run_id": "squeeze-saved-20261222",
+                "generation": "2026-12-21-20261221T123054Z",
+                "cutoff": "2026-10-12"
+            },
+            "note": "Exploratory, no test: the saved purchases of all 78,878 first days of a bull alignment (20261221-ma-bull-terrain, outcomes.parquet), split by W1, averages squeezed and then spreading. Main number: the squeezed group's average net return after slippage minus 0050, with a 99% range that takes the signal year as the only independent piece; worth confirming needs 1 point or more, a range above zero and better than the other alignments of the same month; below 1 point throughout is short of useful; anything else cannot be told. Already seen: all prices of the window, how often W1 rises first (+3.3 points), the average against 0050 of all alignments and of the six support groups. Not seen: what the W1 group made. Dates after 2026-10-12 are not read."
         }
     ]
 }
