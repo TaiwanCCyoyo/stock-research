@@ -75,6 +75,7 @@ def share_counts() -> dict[str, dict[int, int]]:
     """Of every year end before a year that can have a signal; the study has no version without them."""
     days = _days()
     years = market.years(days)
+    assert_producer_idle()
     with closing(readonly_sqlite(shares_file())) as connection:
         found, missing = turnover.read_issued(connection, range(int(years[0]), int(years[rules.last_signal(days)])))
     if missing:

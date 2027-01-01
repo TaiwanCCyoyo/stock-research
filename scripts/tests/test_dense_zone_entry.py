@@ -410,5 +410,15 @@ def test_a_missing_market_year_stops_it(runner: Any, tmp_path: Path) -> None:
         runner.run_check()
 
 
+def test_no_step_reads_the_producer_while_it_writes(runner: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    def busy() -> None:
+        raise RuntimeError("writing")
+
+    monkeypatch.setattr(runner, "assert_producer_idle", busy)
+    for step in (runner.run_check, partial(runner.run_exposure, "g1", "one")):
+        with pytest.raises(RuntimeError, match="writing"):
+            step()
+
+
 def test_the_registration_names_files_that_exist() -> None:
     assert all((ROOT / name).is_file() for name in (summary.STUDY.registration, *summary.STUDY.programs))
