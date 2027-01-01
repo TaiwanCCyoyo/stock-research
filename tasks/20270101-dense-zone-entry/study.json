@@ -1,0 +1,64 @@
+{
+    "schema": "study-card.v2",
+    "task_id": "20270101-dense-zone-entry",
+    "kind": "study",
+    "question": "回檔踩在成交密集區、第一天站回就買，跌破密集區就走，有沒有比不在密集區的反彈好，有沒有贏同期 0050？",
+    "answer": "分不出來。每計畫冒 1 元，平均只比同期 0050 多 0.01 元，範圍是少 0.29 到多 0.30 元。位置的好處平均 0.06 元，範圍是少 0.06 到多 0.19 元，包含 0。自己平均賺 0.27 元，但錢集中在少數幾筆。",
+    "verdict": "mixed",
+    "data_period": {
+        "from": "2010-01-04",
+        "to": "2026-10-12"
+    },
+    "key_numbers": [
+        {
+            "label": "每冒 1 元，減同期 0050（元）",
+            "value": 0.01,
+            "unit": "twd",
+            "highlight": true,
+            "source_excerpt": "差 +0.01 元，範圍 −0.29 到 +0.30"
+        },
+        {
+            "label": "每冒 1 元，減不在密集區的反彈（元）",
+            "value": 0.06,
+            "unit": "twd",
+            "highlight": false,
+            "source_excerpt": "多 +0.06 元，範圍 −0.06 到 +0.19"
+        },
+        {
+            "label": "自己平均賺賠（每冒 1 元）",
+            "value": 0.27,
+            "unit": "twd",
+            "highlight": false,
+            "source_excerpt": "自己平均賺 +0.27 元"
+        },
+        {
+            "label": "賺錢的占比",
+            "value": 27.1,
+            "unit": "percent",
+            "highlight": false,
+            "source_excerpt": "27.1%，3.7 次賺一次"
+        },
+        {
+            "label": "可比的買賣",
+            "value": 6020,
+            "unit": "count",
+            "highlight": false,
+            "source_excerpt": "6,020"
+        }
+    ],
+    "limitation": "歷史早就看過；範圍太寬，位置多 0.15 元也排除不掉；平均靠少數大賺的買賣；每筆冒一樣多，不是帳戶報酬；分價量用日 K 估；下市股不完整，不能照著交易。",
+    "report": {
+        "web_report": "web-report/index.html",
+        "markdown": "report.md"
+    },
+    "account_run": null,
+    "delivery_state": "research_complete",
+    "scratch_run": null,
+    "provenance": {
+        "answer_source": "事先定的有用線是多 0.15 元，這個範圍裡有用和沒用都有可能。",
+        "report_sha256": null,
+        "publication": null,
+        "shared_data": ["adjusted-daily-v1"],
+        "legacy_history_id": null
+    }
+}

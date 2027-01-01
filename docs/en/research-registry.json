@@ -471,6 +471,26 @@
                 "cutoff": "2026-10-12"
             },
             "note": "Exploratory, no test: the weekly pullback rule of the direction draft (#279), bought and sold after costs, minus 0050 on the same days, per planned loss. Holds needs 0.1 or more on average, a 99% range (the signal year is the only independent piece) above zero, and more than look-alikes of the same week for at least half of the purchases; a range wholly below 0.1 fails; anything else cannot be told. Already seen: all prices of the window, and that the three stops of the CORE study made less than holding. Not seen: any purchase of this weekly rule. Dates after 2026-10-12 are not read. Step 1 uses the share counts."
+        },
+        {
+            "id": "20270101-dense-zone-entry-exposure-dense-zone-20270102",
+            "kind": "exposure",
+            "scope": "taiwan-price-strategy",
+            "state": "viewed",
+            "window": {
+                "start": "2010-01-04",
+                "end": "2026-10-12"
+            },
+            "recorded_on": "2027-01-02",
+            "source": "tasks/20270101-dense-zone-entry/direction-draft.md",
+            "run": {
+                "task": "20270101-dense-zone-entry",
+                "definition": "dense-zone-entry.v1",
+                "run_id": "dense-zone-20270102",
+                "generation": "2026-12-31-20270101T123042Z",
+                "cutoff": "2026-10-12"
+            },
+            "note": "Exploratory, no test: the first daily bounce from a dense volume zone with the stop under it (#285), after costs, per planned loss. The place helps when purchases beat bounces of the same week from a low in no zone by 0.15 or more on average, each minus 0050 over its own days, with a 99% range (the signal year is the only independent piece) above zero and look-alikes for at least half; a range wholly below 0.15 says it does not; anything else cannot be told. Beside 0050 is told first and apart. Already seen: all prices of the window, and the weekly version of the rule (#284). Not seen: any purchase of this one."
         }
     ]
 }
