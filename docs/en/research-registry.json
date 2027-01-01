@@ -451,6 +451,26 @@
                 "cutoff": "2026-10-12"
             },
             "note": "Exploratory, no test: the saved purchases of all 78,878 first days of a bull alignment (20261221-ma-bull-terrain, outcomes.parquet), split by W1, averages squeezed and then spreading. Main number: the squeezed group's average net return after slippage minus 0050, with a 99% range that takes the signal year as the only independent piece; worth confirming needs 1 point or more, a range above zero and better than the other alignments of the same month; below 1 point throughout is short of useful; anything else cannot be told. Already seen: all prices of the window, how often W1 rises first (+3.3 points), the average against 0050 of all alignments and of the six support groups. Not seen: what the W1 group made. Dates after 2026-10-12 are not read."
+        },
+        {
+            "id": "20261231-small-loss-big-win-exposure-small-loss-20270101",
+            "kind": "exposure",
+            "scope": "taiwan-price-strategy",
+            "state": "viewed",
+            "window": {
+                "start": "2010-01-04",
+                "end": "2026-10-12"
+            },
+            "recorded_on": "2027-01-01",
+            "source": "tasks/20261231-small-loss-big-win/mission.md",
+            "run": {
+                "task": "20261231-small-loss-big-win",
+                "definition": "small-loss-big-win.v1",
+                "run_id": "small-loss-20270101",
+                "generation": "2026-12-31-20270101T123042Z",
+                "cutoff": "2026-10-12"
+            },
+            "note": "Exploratory, no test: the weekly pullback rule of the direction draft (#279), bought and sold after costs, minus 0050 on the same days, per planned loss. Holds needs 0.1 or more on average, a 99% range (the signal year is the only independent piece) above zero, and more than look-alikes of the same week for at least half of the purchases; a range wholly below 0.1 fails; anything else cannot be told. Already seen: all prices of the window, and that the three stops of the CORE study made less than holding. Not seen: any purchase of this weekly rule. Dates after 2026-10-12 are not read. Step 1 uses the share counts."
         }
     ]
 }
