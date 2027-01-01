@@ -1,0 +1,1084 @@
+<!doctype html>
+<html lang="zh-Hant">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>
+            在成交密集區反彈的第一天買、停損放下緣外，有沒有比較好：報告
+        </title>
+        <script type="application/ld+json">
+            {
+                "@context": "https://schema.org",
+                "@type": "Report",
+                "identifier": "20270101-dense-zone-entry",
+                "name": "在成交密集區反彈的第一天買、停損放下緣外，有沒有比較好：報告",
+                "dateCreated": "2027-01-02",
+                "citation": "../research-lineage.md",
+                "isBasedOn": [
+                    {
+                        "@type": "CreativeWork",
+                        "identifier": "20261231-small-loss-big-win",
+                        "name": "small-loss-big-win",
+                        "description": "基礎：賣法、成本、和 0050 對照的規則",
+                        "url": "https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261231-small-loss-big-win/report.md"
+                    },
+                    {
+                        "@type": "CreativeWork",
+                        "identifier": "20261218-volume-terrain",
+                        "name": "volume-terrain",
+                        "description": "方法來源：120 日、20 格的分價量",
+                        "url": "https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261218-volume-terrain/report.md"
+                    },
+                    {
+                        "@type": "CreativeWork",
+                        "identifier": "20261228-volume-gap-target",
+                        "name": "volume-gap-target",
+                        "description": "方法來源：把相鄰大量格連成一塊的規則",
+                        "url": "https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261228-volume-gap-target/report.md"
+                    },
+                    {
+                        "@type": "CreativeWork",
+                        "identifier": "20261226-lp-support-resistance",
+                        "name": "lp-support-resistance",
+                        "description": "背景：用大量帶挑回檔低點",
+                        "url": "https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261226-lp-support-resistance/report.md"
+                    },
+                    {
+                        "@type": "CreativeWork",
+                        "identifier": "20261221-ma-bull-terrain",
+                        "name": "ma-bull-terrain",
+                        "description": "背景：站在支撐上轉多",
+                        "url": "https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261221-ma-bull-terrain/report.md"
+                    }
+                ]
+            }
+        </script>
+        <style>
+            body {
+                font-family:
+                    system-ui,
+                    -apple-system,
+                    "Noto Sans TC",
+                    sans-serif;
+                line-height: 1.6;
+                max-width: 960px;
+                margin: 0 auto;
+                padding: 1rem 1.25rem 3rem;
+                color: #1f2328;
+                background: #fff;
+            }
+            h1 {
+                font-size: 1.6rem;
+            }
+            h2 {
+                font-size: 1.25rem;
+                border-bottom: 1px solid #d0d7de;
+                padding-bottom: 0.25rem;
+                margin-top: 2rem;
+            }
+            h3 {
+                font-size: 1.05rem;
+            }
+            table {
+                border-collapse: collapse;
+                display: block;
+                overflow-x: auto;
+                font-size: 0.9rem;
+            }
+            th,
+            td {
+                border: 1px solid #d0d7de;
+                padding: 0.3rem 0.5rem;
+            }
+            th {
+                background: #f6f8fa;
+            }
+            blockquote {
+                margin: 0;
+                padding: 0.5rem 1rem;
+                border-left: 4px solid #0969da;
+                background: #f6f8fa;
+            }
+            code {
+                font-size: 0.85em;
+                background: #f6f8fa;
+                padding: 0 0.2rem;
+            }
+            pre {
+                overflow-x: auto;
+                background: #f6f8fa;
+                padding: 0.5rem;
+            }
+            .source {
+                font-size: 0.85rem;
+                color: #59636e;
+            }
+            @media (prefers-color-scheme: dark) {
+                body {
+                    color: #e6edf3;
+                    background: #0d1117;
+                }
+                th,
+                blockquote,
+                code,
+                pre {
+                    background: #161b22;
+                }
+                th,
+                td {
+                    border-color: #30363d;
+                }
+                .source {
+                    color: #9198a1;
+                }
+            }
+        </style>
+    </head>
+    <body>
+        <main>
+            <h1 id="在成交密集區反彈的第一天買停損放下緣外有沒有比較好報告">
+                在成交密集區反彈的第一天買、停損放下緣外，有沒有比較好：報告
+            </h1>
+            <p>
+                擁有者原話目的：有沒有辦法優化成屬於我們的賠少賺多，且可以盡量復現重製的方法
+            </p>
+            <p>
+                狀態：<strong>研究完成，分不出來。</strong>
+                這是看過的歷史上的探索，範圍是估計，不是檢定。
+            </p>
+            <p>
+                規則與紀錄：<a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20270101-dense-zone-entry/direction-draft.md"
+                    >方向稿</a
+                >（就是登記）、<a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20270101-dense-zone-entry/runbook.md"
+                    >手冊</a
+                >、<a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20270101-dense-zone-entry/research-lineage.md"
+                    >研究脈絡</a
+                >、<a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20270101-dense-zone-entry/web-report/index.html"
+                    >web report</a
+                >；數字全部抄自
+                <a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20270101-dense-zone-entry/results/summary.json"
+                    ><code>results/summary.json</code></a
+                >。
+            </p>
+            <h2 id="頭條">頭條</h2>
+            <blockquote>
+                <p>
+                    在成交密集區買反彈，每冒 1 元，扣成本後比同期 0050 差 +0.01
+                    元（範圍 −0.29 到
+                    +0.30）；位置有沒有用分不出來：範圍太寬／估計不到 0.15
+                    元，比不在密集區的差 +0.06 元（範圍 −0.06 到
+                    +0.19）。自己平均賺賠 +0.27 元，其中成本 0.07 元。
+                </p>
+            </blockquote>
+            <h2 id="30-秒回顧">30 秒回顧</h2>
+            <ul>
+                <li>
+                    <strong>在問什麼：</strong>
+                    成交密集區像不像彈簧？股價跌到那裡站回就買、跌破就走，每冒 1
+                    元有沒有多拿回一些？「冒 1
+                    元」是買之前就算好、跌破停損時打算賠的錢。
+                </li>
+                <li>
+                    <strong>怎麼買賣：</strong>
+                    週線往上的股票，回檔低點踩在密集區裡，第一天站回、收在上緣之上，隔天開盤買；收盤跌破下緣，或週收盤跌破
+                    20 週均線，隔天開盤賣。平均抱 52 個交易日。
+                </li>
+                <li>
+                    <strong>還沒贏 0050：</strong> 每冒 1 元自己平均賺 +0.27
+                    元，已扣成本 0.07 元；同樣的錢、同樣的日子放
+                    0050，賺得差不多，差 +0.01 元，範圍 −0.29 到 +0.30。
+                </li>
+                <li>
+                    <strong>位置有沒有用，分不出來：</strong>
+                    比同一週、低點不在密集區的反彈多 +0.06 元，範圍 −0.06 到
+                    +0.19，包含 0。事先定的有用線是多 0.15
+                    元，這個範圍裡有用和沒用都有可能。
+                </li>
+                <li>
+                    <strong>靠少數幾筆：</strong> 拿掉差最多的 10
+                    筆，位置的好處從 +0.06 變成 −0.02 元。
+                </li>
+                <li>
+                    <strong>附表看不出彈簧的樣子：</strong>
+                    接近時沒有比較慢，先漲的比例差不多，跌破以後也沒有加速往下。這一格只描述。
+                </li>
+                <li>
+                    <strong>不能讀成什麼：</strong>
+                    不是密集區有用，也不是沒用；不能照著買。
+                </li>
+            </ul>
+            <h2 id="頭條發布確認">頭條發布確認</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>項目</th>
+                        <th>內容</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>形狀</td>
+                        <td>
+                            方向稿 ① 的「分不出來」：範圍的上限高過 0.15
+                            元，所以不是「不成立」；平均不到 0.15 元、下限在 0
+                            以下，所以不是「成立」。不是新的形狀
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>和假頭條的不同</td>
+                        <td>程式照方向稿 ② 填字，一字未改</td>
+                    </tr>
+                    <tr>
+                        <td>和 0050 比</td>
+                        <td>
+                            「還沒贏 0050」：平均不到 0.1 元，下限也在 0 以下
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>先後順序</td>
+                        <td>
+                            先跑測試和核對、提交曝光（<code>1d646207</code>），才算結果；只算一次
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+            <h2 id="每個訊號的下場">每個訊號的下場</h2>
+            <p>
+                2011 到 2025 年的訊號（最晚收到 2025-10-03），買賣讀到
+                2026-10-12。
+            </p>
+            <p>週線往上、成交夠的反彈一共 108,033 次：</p>
+            <table>
+                <thead>
+                    <tr>
+                        <th>回檔低點</th>
+                        <th style="text-align: right">次數</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>在密集區裡</td>
+                        <td style="text-align: right">52,039</td>
+                    </tr>
+                    <tr>
+                        <td>不在任何密集區裡（對照從這裡挑）</td>
+                        <td style="text-align: right">55,773</td>
+                    </tr>
+                    <tr>
+                        <td>不知道（價量接不起來）</td>
+                        <td style="text-align: right">221</td>
+                    </tr>
+                </tbody>
+            </table>
+            <p>
+                在密集區裡的，還要收在上緣之上、沒有離太遠、離下緣至少
+                5%，才是訊號。另有 6,755
+                次反彈查不到上一個年底的股數，不算在裡面。
+            </p>
+            <table>
+                <thead>
+                    <tr>
+                        <th>訊號的下場</th>
+                        <th style="text-align: right">筆數</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>全部訊號</td>
+                        <td style="text-align: right">10,557</td>
+                    </tr>
+                    <tr>
+                        <td>手上已經有這檔，跳過</td>
+                        <td style="text-align: right">4,517</td>
+                    </tr>
+                    <tr>
+                        <td>等買進的時候條件沒了，取消</td>
+                        <td style="text-align: right">4</td>
+                    </tr>
+                    <tr>
+                        <td>買不到</td>
+                        <td style="text-align: right">1</td>
+                    </tr>
+                    <tr>
+                        <td>股價中途接不起來，算不出來</td>
+                        <td style="text-align: right">4</td>
+                    </tr>
+                    <tr>
+                        <td>買了也賣掉了</td>
+                        <td style="text-align: right">6,029</td>
+                    </tr>
+                    <tr>
+                        <td>截止日還抱著，用當天收盤價算</td>
+                        <td style="text-align: right">2</td>
+                    </tr>
+                    <tr>
+                        <td>停止交易</td>
+                        <td style="text-align: right">0</td>
+                    </tr>
+                    <tr>
+                        <td>買賣那天 0050 沒有報價</td>
+                        <td style="text-align: right">11</td>
+                    </tr>
+                    <tr>
+                        <td><strong>真的能和 0050 比</strong></td>
+                        <td style="text-align: right">
+                            <strong>6,020</strong>（1,358 檔、15 個年份）
+                        </td>
+                    </tr>
+                    <tr>
+                        <td><strong>也配得到對照</strong></td>
+                        <td style="text-align: right">
+                            <strong>6,017</strong>（99.95%）
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+            <p>
+                從「跳過」到「停止交易」加起來等於全部訊號；賣掉的加還抱著的，減掉
+                0050 沒報價的，就是能比的。
+            </p>
+            <h2 id="p2-有沒有贏-0050">P2 有沒有贏 0050</h2>
+            <p>
+                這筆的淨賺賠，減掉同樣多的錢、同樣的買賣日放 0050
+                的淨賺賠，兩邊都扣成本。單位是元，每計畫冒 1 元。
+            </p>
+            <table>
+                <thead>
+                    <tr>
+                        <th>減 0050</th>
+                        <th style="text-align: right">平均</th>
+                        <th style="text-align: right">99% 的範圍</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><strong>主要數字</strong></td>
+                        <td style="text-align: right">
+                            <strong>+0.01 元</strong>
+                        </td>
+                        <td style="text-align: right">−0.29 到 +0.30 元</td>
+                    </tr>
+                    <tr>
+                        <td>停止交易的當它歸零</td>
+                        <td style="text-align: right">+0.01 元</td>
+                        <td style="text-align: right">−0.29 到 +0.30 元</td>
+                    </tr>
+                    <tr>
+                        <td>換個算法：每投入 100 元</td>
+                        <td style="text-align: right">−0.14 元</td>
+                        <td style="text-align: right">−3.41 到 +3.12 元</td>
+                    </tr>
+                </tbody>
+            </table>
+            <p>第二行和第一行一樣，因為沒有一筆抱到停止交易。</p>
+            <p><strong>自己賺賠</strong></p>
+            <table>
+                <thead>
+                    <tr>
+                        <th>項目</th>
+                        <th style="text-align: right">數字</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>平均</td>
+                        <td style="text-align: right">
+                            +0.27 元，已扣成本 0.07 元
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>中位數</td>
+                        <td style="text-align: right">−0.63 元</td>
+                    </tr>
+                    <tr>
+                        <td>賺錢的占比</td>
+                        <td style="text-align: right">27.1%，3.7 次賺一次</td>
+                    </tr>
+                    <tr>
+                        <td>賺的平均、賠的平均</td>
+                        <td style="text-align: right">+3.40 元、−0.89 元</td>
+                    </tr>
+                    <tr>
+                        <td>停損離買價，中位數</td>
+                        <td style="text-align: right">
+                            12.3%（買之前算的是 11.8%）
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+            <p>
+                <strong>每一筆減 0050 的分布</strong>（6,020 筆；由
+                <code>histogram</code> 存好的格子合併）
+            </p>
+            <table>
+                <thead>
+                    <tr>
+                        <th>減 0050（元）</th>
+                        <th style="text-align: right">筆數</th>
+                        <th style="text-align: right">占比</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>少 2 以上</td>
+                        <td style="text-align: right">268</td>
+                        <td style="text-align: right">4.5%</td>
+                        <td>██</td>
+                    </tr>
+                    <tr>
+                        <td>少 1 到 2</td>
+                        <td style="text-align: right">1,516</td>
+                        <td style="text-align: right">25.2%</td>
+                        <td>█████████████</td>
+                    </tr>
+                    <tr>
+                        <td>少 0.5 到 1</td>
+                        <td style="text-align: right">1,626</td>
+                        <td style="text-align: right">27.0%</td>
+                        <td>██████████████ ← 中位數 −0.63</td>
+                    </tr>
+                    <tr>
+                        <td>少 0 到 0.5</td>
+                        <td style="text-align: right">1,159</td>
+                        <td style="text-align: right">19.3%</td>
+                        <td>██████████</td>
+                    </tr>
+                    <tr>
+                        <td>多 0 到 1</td>
+                        <td style="text-align: right">669</td>
+                        <td style="text-align: right">11.1%</td>
+                        <td>██████</td>
+                    </tr>
+                    <tr>
+                        <td>多 1 到 2</td>
+                        <td style="text-align: right">267</td>
+                        <td style="text-align: right">4.4%</td>
+                        <td>██</td>
+                    </tr>
+                    <tr>
+                        <td>多 2 到 5</td>
+                        <td style="text-align: right">299</td>
+                        <td style="text-align: right">5.0%</td>
+                        <td>██</td>
+                    </tr>
+                    <tr>
+                        <td>多 5 到 10</td>
+                        <td style="text-align: right">134</td>
+                        <td style="text-align: right">2.2%</td>
+                        <td>█</td>
+                    </tr>
+                    <tr>
+                        <td>多 10 以上</td>
+                        <td style="text-align: right">82</td>
+                        <td style="text-align: right">1.4%</td>
+                        <td>█</td>
+                    </tr>
+                </tbody>
+            </table>
+            <p>
+                樣子和<a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261231-small-loss-big-win/report.md"
+                    >上一題</a
+                >很像：大約四次賺一次，賺的比賠的大，平均靠少數大賺的拉回來，合起來和
+                0050 差不多。
+            </p>
+            <h2 id="p1-位置有沒有用">P1 位置有沒有用</h2>
+            <p>
+                每一筆都和同一週、也在均線上、但低點不在密集區的反彈比。挑離均線、過去漲幅、平常波動最接近的
+                5 檔，停損放一樣遠，照同樣的規則賣，各自減自己那段時間的 0050。
+            </p>
+            <table>
+                <thead>
+                    <tr>
+                        <th>減 0050（元）</th>
+                        <th style="text-align: right">平均</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>在密集區反彈的</td>
+                        <td style="text-align: right">+0.006</td>
+                    </tr>
+                    <tr>
+                        <td>長得像、不在密集區的</td>
+                        <td style="text-align: right">−0.056</td>
+                    </tr>
+                    <tr>
+                        <td><strong>差多少</strong></td>
+                        <td style="text-align: right">
+                            <strong>+0.062</strong>（範圍 −0.063 到 +0.187）
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+            <ul>
+                <li>
+                    <strong>範圍的寬度和方向稿估的一樣</strong>（左右各約 0.13
+                    元，事先估 0.1 到 0.15）。上限 +0.19
+                    元：很大的好處不太像，但 0.15 元這條線排除不掉。
+                </li>
+                <li>
+                    中位數 −0.27 元是負的：單筆買賣多半小賠，對照卻是 3 到 5
+                    檔的平均，比較平滑。不能單獨拿來說位置比較差。
+                </li>
+            </ul>
+            <p><strong>每一筆減對照的分布</strong>（6,017 筆）</p>
+            <table>
+                <thead>
+                    <tr>
+                        <th>減對照（元）</th>
+                        <th style="text-align: right">筆數</th>
+                        <th style="text-align: right">占比</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>少 2 以上</td>
+                        <td style="text-align: right">570</td>
+                        <td style="text-align: right">9.5%</td>
+                        <td>█████</td>
+                    </tr>
+                    <tr>
+                        <td>少 1 到 2</td>
+                        <td style="text-align: right">833</td>
+                        <td style="text-align: right">13.8%</td>
+                        <td>███████</td>
+                    </tr>
+                    <tr>
+                        <td>少 0.5 到 1</td>
+                        <td style="text-align: right">933</td>
+                        <td style="text-align: right">15.5%</td>
+                        <td>████████</td>
+                    </tr>
+                    <tr>
+                        <td>少 0 到 0.5</td>
+                        <td style="text-align: right">1,474</td>
+                        <td style="text-align: right">24.5%</td>
+                        <td>████████████ ← 中位數 −0.27</td>
+                    </tr>
+                    <tr>
+                        <td>多 0 到 1</td>
+                        <td style="text-align: right">1,331</td>
+                        <td style="text-align: right">22.1%</td>
+                        <td>███████████</td>
+                    </tr>
+                    <tr>
+                        <td>多 1 到 2</td>
+                        <td style="text-align: right">348</td>
+                        <td style="text-align: right">5.8%</td>
+                        <td>███</td>
+                    </tr>
+                    <tr>
+                        <td>多 2 到 5</td>
+                        <td style="text-align: right">305</td>
+                        <td style="text-align: right">5.1%</td>
+                        <td>███</td>
+                    </tr>
+                    <tr>
+                        <td>多 5 到 10</td>
+                        <td style="text-align: right">136</td>
+                        <td style="text-align: right">2.3%</td>
+                        <td>█</td>
+                    </tr>
+                    <tr>
+                        <td>多 10 以上</td>
+                        <td style="text-align: right">87</td>
+                        <td style="text-align: right">1.4%</td>
+                        <td>█</td>
+                    </tr>
+                </tbody>
+            </table>
+            <h2 id="靠不靠少數逐年">靠不靠少數、逐年</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>平均（元）</th>
+                        <th style="text-align: right">自己賺賠</th>
+                        <th style="text-align: right">減 0050</th>
+                        <th style="text-align: right">減對照（位置）</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>原本</td>
+                        <td style="text-align: right">+0.27</td>
+                        <td style="text-align: right">+0.01</td>
+                        <td style="text-align: right">+0.06</td>
+                    </tr>
+                    <tr>
+                        <td>拿掉最好的一年（都是 2023 年）</td>
+                        <td style="text-align: right">+0.19</td>
+                        <td style="text-align: right">−0.05</td>
+                        <td style="text-align: right">+0.04</td>
+                    </tr>
+                    <tr>
+                        <td>拿掉最好的 10 筆</td>
+                        <td style="text-align: right">+0.18</td>
+                        <td style="text-align: right">−0.08</td>
+                        <td style="text-align: right">−0.02</td>
+                    </tr>
+                </tbody>
+            </table>
+            <p>各拿掉一次，不是一起拿掉；三欄各自找自己最好的。</p>
+            <table>
+                <thead>
+                    <tr>
+                        <th style="text-align: right">年</th>
+                        <th style="text-align: right">筆數</th>
+                        <th style="text-align: right">減 0050</th>
+                        <th style="text-align: right">減對照（位置）</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td style="text-align: right">2011</td>
+                        <td style="text-align: right">247</td>
+                        <td style="text-align: right">−0.30</td>
+                        <td style="text-align: right">−0.08</td>
+                    </tr>
+                    <tr>
+                        <td style="text-align: right">2012</td>
+                        <td style="text-align: right">262</td>
+                        <td style="text-align: right">−0.06</td>
+                        <td style="text-align: right">−0.02</td>
+                    </tr>
+                    <tr>
+                        <td style="text-align: right">2013</td>
+                        <td style="text-align: right">343</td>
+                        <td style="text-align: right">+0.57</td>
+                        <td style="text-align: right">+0.12</td>
+                    </tr>
+                    <tr>
+                        <td style="text-align: right">2014</td>
+                        <td style="text-align: right">414</td>
+                        <td style="text-align: right">−0.32</td>
+                        <td style="text-align: right">+0.12</td>
+                    </tr>
+                    <tr>
+                        <td style="text-align: right">2015</td>
+                        <td style="text-align: right">308</td>
+                        <td style="text-align: right">−0.11</td>
+                        <td style="text-align: right">+0.12</td>
+                    </tr>
+                    <tr>
+                        <td style="text-align: right">2016</td>
+                        <td style="text-align: right">255</td>
+                        <td style="text-align: right">−0.34</td>
+                        <td style="text-align: right">−0.13</td>
+                    </tr>
+                    <tr>
+                        <td style="text-align: right">2017</td>
+                        <td style="text-align: right">386</td>
+                        <td style="text-align: right">+0.36</td>
+                        <td style="text-align: right">+0.16</td>
+                    </tr>
+                    <tr>
+                        <td style="text-align: right">2018</td>
+                        <td style="text-align: right">282</td>
+                        <td style="text-align: right">−0.28</td>
+                        <td style="text-align: right">−0.05</td>
+                    </tr>
+                    <tr>
+                        <td style="text-align: right">2019</td>
+                        <td style="text-align: right">371</td>
+                        <td style="text-align: right">−0.41</td>
+                        <td style="text-align: right">+0.15</td>
+                    </tr>
+                    <tr>
+                        <td style="text-align: right">2020</td>
+                        <td style="text-align: right">487</td>
+                        <td style="text-align: right">+0.24</td>
+                        <td style="text-align: right">+0.19</td>
+                    </tr>
+                    <tr>
+                        <td style="text-align: right">2021</td>
+                        <td style="text-align: right">638</td>
+                        <td style="text-align: right">−0.04</td>
+                        <td style="text-align: right">−0.22</td>
+                    </tr>
+                    <tr>
+                        <td style="text-align: right">2022</td>
+                        <td style="text-align: right">405</td>
+                        <td style="text-align: right">+0.33</td>
+                        <td style="text-align: right">−0.05</td>
+                    </tr>
+                    <tr>
+                        <td style="text-align: right">2023</td>
+                        <td style="text-align: right">588</td>
+                        <td style="text-align: right">+0.50</td>
+                        <td style="text-align: right">+0.22</td>
+                    </tr>
+                    <tr>
+                        <td style="text-align: right">2024</td>
+                        <td style="text-align: right">694</td>
+                        <td style="text-align: right">−0.42</td>
+                        <td style="text-align: right">+0.12</td>
+                    </tr>
+                    <tr>
+                        <td style="text-align: right">2025</td>
+                        <td style="text-align: right">340</td>
+                        <td style="text-align: right">+0.12</td>
+                        <td style="text-align: right">+0.16</td>
+                    </tr>
+                </tbody>
+            </table>
+            <p>
+                減 0050 是多的有 6 年，減對照是多的有 9 年，一共 15 年。筆數是減
+                0050 那一欄的；2011 和 2025 年各有幾筆配不到對照。
+            </p>
+            <h2 id="p3-彈簧像不像只描述">P3 彈簧像不像（只描述）</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th></th>
+                        <th style="text-align: right">在密集區反彈的</th>
+                        <th style="text-align: right">長得像、不在密集區的</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>列數</td>
+                        <td style="text-align: right">6,017</td>
+                        <td style="text-align: right">30,033</td>
+                    </tr>
+                    <tr>
+                        <td>
+                            <strong>變慢：</strong> 到低點前 5 天的高低差 ÷
+                            再往前 20 天的，中位數
+                        </td>
+                        <td style="text-align: right">1.12</td>
+                        <td style="text-align: right">1.05</td>
+                    </tr>
+                    <tr>
+                        <td><strong>先漲</strong>一個停損距離</td>
+                        <td style="text-align: right">41.7%</td>
+                        <td style="text-align: right">41.0%</td>
+                    </tr>
+                    <tr>
+                        <td>先跌破停損</td>
+                        <td style="text-align: right">23.7%</td>
+                        <td style="text-align: right">23.6%</td>
+                    </tr>
+                    <tr>
+                        <td>都沒有，先被週均線賣掉</td>
+                        <td style="text-align: right">34.6%</td>
+                        <td style="text-align: right">35.4%</td>
+                    </tr>
+                    <tr>
+                        <td><strong>跌破以後</strong> 5 個交易日，平均</td>
+                        <td style="text-align: right">+0.71%</td>
+                        <td style="text-align: right">+0.57%</td>
+                    </tr>
+                    <tr>
+                        <td>跌破以後 5 個交易日，中位數</td>
+                        <td style="text-align: right">+0.53%</td>
+                        <td style="text-align: right">+0.62%</td>
+                    </tr>
+                </tbody>
+            </table>
+            <ul>
+                <li>
+                    <strong>沒有變慢。</strong> 小於 1 才是變慢，兩邊都大於
+                    1，密集區那邊還大一點。
+                </li>
+                <li>
+                    <strong>沒有比較會先彈，</strong> 兩邊只差不到 1 個百分點。
+                </li>
+                <li>
+                    <strong>跌破以後沒有加速，</strong> 兩邊接下來 5
+                    天平均都小漲一點。跌破那天的大跌不算在內。
+                </li>
+            </ul>
+            <p>
+                這張表沒有算範圍，不能下結論，也不改 P1
+                的判定。對照是配到的每一檔算一列，所以列數比較多。
+            </p>
+            <p><strong>配得像不像</strong>（中位數，由存的對數換算）</p>
+            <table>
+                <thead>
+                    <tr>
+                        <th></th>
+                        <th style="text-align: right">在密集區反彈的</th>
+                        <th style="text-align: right">長得像、不在密集區的</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>收盤比 20 週均線高</td>
+                        <td style="text-align: right">14.0%</td>
+                        <td style="text-align: right">14.6%</td>
+                    </tr>
+                    <tr>
+                        <td>過去 120 日漲幅</td>
+                        <td style="text-align: right">24.3%</td>
+                        <td style="text-align: right">25.6%</td>
+                    </tr>
+                    <tr>
+                        <td>平常一天波動 ÷ 收盤</td>
+                        <td style="text-align: right">3.9%</td>
+                        <td style="text-align: right">3.9%</td>
+                    </tr>
+                </tbody>
+            </table>
+            <p>配得很接近。不在密集區的，原本就漲得多一點點。</p>
+            <h2 id="限制">限制</h2>
+            <ul>
+                <li>
+                    <strong>範圍是探索性的估計，不是檢定。</strong>
+                    股價以前看過很多次。就算這次是「成立」，也只能寫「值得等新資料確認，還不能照著買」。
+                </li>
+                <li>
+                    <strong>三件事分開看：</strong> 位置有用不等於贏 0050，贏
+                    0050 不等於賺錢。這次自己平均有賺，另外兩件都沒有證實。
+                </li>
+                <li>
+                    <strong>如果彈簧只彈幾天，這個賣法會把它還回去</strong
+                    >（方向稿
+                    ⑦）。附表的「先漲」也沒看到明顯的差別，但附表沒有考彈幾天就賣能不能賺錢。
+                </li>
+                <li>
+                    <strong>每筆冒一樣多，不是帳戶報酬；</strong> 下市股不完整。
+                </li>
+                <li>
+                    <strong>分價量是用日 K 估的，</strong>
+                    密集區的邊界可能差一格。只測了 120 日、20 格這一種畫法。
+                </li>
+                <li>
+                    <strong>公司行動可能有漏收。</strong> 和<a
+                        href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261231-small-loss-big-win/report.md#%E9%99%90%E5%88%B6"
+                        >上一題</a
+                    >用同一種還原價，同樣會剔除抱著時價格一次斷層達 40%
+                    又沒有公告能解釋的買賣。最賺的幾筆沒有逐筆核對公司行動；把它們拿掉只會讓平均更低，不會變成「成立」。
+                </li>
+            </ul>
+            <h2 id="核對過什麼">核對過什麼</h2>
+            <ul>
+                <li>
+                    跑之前，19
+                    個測試全部通過，包括方向稿的例子、改掉後面股價前面不變、和估計用的小程式訊號逐日相同。
+                </li>
+                <li>
+                    彙總自己對得上：每個訊號的下場加起來等於總數；賺賠占比乘平均等於總平均；逐年加權、分布的筆數、P1
+                    兩邊的相減也都相符。
+                </li>
+                <li>正式跑用 4 個 worker，約 16 分鐘，只跑一次。</li>
+                <li>
+                    照手冊沒有另外寫程式重算分組或報酬，所以這些數字只有一套程式算過。
+                </li>
+                <li>
+                    收據裡 <code>runtime_code_verified</code> 是
+                    <code>false</code>：開始時沒有另外記下原始檔的狀態。計算時的
+                    commit 是 <code>1d646207</code>，沒有未提交的修改。
+                </li>
+            </ul>
+            <h2 id="承諾-vs-交付">承諾 vs 交付</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>承諾</th>
+                        <th>實際交付</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>
+                            在密集區反彈的第一天買，比同一週不在密集區的反彈，每冒
+                            1 元扣成本後差幾元和範圍
+                        </td>
+                        <td>
+                            <a
+                                href="#p1-%E4%BD%8D%E7%BD%AE%E6%9C%89%E6%B2%92%E6%9C%89%E7%94%A8"
+                                >P1</a
+                            >：+0.06 元，範圍 −0.06 到 +0.19，分不出來
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>和同期 0050 比差幾元；自己賺賠幾元、成本占幾元</td>
+                        <td>
+                            <a
+                                href="#p2-%E6%9C%89%E6%B2%92%E6%9C%89%E8%B4%8F-0050"
+                                >P2</a
+                            >：+0.01 元，範圍 −0.29 到 +0.30；自己 +0.27
+                            元，成本 0.07 元
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>
+                            變慢、先漲、跌破以後又走多少，兩邊並列（只描述）
+                        </td>
+                        <td>
+                            <a
+                                href="#p3-%E5%BD%88%E7%B0%A7%E5%83%8F%E4%B8%8D%E5%83%8F%E5%8F%AA%E6%8F%8F%E8%BF%B0"
+                                >P3</a
+                            >：三件事兩邊都差不多
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+            <h2 id="待解問題的狀態">待解問題的狀態</h2>
+            <p>方向稿已凍結，狀態只寫在這裡。</p>
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>狀態</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>Q1</td>
+                        <td>
+                            仍開放，但現在不做：方向稿說「P1 沒過、P3
+                            差很多」才另開彈了就賣的做法。這次 P3
+                            兩邊差不多，條件沒有到
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>Q2</td>
+                        <td>
+                            仍開放，但現在不做：沒有「成立」，沒有東西可以拿新資料確認
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>
+                            承接
+                            <a
+                                href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261218-volume-terrain/report.md"
+                                >分價量地形</a
+                            >
+                            Q6
+                        </td>
+                        <td>
+                            仍開放：這題用了連成一塊的密集區，但沒有和單一條帶比
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>承接 分價量地形 Q8</td>
+                        <td>
+                            仍開放：附表沒有看到變慢或加速，但只描述，沒有算範圍
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>
+                            承接
+                            <a
+                                href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261228-volume-gap-target/report.md"
+                                >大量區中間空不空</a
+                            >
+                            Q1
+                        </td>
+                        <td>
+                            仍開放：那題問的是跌到下面那塊才買；這題是在原本的密集區守住就買，扣成本後分不出來
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+            <h2 id="資料與產物在哪裡">資料與產物在哪裡</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>內容</th>
+                        <th>位置</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>彙總、收據</td>
+                        <td>
+                            本任務的
+                            <a
+                                href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20270101-dense-zone-entry/results"
+                                ><code>results/</code></a
+                            >。<code>summary.json</code>
+                            和原檔逐位元組相同，收據只多一個結尾換行
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>逐筆買賣、對照、反彈</td>
+                        <td>
+                            研究資料根目錄（<code>STOCK_RESEARCH_SHARED_ROOT</code>）的
+                            <code>tasks/20270101-dense-zone-entry/result/</code
+                            >：<code>main</code>、<code>others</code>、<code
+                                >bounces</code
+                            >
+                            三個 parquet，雜湊在收據裡，不進 Git
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>共用資料</td>
+                        <td>
+                            <code>adjusted-daily-v1</code> 的世代
+                            <code>2026-12-31-20270101T123042Z</code>，讀到
+                            2026-10-12，見<a
+                                href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/docs/en/research-derived-data.md"
+                                >資料契約</a
+                            >
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>定義與程式</td>
+                        <td>
+                            <a
+                                href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/docs/en/research-program.md"
+                                >研究總覽</a
+                            >的 <code>dense-zone-entry.v1</code>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>結果曝光紀錄</td>
+                        <td>
+                            <a
+                                href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/docs/en/research-registry.json"
+                                ><code>research-registry.json</code></a
+                            >
+                            的
+                            <code
+                                >20270101-dense-zone-entry-exposure-dense-zone-20270102</code
+                            >
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+            <h2 id="接下來">接下來</h2>
+            <ul>
+                <li>
+                    照方向稿，分不出來就停。這一題裡不換窗口、格數、門檻或賣法重試。
+                </li>
+                <li>
+                    這段歷史從現在起也看過這套買賣了。要再問，得另開方向，用之後的新資料。
+                </li>
+                <li>
+                    <a
+                        href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/docs/en/research-roadmap.md"
+                        >路線圖</a
+                    >的下一題是<a
+                        href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20261228-institutional-flow-condition/direction-draft.md"
+                        >均線多頭排列加上法人持續買</a
+                    >。
+                </li>
+                <li>#185、#187、#188 維持暫緩，本研究不依賴它們。</li>
+            </ul>
+            <p class="source">
+                本頁由
+                <a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20270101-dense-zone-entry/build_web_report.py"
+                    >build_web_report.py</a
+                >
+                從
+                <a
+                    href="https://github.com/TaiwanCCyoyo/stock-research/blob/main/tasks/20270101-dense-zone-entry/report.md"
+                    >report.md</a
+                >
+                產生，內容以 report.md 為準；連到其他檔案的連結開啟 GitHub 上
+                main 的版本。
+            </p>
+        </main>
+    </body>
+</html>
