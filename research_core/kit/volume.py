@@ -4,18 +4,21 @@ A day's volume is spread evenly over its low-high range on equal price bands. Wh
 them is the study's own choice; `BANDS` is the number of `volume-by-price.v1`. Volume must be adjusted for share counts by the caller
 (lots over `restatement_factor` of `permanent_adjusted`), or a split inside the window inflates the later days.
 
-Moved here unchanged from `research_core.volume_by_price_v1`, which still offers the same objects to the earlier studies.
+Moved here unchanged from `research_core.volume_by_price_v1`, which still offers the same objects to the earlier studies;
+the heavy zones come unchanged from `volume-gap-target.v1`.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import NamedTuple
 
 import numpy as np
 from numpy.typing import NDArray
 
 BANDS = 20
 EPS = 1e-9
+DENSE, ZONE_SHARE = 1.2, 0.15
 
 _Floats = NDArray[np.float64]
 
@@ -97,3 +100,23 @@ def build_profile(high: _Floats, low: _Floats, shares: _Floats, bands: int = BAN
         share[rows] = 0.0
         share[rows, np.clip(np.searchsorted(edges, low[rows], side="right") - 1, 0, bands - 1)] = 1.0
     return Profile(edges, shares @ share)
+
+
+class Zone(NamedTuple):
+    """Bands `first` to `stop - 1` of a profile."""
+
+    first: int
+    stop: int
+
+
+def zones(volume: _Floats) -> list[Zone]:
+    """Heavy zones from the lowest up: touching bands above `DENSE` times the average, one weaker band inside allowed, with `ZONE_SHARE` of all.
+
+    What a window leaves out is the study's own business; a zone never ends on a weaker band.
+    """
+    dense = volume >= DENSE * volume.mean() * (1 - EPS)
+    inside = dense.copy()
+    inside[1:-1] |= dense[:-2] & dense[2:]
+    edges = np.flatnonzero(np.diff(np.concatenate([[0], inside.astype(np.int8), [0]])))
+    runs = [Zone(int(a), int(b)) for a, b in zip(edges[::2], edges[1::2], strict=True)]
+    return [run for run in runs if volume[run.first : run.stop].sum() >= ZONE_SHARE * volume.sum() * (1 - EPS)]

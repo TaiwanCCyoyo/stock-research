@@ -19,7 +19,7 @@ import pandas as pd
 import pytest
 
 from research_core import study_steps_v1 as steps
-from research_core.kit import compare, market, trades
+from research_core.kit import bars, compare, market, stops, trades, turnover
 from research_core.patterns.lei_v1 import structure
 from research_core.studies.small_loss_big_win import purchases, rules, summary
 
@@ -55,7 +55,7 @@ FUND = trades.fund_prices(frame(50.0))
 
 def test_a_week_ends_on_its_last_session_and_the_last_week_is_not_over() -> None:
     days = pd.DatetimeIndex(["2020-12-30", "2020-12-31", "2021-01-04", "2021-01-08", "2021-01-11", "2021-02-17", "2021-02-22"])
-    assert rules.week_ends(days).tolist() == [False, True, False, True, True, True, False]
+    assert bars.week_ends(days).tolist() == [False, True, False, True, True, True, False]
 
 
 def test_the_pullback_low_is_the_shared_landmark() -> None:
@@ -66,7 +66,7 @@ def test_the_pullback_low_is_the_shared_landmark() -> None:
     )  # whole numbers: many equal bars
     confirmed, _, _ = structure._walk(high, low, np.ones(900, dtype=np.bool_))
     want = {z: low[x] for side, _, x, z, _ in confirmed if side == "bottom"}
-    found = rules.pullback_lows(high, low)
+    found = bars.pullback_lows(high, low)
     assert len(want) > 100 and {int(bar): found[bar] for bar in np.flatnonzero(np.isfinite(found))} == want
 
 
@@ -139,7 +139,7 @@ def test_a_split_changes_neither_volume_nor_market_value() -> None:
     for name in ("noise", "turnover", "event", "liquid"):
         np.testing.assert_allclose(getattr(whole.bars["weekly"], name), getattr(plain.bars["weekly"], name))
     year = market.years(DAYS)
-    value = rules.market_value(np.where(after, close / 4, close), np.where(after, 1.0, 0.25), {2016: 1_000_000}, DAYS)
+    value = turnover.market_value(np.where(after, close / 4, close), np.where(after, 1.0, 0.25), {2016: 1_000_000}, DAYS)
     assert np.isnan(value[year != 2017]).all() and np.allclose(value[year == 2017], close[year == 2017] * 1_000_000)
 
 
@@ -164,7 +164,7 @@ def test_a_week_without_a_friday_price_sells_nothing() -> None:
 
 
 def test_volume_before_a_new_level_or_unknown_is_never_a_quiet_or_busy_week() -> None:
-    prices, ends = market.prices(frame(FLAT, jump=[402])), rules.week_ends(DAYS)  # a Wednesday
+    prices, ends = market.prices(frame(FLAT, jump=[402])), bars.week_ends(DAYS)  # a Wednesday
     seen: list[Any] = []
     volume = np.where(np.arange(N) < 402, 1000.0, 1.0)
     unknown = volume.copy()
@@ -211,7 +211,7 @@ def bought(table: pd.DataFrame, low: float = 90.0, fund: market.Prices = FUND, *
 def test_a_stop_by_hand_in_planned_losses() -> None:
     close = shaped({T0 + 1: 105.0, T0 + 8: 89.0, T0 + 9: 80.0})
     row = bought(frame(close))  # planned to lose 10 a share; bought at 105, the close of T0+8 is below 90, sold at 80
-    assert (row["fate"], row["entry"], row["exit"], row["free"]) == (rules.SOLD, T0 + 1, T0 + 9, T0 + 9)
+    assert (row["fate"], row["entry"], row["exit"], row["free"]) == (stops.SOLD, T0 + 1, T0 + 9, T0 + 9)
     put_in = 105 * IN / 10
     assert row["gain"] == pytest.approx((80 * OUT - 105 * IN) / 10)  # money lost by 1/10 of a share for each unit planned
     assert row["ahead"] == pytest.approx(row["gain"] - put_in * (FUND_TRIP - 1))
@@ -219,14 +219,14 @@ def test_a_stop_by_hand_in_planned_losses() -> None:
 
 
 def test_touching_the_low_is_not_below_it_and_the_day_low_does_not_count() -> None:
-    assert bought(frame(shaped({T0 + 8: 90.0}), spread=0.2))["fate"] == rules.HELD
+    assert bought(frame(shaped({T0 + 8: 90.0}), spread=0.2))["fate"] == stops.HELD
 
 
 def test_the_average_sells_only_at_the_end_of_a_week() -> None:
     close = np.append(np.linspace(50, 100, T0 + 4), np.full(N - T0 - 4, 80.0))  # falls on a Wednesday, far above the stop
     made = stock(frame(close))
     row = rules.play(made, FUND, T0, 40.0)
-    assert (row["fate"], row["exit"]) == (rules.SOLD, T0 + 6)  # decided at Friday's close
+    assert (row["fate"], row["exit"]) == (stops.SOLD, T0 + 6)  # decided at Friday's close
     daily = rules.play(made, FUND, T0, 40.0, rules.DAILY)
     assert daily["exit"] == T0 + 5
 
@@ -235,11 +235,11 @@ def test_waiting_for_a_purchase() -> None:
     locked = range(T0 + 1, T0 + 5)
     assert bought(frame(FLAT, one_price=locked))["entry"] == T0 + 5
     never = bought(frame(FLAT, one_price=range(T0 + 1, T0 + 6)))
-    assert (never["fate"], never["free"]) == (rules.NO_BUY, T0 + 5) and math.isnan(never["ahead"])
-    assert bought(frame(shaped({T0 + 2: 89.0}), one_price=locked))["fate"] == rules.CANCELLED  # closed below while waiting
+    assert (never["fate"], never["free"]) == (stops.NO_BUY, T0 + 5) and math.isnan(never["ahead"])
+    assert bought(frame(shaped({T0 + 2: 89.0}), one_price=locked))["fate"] == stops.CANCELLED  # closed below while waiting
     opened = FLAT.copy()
     opened[T0 + 1] = 89.9
-    assert bought(frame(FLAT, opened))["fate"] == rules.CANCELLED  # opened below
+    assert bought(frame(FLAT, opened))["fate"] == stops.CANCELLED  # opened below
     opened[T0 + 1] = 90.0
     assert bought(frame(FLAT, opened))["entry"] == T0 + 1
 
@@ -250,28 +250,28 @@ def test_a_sale_waits_for_the_first_open_that_trades() -> None:
 
 
 def test_prices_that_do_not_connect_have_no_result() -> None:
-    assert bought(frame(FLAT, jump=[T0 + 1]))["fate"] == rules.JUMPED
+    assert bought(frame(FLAT, jump=[T0 + 1]))["fate"] == stops.JUMPED
     row = bought(frame(shaped({T0 + 8: 80.0}), one_price=[T0 + 9], jump=[T0 + 10]))
-    assert (row["fate"], row["free"]) == (rules.JUMPED, T0 + 10) and math.isnan(row["gain"])
+    assert (row["fate"], row["free"]) == (stops.JUMPED, T0 + 10) and math.isnan(row["gain"])
 
 
 def test_what_is_still_held_and_what_stopped_trading() -> None:
     held = bought(frame(shaped({T0 + 20: 120.0})))
-    assert (held["fate"], held["exit"], held["free"]) == (rules.HELD, N - 1, N) and held["gain"] == pytest.approx((120 * OUT - 100 * IN) / 10)
+    assert (held["fate"], held["exit"], held["free"]) == (stops.HELD, N - 1, N) and held["gain"] == pytest.approx((120 * OUT - 100 * IN) / 10)
     gone = bought(frame(shaped({T0 + 20: 120.0}), gone=range(N - 30, N)))
-    assert (gone["fate"], gone["exit"]) == (rules.GONE, N - 31) and gone["gain"] == pytest.approx(held["gain"])
+    assert (gone["fate"], gone["exit"]) == (stops.GONE, N - 31) and gone["gain"] == pytest.approx(held["gain"])
     assert gone["zero"] == pytest.approx(-100 * IN / 10 * FUND_TRIP) and held["zero"] == held["ahead"]
 
 
 def test_the_fund_without_a_price_leaves_the_result_unknown() -> None:
     fund = trades.fund_prices(frame(50.0, gone=[T0 + 9]))
     row = bought(frame(shaped({T0 + 8: 89.0})), fund=fund)
-    assert row["fate"] == rules.SOLD and math.isnan(row["ahead"]) and np.isfinite(row["gain"])
+    assert row["fate"] == stops.SOLD and math.isnan(row["ahead"]) and np.isfinite(row["gain"])
 
 
 def test_held_a_year_ignores_the_stop() -> None:
     row = bought(frame(shaped({T0 + 8: 70.0, T0 + 100: 95.0})), sell_after=T0 + 260)
-    assert (row["fate"], row["exit"]) == (rules.SOLD, T0 + 261) and row["gain"] == pytest.approx((95 * OUT - 100 * IN) / 10)
+    assert (row["fate"], row["exit"]) == (stops.SOLD, T0 + 261) and row["gain"] == pytest.approx((95 * OUT - 100 * IN) / 10)
 
 
 # --- the sizing program of the draft finds the same signals and sales -------------------------------------------------
@@ -308,7 +308,7 @@ def test_the_same_signals_and_sales_as_the_sizing_program(name: str, monkeypatch
         assert bars.day[bars.event].tolist() == ends[ends < len(days) - 1].tolist()
         for start, end, risk in zip(played.start[played.stock == column], played.end[played.stock == column], played.risk[played.stock == column], strict=True):
             row = rules.play(made, fund, int(start) - 1, made.prices.close[start - 1] * (1 - risk), ours)
-            if row["fate"] == rules.SOLD and row["entry"] == start:  # the sizing program buys at once and sells the last holdings at an open
+            if row["fate"] == stops.SOLD and row["entry"] == start:  # the sizing program buys at once and sells the last holdings at an open
                 sold += 1
                 assert row["exit"] == end
     assert sold > 20
@@ -342,7 +342,7 @@ def test_a_stock_held_is_not_bought_again() -> None:
     stocks = world({"1": frame(shaped({T0 + 12: 80.0}))})  # sold at the open of T0+13
     signals = [(day, "1", 1.0, True, True, 100.0, 90.0, 0.1) for day in (T0, T0 + 5, T0 + 13)] + [(T0 + 13, "2", 1.0, True, True, 100.0, 90.0, 0.1)]
     table = purchases.bought(rows(*signals).assign(tier=["hot"] * 3 + ["cold"]), stocks, FUND, DAYS, ("hot",))
-    assert table["fate"].tolist() == [rules.SOLD, purchases.SKIPPED, rules.CANCELLED]
+    assert table["fate"].tolist() == [stops.SOLD, purchases.SKIPPED, stops.CANCELLED]
     assert table["month"].tolist() == [201707, 201707, 201708] and table["risk"].iloc[0] == pytest.approx(0.1)
 
 
@@ -364,7 +364,7 @@ def test_look_alikes_are_the_nearest_and_go_their_own_way() -> None:
 
 
 def test_the_last_signal_has_a_year_of_weeks_after_it() -> None:
-    ends = np.flatnonzero(rules.week_ends(DAYS))
+    ends = np.flatnonzero(bars.week_ends(DAYS))
     last = purchases.last_signal(DAYS)
     assert (ends > last).sum() == 52 and ends[np.searchsorted(ends, last) + 52] + 1 < N
 
@@ -379,8 +379,8 @@ def test_a_whole_invented_market_adds_up() -> None:
     found = purchases.everything(stocks, fund, DAYS, True)
     main, told = found["main"], summary.summarize(found)
     fates = told["P1"]["fates"]
-    assert fates["signals"] == sum(fates[name] for name in (purchases.SKIPPED, *rules.FATES)) > 50
-    assert fates["compared"] + fates["fund_missing"] == sum(fates[name] for name in summary.PRICED)
+    assert fates["signals"] == sum(fates[name] for name in (purchases.SKIPPED, *stops.FATES)) > 50
+    assert fates["compared"] + fates["fund_missing"] == sum(fates[name] for name in stops.PRICED)
     assert "1000" not in set(main["code"]) and found["without_share_count"]["stock_weeks"] > 0 and set(main["tier"]) == {"middle", "hot"}
     assert main["beside"].notna().any() and main["held"].notna().any() and set(told["P5"]) >= {"cold", "middle", "hot"}
     assert told["headline"]["answer"] == summary.UNCLEAR and told["headline"]["reasons"] == [summary.FEW]
@@ -397,7 +397,7 @@ def made_up(mean: float, spread: float, beside: float = 0.0, matched: float = 1.
     year = 2011 + np.arange(size) % 12
     ahead = mean + np.where(year % 2, spread, -spread) + np.array([1.8, -0.6, -0.6, -0.6])[np.arange(size) // 12 % 4]
     return pd.DataFrame({
-        "code": [str(k % 90) for k in range(size)], "year": year, "month": year * 100 + 1, "t0": 0, "entry": 1, "exit": 11, "fate": rules.SOLD,
+        "code": [str(k % 90) for k in range(size)], "year": year, "month": year * 100 + 1, "t0": 0, "entry": 1, "exit": 11, "fate": stops.SOLD,
         "gain": ahead, "ahead": ahead, "points": 15 * ahead, "zero": ahead, "room": 0.15, "risk": 0.14, "tier": "hot", "held": ahead - 0.1,
         "beside": np.where(np.arange(size) < matched * size, beside, np.nan),
     })  # fmt: skip
