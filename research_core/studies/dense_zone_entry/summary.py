@@ -46,7 +46,7 @@ MATCHED = 0.5  # of the compared purchases, how many need look-alikes before "ho
 EDGES = tuple(round(-3 + 0.25 * step, 2) for step in range(53))  # -3 to 10
 HOLDS, FAILS, UNCLEAR = "成立", "不成立", "分不出來"
 WIDE, THIN, SMALL = "範圍太寬", "配不到一半", "估計不到 0.15 元"
-CANDIDATE, NOT_YET = "有候選優勢", "還沒贏 0050"
+CANDIDATE, PLACE_OPEN, NOT_YET = "有候選優勢", "贏 0050，但位置沒有證實", "還沒贏 0050"
 
 Numbers = dict[str, float | None]
 
@@ -59,7 +59,8 @@ def summarize(found: Found) -> dict[str, Any]:
     place, money = _average(pairs, "more"), _average(rows, "ahead")
     cover = len(pairs) / len(rows) if len(rows) else 0.0
     answer, reasons = reading(place, cover)
-    beats = CANDIDATE if (money["mean"] or 0) >= BEATS and (money["low"] or 0) > 0 else NOT_YET
+    won = (money["mean"] or 0) >= BEATS and (money["low"] or 0) > 0
+    beats = (CANDIDATE if answer == HOLDS else PLACE_OPEN) if won else NOT_YET  # a candidate needs both
     own = payoff(rows)
     return {
         "headline": {"answer": answer, "reasons": list(reasons), "beside_0050": beats, "text": headline(answer, reasons, beats, place, money, own)},
@@ -72,7 +73,7 @@ def summarize(found: Found) -> dict[str, Any]:
             "zone": _average(pairs, "ahead")["mean"], "look_alikes": _average(pairs, "beside")["mean"], **_shape(pairs, "more"),
         },
         "P2": {
-            "fates": fates(main), "ahead": money, "median": _median(rows, "ahead"), "per_100_put_in": _average(rows, "points"),
+            "fates": fates(main), "ahead": money, "beats_0050": won, "median": _median(rows, "ahead"), "per_100_put_in": _average(rows, "points"),
             "if_stopped_trading_is_worth_nothing": _average(rows, "zero"), **_shape(rows, "ahead"), "own": own,
         },
         "P3": springs(pairs, cast(pd.DataFrame, found.others.loc[found.others["owner"].isin(list(pairs.index)) & found.others["ahead"].notna()])),

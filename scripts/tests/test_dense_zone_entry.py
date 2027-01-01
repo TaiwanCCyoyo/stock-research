@@ -213,6 +213,7 @@ def test_a_purchase_by_hand() -> None:
     assert row["gain"] == pytest.approx((80 * OUT - 100 * IN) / 10) and row["cost"] == pytest.approx(-2 - row["gain"]) and row["cost"] > 0
     assert row["first"] == purchases.DOWN and row["after"] == pytest.approx(100 * (75 / 89 - 1))  # from the close that broke it
     assert traded({T0 + 8: 90.0})["fate"] == stops.HELD  # on the edge is not below it
+    assert math.isnan(traded({T0 + 8: 89.0, T0 + 13: np.nan, T0 + 14: 75.0})["after"])  # no fourth day in place of the fifth
 
 
 def test_which_came_first() -> None:
@@ -328,6 +329,9 @@ def test_the_headlines_open_with_0050() -> None:
     wide = summary.summarize(made_up(0.2, 0.0, 0.5))["headline"]
     assert wide["reasons"] == [summary.WIDE] and "；位置有沒有用分不出來：範圍太寬，比不在密集區的差 +0.20 元（範圍 −" in wide["text"]
     assert wide["beside_0050"] == summary.NOT_YET
+    for found in (made_up(0.25, 0.23), made_up(0.25, math.nan)):  # beats 0050, while the place does not help or is not paired
+        told = summary.summarize(found)
+        assert told["P2"]["beats_0050"] and told["headline"]["answer"] != summary.HOLDS and told["headline"]["beside_0050"] == summary.PLACE_OPEN
 
 
 # --- the runner -----------------------------------------------------------------------------------------------------------

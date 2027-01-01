@@ -115,8 +115,7 @@ def trade(stock: Stock, fund: Prices, day: int, stop: float) -> dict[str, Any]:
         row["first"] = DOWN if len(fell) else NEITHER
     if len(fell):
         broke = row["entry"] + int(fell[0])
-        later = slice(broke + 1, broke + 1 + AFTER)
-        closes = prices.close[later][prices.valid[later]]
-        if broke + AFTER < len(prices.close) and len(closes) and not prices.jumps[later].any():
-            row["after"] = 100 * (float(closes[-1]) / float(prices.close[broke]) - 1)
+        fifth = broke + AFTER
+        if fifth < len(prices.close) and prices.valid[fifth] and not prices.jumps[broke + 1 : fifth + 1].any():
+            row["after"] = 100 * (float(prices.close[fifth]) / float(prices.close[broke]) - 1)
     return row
