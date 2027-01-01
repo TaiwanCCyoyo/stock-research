@@ -14,11 +14,12 @@
 
 ## 先看這個
 
-這批卡片把每個方法寫成電腦看得懂的定義。**技術細節（共 80 項）都已由代理決定並寫在各卡的「模糊點與代理預設」**：每項有選定的做法、一句理由、以及沒採用的其他選項。
+這批卡片把每個方法寫成電腦看得懂的定義。**技術細節（共 93 項）都已由代理決定並寫在各卡的「模糊點與代理預設」**：每項有選定的做法、一句理由、以及沒採用的其他選項。
 
 **例圖怎麼做**：
 
-- 型態類卡片（老雷構造、W 底、2B、糾結突破、前低）會附「系統認為成立」與「系統認為不成立」的圖。不成立的例子要包含**接近門檻但沒命中**的（只差一條規則沒過），不只是隨機抽出的非命中。
+- 型態類卡片（老雷構造、老雷 W 底、2B、糾結突破、前低）會附「系統認為成立」與「系統認為不成立」的圖。不成立的例子要包含**接近門檻但沒命中**的（只差一條規則沒過），不只是隨機抽出的非命中。
+- 波浪 W 底（WV1–WV5）不看圖，改用程式檢查（mission M10 的例外）。
 - 均線、量、營收、法人、停損、買回類不看圖；參數是代理預設，依總則確認。
 
 下面「預設答案」列出 5 個最可能和你的理解不同的地方，是代理預設；owner 可以在 WP1 第二階段前改。
@@ -27,26 +28,28 @@
 
 ## 卡片清單
 
-| 卡片                                              | 檔案                                                             | mission 對應                         | 要不要看例圖   | 模糊點數 |
-| ------------------------------------------------- | ---------------------------------------------------------------- | ------------------------------------ | -------------- | -------- |
-| LS 老雷頂部／底部構造                             | [lei-structure.md](lei-structure.md)                             | M3 LS；S09、K3、W 底、2B 的基礎      | 要             | 5        |
-| LW 老雷 W 底                                      | [lei-w-bottom.md](lei-w-bottom.md)                               | M3 LW                                | 要             | 5        |
-| 2B 老雷 2B 頂與底（含嚴格／寬鬆、根數、乖離變體） | [lei-2b.md](lei-2b.md)                                           | M3 老雷底部 2B 18 列＋乖離變體 18 列 | 要             | 8        |
-| MA1 多頭排列                                      | [ma1-bull-alignment.md](ma1-bull-alignment.md)                   | M3 MA1                               | 不用           | 2        |
-| MA2 站上月線                                      | [ma2-above-monthly.md](ma2-above-monthly.md)                     | M3 MA2                               | 不用           | 2        |
-| MA3 雷公雙均線                                    | [ma3-leigong-dual.md](ma3-leigong-dual.md)                       | M3 MA3                               | 不用           | 3        |
-| SQ-W 糾結突破・老王版                             | [squeeze-laowang.md](squeeze-laowang.md)                         | M3 糾結族                            | 要             | 6        |
-| SQ-L 糾結突破・雷公版                             | [squeeze-leigong.md](squeeze-leigong.md)                         | M3 糾結族                            | 要             | 6        |
-| SQ-F 糾結突破・民間版                             | [squeeze-folk.md](squeeze-folk.md)                               | M3 糾結族                            | 要             | 5        |
-| KD 高檔鈍化                                       | [kd-high-passivation.md](kd-high-passivation.md)                 | M3 KD                                | 不用（可要求） | 4        |
-| REV 月營收創 36 個月新高（2026-12-18 拿掉）       | [monthly-revenue-36m-high.md](monthly-revenue-36m-high.md)       | M3 月營收                            | 不用           | 5        |
-| INST 法人連買                                     | [institutional-buy-streak.md](institutional-buy-streak.md)       | M3 法人連買                          | 不用           | 5        |
-| S06 季線連 3 日                                   | [stop-s06-ma60-3days.md](stop-s06-ma60-3days.md)                 | M5 S06                               | 不用           | 3        |
-| S07a／S07b 老王分批                               | [stop-s07-laowang-staged.md](stop-s07-laowang-staged.md)         | M5 S07a、S07b                        | 不用           | 5        |
-| S08 雷公 20 日線拐頭                              | [stop-s08-ma20-turn.md](stop-s08-ma20-turn.md)                   | M5 S08                               | 不用           | 3        |
-| S09／S13 參考前低                                 | [stop-s09-s13-reference-lows.md](stop-s09-s13-reference-lows.md) | M5 S09、S13                          | 前低要         | 5        |
-| K1 帶量站回月線                                   | [buyback-k1-volume-reclaim.md](buyback-k1-volume-reclaim.md)     | M6 K1                                | 不用           | 3        |
-| K2／K3 站回前高、頂部構造作廢                     | [buyback-k2-k3.md](buyback-k2-k3.md)                             | M6 K2、K3                            | K3 要          | 5        |
+| 卡片                                              | 檔案                                                             | mission 對應                         | 要不要看例圖     | 模糊點數 |
+| ------------------------------------------------- | ---------------------------------------------------------------- | ------------------------------------ | ---------------- | -------- |
+| LS 老雷頂部／底部構造                             | [lei-structure.md](lei-structure.md)                             | M3 LS；S09、K3、W 底、2B 的基礎      | 要               | 5        |
+| LW 老雷 W 底                                      | [lei-w-bottom.md](lei-w-bottom.md)                               | M3 LW                                | 要               | 5        |
+| 2B 老雷 2B 頂與底（含嚴格／寬鬆、根數、乖離變體） | [lei-2b.md](lei-2b.md)                                           | M3 老雷底部 2B 18 列＋乖離變體 18 列 | 要               | 8        |
+| MA1 多頭排列                                      | [ma1-bull-alignment.md](ma1-bull-alignment.md)                   | M3 MA1                               | 不用             | 2        |
+| MA2 站上月線                                      | [ma2-above-monthly.md](ma2-above-monthly.md)                     | M3 MA2                               | 不用             | 2        |
+| MA3 雷公雙均線                                    | [ma3-leigong-dual.md](ma3-leigong-dual.md)                       | M3 MA3                               | 不用             | 3        |
+| SQ-W 糾結突破・老王版                             | [squeeze-laowang.md](squeeze-laowang.md)                         | M3 糾結族                            | 要               | 6        |
+| SQ-L 糾結突破・雷公版                             | [squeeze-leigong.md](squeeze-leigong.md)                         | M3 糾結族                            | 要               | 6        |
+| SQ-F 糾結突破・民間版                             | [squeeze-folk.md](squeeze-folk.md)                               | M3 糾結族                            | 要               | 5        |
+| KD 高檔鈍化                                       | [kd-high-passivation.md](kd-high-passivation.md)                 | M3 KD                                | 不用（可要求）   | 4        |
+| REV 月營收創 36 個月新高（2026-12-18 拿掉）       | [monthly-revenue-36m-high.md](monthly-revenue-36m-high.md)       | M3 月營收                            | 不用             | 5        |
+| INST 法人連買                                     | [institutional-buy-streak.md](institutional-buy-streak.md)       | M3 法人連買                          | 不用             | 5        |
+| VA／S14／T6 壓力支撐（分價量）                    | [volume-by-price.md](volume-by-price.md)                         | M3 VA；M5 S14；M6b T6                | 不用             | 7        |
+| WV1–WV5 波浪 W 底                                 | [wave-w.md](wave-w.md)                                           | M3 WV1–WV5                           | 不用，改程式檢查 | 6        |
+| S06 季線連 3 日                                   | [stop-s06-ma60-3days.md](stop-s06-ma60-3days.md)                 | M5 S06                               | 不用             | 3        |
+| S07a／S07b 老王分批                               | [stop-s07-laowang-staged.md](stop-s07-laowang-staged.md)         | M5 S07a、S07b                        | 不用             | 5        |
+| S08 雷公 20 日線拐頭                              | [stop-s08-ma20-turn.md](stop-s08-ma20-turn.md)                   | M5 S08                               | 不用             | 3        |
+| S09／S13 參考前低                                 | [stop-s09-s13-reference-lows.md](stop-s09-s13-reference-lows.md) | M5 S09、S13                          | 前低要           | 5        |
+| K1 帶量站回月線                                   | [buyback-k1-volume-reclaim.md](buyback-k1-volume-reclaim.md)     | M6 K1                                | 不用             | 3        |
+| K2／K3 站回前高、頂部構造作廢                     | [buyback-k2-k3.md](buyback-k2-k3.md)                             | M6 K2、K3                            | K3 要            | 5        |
 
 老雷部分目前的公式頁：[v0.2](lei-landmarks-v0.2.md)（路標、W 底、舊 2B）與 [v0.3](lei-source-v0.3.md)（共用波段、M 頂、最接近原片的 2B）。M 頂與 v0.3 的 2B 是量測，沒有加進 mission 的進場列，不占名額。
 
@@ -58,8 +61,8 @@
 
 | 類別         | 現有               | 上限 |
 | ------------ | ------------------ | ---- |
-| 進場列（M3） | 59（Q6 併入則 63） | 64   |
-| 停損（M5）   | 14                 | 15   |
+| 進場列（M3） | 66（Q6 併入則 70） | 70   |
+| 停損（M5）   | 15（已滿）         | 15   |
 | 買回（M6）   | 3                  | 4    |
 
 目前所有卡都只做代理預設版，沒有並列變體；owner 若想比較某個未採用選項，再指定。
@@ -82,6 +85,7 @@
 | KD 高檔鈍化        | K 值連續 3 天高於 80                                                                                                         | K 值 82、85、88 → 第 3 天成立                                                                                                                                |
 | 月營收新高         | （已拿掉）某月營收是近 36 個月最高，公告隔天才算成立                                                                         | 3 月營收 12.4 億，高過前 35 個月；4 月 8 日公告，4 月 9 日成立                                                                                               |
 | 法人連買           | 三大法人合計連續 5 天買超                                                                                                    | 連 5 天買超，第 5 天收盤後成立                                                                                                                               |
+| 壓力已過（VA）     | 過去半年成交最多的那個價格區間，今天收盤已經站在它上面。只看壓力支撐，不算型態                                               | 半年內最多人在 50–52 元買賣，今天收 55 → 成立；收 51（還在區內）不成立                                                                                       |
 
 ## 預設答案（代理預設，owner 可在 WP1 第二階段前改）
 
