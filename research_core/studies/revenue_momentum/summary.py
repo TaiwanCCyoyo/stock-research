@@ -44,6 +44,7 @@ PIECES = 23
 PUBLISHED = pd.Timestamp("2025-02-23")
 YES, NO, CANNOT_TELL = "worth_confirming", "short_of_useful", "cannot_tell"
 SENSITIVE = "這個答案對營收哪天公布很敏感，還不算驗證過。"
+AT_THE_CLOSE = "這個答案也對收盤買不買得到很敏感：收在漲跌停就不成交的話，答案會不同。"
 
 
 # --- one comparison ---------------------------------------------------------------------------------------------------
@@ -104,11 +105,13 @@ def summarize(
     no_revenue, without = told([rules.strongest(stocks, k, None) for k in months])
     everything, liquid = told([rules.all_liquid(stocks, k) for k in months], replace(base, stop=None))
     _, late = told(revenue.lists(stocks, known, when, late=1))
-    answer, other = reading(first["ahead"]), reading(late["ahead"])
+    _, strict = told(main, replace(base, at_limit=True))
+    answer, other, closed = (reading(one["ahead"]) for one in (first, late, strict))
+    warnings = (SENSITIVE if other != answer else "") + (AT_THE_CLOSE if closed != answer else "")
     fund_told = {"yearly": portfolio.yearly(bench_value, held), "deepest": portfolio.deepest(bench_value)}
     bought = days[when.trade[:-1]]
     summary = {
-        "headline": {"answer": answer, "size": size(first["ahead"]), "text": headline(answer, first, fund_told) + (SENSITIVE if other != answer else "")},
+        "headline": {"answer": answer, "size": size(first["ahead"]), "text": headline(answer, first, fund_told) + warnings},
         "P1": {
             **first, "fund": fund_told, "tally": own.tally,
             "hidden_changes": [{"code": code, "day": str(days[day])[:10]} for code, day in own.hidden],
@@ -125,7 +128,7 @@ def summarize(
             "source_costs": told(main, replace(base, slippage=0.0))[1],
             "slippage_0.3%": told(main, replace(base, slippage=0.003))[1],
             "everything_trades": told(main, replace(base, fill=True))[1],
-            "no_trade_at_the_limit": told(main, replace(base, at_limit=True))[1],
+            "no_trade_at_the_limit": {**strict, "answer": closed, "same_answer": closed == answer},
             **_spans(gaps, bought),
         },
         "P4": {**late, "answer": other, "same_answer": other == answer},

@@ -136,7 +136,7 @@ def _may(market: Market, here: Any, first: int, stop: int, how: Rules, side: str
 
 
 def _spread(held: Floats, want: Bools, may_buy: Bools, may_sell: Bools, cash: float, buy_rate: float, sell_rate: float) -> Floats:
-    """Equal money in every wanted name, as much as the cash and the sales pay for; no more than one share of everything."""
+    """Equal money in every wanted name, as much as the cash and the sales pay for. The share of a name that cannot be bought stays in cash."""
 
     def aims(each: float) -> Floats:
         goal = np.where(want, each, 0.0)
@@ -145,7 +145,8 @@ def _spread(held: Floats, want: Bools, may_buy: Bools, may_sell: Bools, cash: fl
     def fits(each: float) -> bool:
         aim = aims(each)
         left = cash + float(np.maximum(held - aim, 0.0).sum()) * sell_rate - float(np.maximum(aim - held, 0.0).sum()) * buy_rate
-        return left >= 0 and left + float(aim.sum()) >= each * int(want.sum())
+        unfilled = float(np.maximum(each - aim[want], 0.0).sum())
+        return left >= unfilled * buy_rate
 
     low, high = 0.0, cash + float(held.sum())
     for _ in range(60):

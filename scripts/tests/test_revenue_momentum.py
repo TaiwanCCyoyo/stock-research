@@ -230,6 +230,14 @@ def test_what_cannot_trade_waits() -> None:
     assert everything.tally["could_not_sell"] == 0 and everything.value[7] > stuck.value[7]
 
 
+def test_one_that_cannot_be_sold_and_one_that_cannot_be_bought() -> None:
+    level, shape = np.full((3, 16), 100.0), (3, 16)
+    grids = small(level, tradable=off(shape, (0, 5), (2, 5), value=False))
+    may = grids.tradable[:, 5]
+    found = portfolio._spread(np.array([0.5, 0, 0]), np.array([False, True, True]), may, may, 0.5, IN, OUT)
+    assert np.allclose(found, [0.5, 0.25 / IN, 0.0], atol=1e-12)  # a quarter is bought, a quarter waits for the third; the stuck half pays for nothing
+
+
 def test_at_the_limit_only_the_strict_reading_waits() -> None:
     level, shape = np.full((2, 16), 100.0), (2, 16)
     locked = small(level, limit_up=off(shape, (0, 0)), limit_down=off(shape, (1, 5)))
@@ -279,8 +287,8 @@ def slow(level: Any, tradable: Any, trade: Any, lists: Any) -> list[float]:
             each = (cash + sum(held.values())) / max(len(names), 1)
             while free:
                 need = sum((each - held.get(one, 0.0)) * (IN if each > held.get(one, 0.0) else OUT) for one in free)
-                whole = cash - need + sum(each if one in free else held[one] for one in {*free, *held})
-                if need <= cash and each * len(names) <= whole:
+                kept = sum(max(each - held.get(one, 0.0), 0.0) * IN for one in names if one not in free)  # the share of what cannot be bought
+                if need + kept <= cash:
                     break
                 each *= 1 - 1e-5
             for one in free:
@@ -607,6 +615,14 @@ def test_late_revenue_that_changes_the_answer_is_said(tmp_path: Path) -> None:
     known = loaded(tmp_path, [row for stock in stocks for row in figures(stock.code, half)], codes=tuple(stock.code for stock in stocks))[0]
     told = summary.summarize(stocks, known, WHEN, fund, DAYS)[0]
     assert told["headline"]["text"].endswith(summary.SENSITIVE) == (not told["P4"]["same_answer"])
+
+
+def test_an_answer_that_hangs_on_closes_at_the_limit_is_said(tmp_path: Path) -> None:
+    stocks = [stock._replace(limit_up=np.ones(len(DAYS), dtype=np.bool_)) for stock in strong(3)]  # a strict buyer never gets any
+    known = loaded(tmp_path, [row for stock in stocks for row in figures(stock.code, growing())], codes=tuple(stock.code for stock in stocks))[0]
+    told = summary.summarize(stocks, known, WHEN, market.prices(table(rising(0.0001))), DAYS)[0]
+    assert told["headline"]["answer"] == summary.YES and told["P3"]["no_trade_at_the_limit"]["answer"] == summary.NO
+    assert told["headline"]["text"].endswith(f"還不能照著買。{summary.AT_THE_CLOSE}")
 
 
 def test_the_registration_names_files_that_exist() -> None:
