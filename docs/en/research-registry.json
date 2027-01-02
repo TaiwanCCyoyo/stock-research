@@ -511,6 +511,26 @@
                 "cutoff": "2026-10-12"
             },
             "note": "Exploratory, no test: the saved purchases of all 78,878 first days of a bull alignment (20261221-ma-bull-terrain, outcomes.parquet), split by whether the three institutions had been buying for the 60 sessions before (at least 36 days and 5% of the shares traded). Main number: that group's average net return after slippage minus 0050, with a 99% range that takes the signal year as the only independent piece; worth confirming needs 1 point or more, a range above zero and better than the other alignments of the same month and size; below 1 point throughout is short of useful; anything else cannot be told. Already seen: all prices of the window, the average against 0050 of all alignments, of the six support groups and of the squeezed ones. Not seen in this repository: what the purchases made split by institutional buying. Dates after 2026-10-12 are not read."
+        },
+        {
+            "id": "20270102-revenue-momentum-exposure-revenue-momentum-20270103",
+            "kind": "exposure",
+            "scope": "taiwan-price-strategy",
+            "state": "viewed",
+            "window": {
+                "start": "2013-01-01",
+                "end": "2026-10-12"
+            },
+            "recorded_on": "2027-01-03",
+            "source": "tasks/20270102-revenue-momentum/direction-draft.md",
+            "run": {
+                "task": "20270102-revenue-momentum",
+                "definition": "revenue-momentum.v1",
+                "run_id": "revenue-momentum-20270103",
+                "generation": "2026-12-31-20270101T123042Z",
+                "cutoff": "2026-10-12"
+            },
+            "note": "Exploratory, no test: FinLab's revenue momentum, 40 stocks a month (#290), after costs, months bought 2015-02 to 2026-08. Main number: the average of (portfolio month minus 0050 month) times 12, its 95% range with each six months as one piece. Worth confirming: 5 points or more and a range above zero; short of useful: the whole range below 5; anything else cannot be told. Beside it, as an order of size only, the source's own lead of about 13. Already seen: all prices of the window and the source's published results. Not seen in this repository: any return split by revenue. Revenue is the latest version, known from the legal deadline on; the counts of `count` came first and crossed no stop line."
         }
     ]
 }
