@@ -73,7 +73,7 @@ def play(market: Market, trade: Ints, lists: Sequence[Sequence[int]], how: Rules
     """`trade`: one more day than `lists`; the last one ends the last month and trades nothing."""
     buy_rate, sell_rate = (1 + how.slippage) * (1 + FEE), (1 - how.slippage) * (1 - FEE - TAX)
     size, start = len(market.codes), int(trade[0])
-    worth, stopped = np.zeros(size), np.zeros(size, dtype=np.bool_)
+    worth, stopped, owed = np.zeros(size), np.zeros(size, dtype=np.bool_), np.zeros(size, dtype=np.bool_)  # `owed`: a sale that has not traded yet
     cash, out = 1.0, Played(np.ones(int(trade[-1]) - start + 1), np.zeros(len(lists)))
     for k, names in enumerate(lists):
         now, end = int(trade[k]), int(trade[k + 1])
@@ -85,6 +85,7 @@ def play(market: Market, trade: Ints, lists: Sequence[Sequence[int]], how: Rules
         gone = market.last[here] < now
         may_buy, may_sell = (_may(market, here, now, now + 1, how, side)[:, 0] for side in ("buy", "sell"))
         may_buy, may_sell = may_buy & ~gone, may_sell | gone  # a stock that never trades again is sold at its last price
+        wanted[here] &= ~owed[here] | may_sell  # still locked: the old sale stays, a new list does not call it back
         held, want = worth[here], wanted[here]
         aim = _spread(held, want, may_buy, may_sell, cash, buy_rate, sell_rate)
         up, down = np.maximum(aim - held, 0.0), np.maximum(held - aim, 0.0)
@@ -98,7 +99,7 @@ def play(market: Market, trade: Ints, lists: Sequence[Sequence[int]], how: Rules
         out.tally["could_not_buy"] += int((new & ~may_buy).sum())
         out.tally["could_not_sell"] += int((~want & ~may_sell).sum())
         out.tally["no_longer_traded"] += int((gone & (held > 0)).sum())
-        worth[here], stopped[:] = aim, False
+        worth[here], stopped[:], owed[:] = aim, False, False
 
         here = here[aim > 0]
         path = market.level[here, now : end + 1] / market.level[here, now][:, None]
@@ -112,8 +113,11 @@ def play(market: Market, trade: Ints, lists: Sequence[Sequence[int]], how: Rules
                 if len(fell):
                     due, stopped[place] = int(fell[0]) + 2, True
                     out.tally["stopped"] += 1
-            if due is None or not may[row, due:].any():
-                continue  # kept, or still to be sold at the next change
+            if due is None:
+                continue
+            if not may[row, due:].any():
+                owed[place] = True
+                continue
             day = due + int(may[row, due:].argmax())
             money = worth[place] * path[row, day]
             banked[day:] += money * sell_rate

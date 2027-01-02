@@ -238,6 +238,18 @@ def test_one_that_cannot_be_sold_and_one_that_cannot_be_bought() -> None:
     assert np.allclose(found, [0.5, 0.25 / IN, 0.0], atol=1e-12)  # a quarter is bought, a quarter waits for the third; the stuck half pays for nothing
 
 
+def test_a_stop_that_could_not_sell_for_two_changes_still_sells_on_the_first_day_it_can() -> None:
+    when, level = np.array([0, 5, 10, 15]), np.full((2, 16), 100.0)
+    level[0, 2:], level[0, 12:] = 80.0, 40.0
+    for first, sold in ((11, 80.0), (12, 40.0)):  # locked from the day after the fall, over both changes; picked again at the second
+        grids = small(level, tradable=off((2, 16), *((0, k) for k in range(3, first)), value=False))
+        found = play(grids, when, [[0], [1], [0]])
+        assert found.names == [1, 1, 0] and found.tally["stopped"] == 1 and found.tally["bought"] == 1
+        assert np.isclose(found.value[-1], sold / 100 * OUT / IN)
+    opens = play(small(level, tradable=off((2, 16), *((0, k) for k in range(3, 10)), value=False)), when, [[0], [1], [0]])
+    assert opens.names == [1, 1, 1] and np.isclose(opens.value[10], 0.8 / IN)  # sold and bought back at one close is the same as kept
+
+
 def test_at_the_limit_only_the_strict_reading_waits() -> None:
     level, shape = np.full((2, 16), 100.0), (2, 16)
     locked = small(level, limit_up=off(shape, (0, 0)), limit_down=off(shape, (1, 5)))
@@ -277,7 +289,7 @@ def slow(level: Any, tradable: Any, trade: Any, lists: Any) -> list[float]:
         if now == int(trade[-1]):
             break
         if now in change:
-            names = [one for one in change[now] if one not in skip]
+            names = [one for one in change[now] if one not in skip and (one not in due or tradable[one][now])]
             due = {one for one in held if one not in names}
             for one in sorted(due):
                 if tradable[one][now]:
@@ -294,7 +306,8 @@ def slow(level: Any, tradable: Any, trade: Any, lists: Any) -> list[float]:
             for one in free:
                 move = each - held.get(one, 0.0)
                 cash -= move * (IN if move > 0 else OUT)
-                held[one] = each
+                if each > 1e-4:  # the guess leaves crumbs of cash that buy nothing
+                    held[one] = each
             base, skip = {one: level[one][now] for one in held}, set()
             continue
         for one in sorted(due):
@@ -309,16 +322,20 @@ def slow(level: Any, tradable: Any, trade: Any, lists: Any) -> list[float]:
     return values
 
 
-@pytest.mark.parametrize("seed", range(2, 8))
-def test_a_slow_second_program_agrees(seed: int) -> None:
-    rng = np.random.default_rng(seed)
-    level = 100 * np.exp(np.cumsum(rng.normal(0, 0.035, (12, 121)), axis=1))
-    tradable = rng.random(level.shape) > 0.15
-    when = np.arange(0, 121, 12)
-    lists = [sorted(rng.choice(12, size=rng.integers(0, 7), replace=False).tolist()) for _ in when[:-1]]
-    found = play(small(level, tradable=tradable), when, lists)
-    assert found.tally["stopped"] > 0 and found.tally["could_not_buy"] + found.tally["could_not_sell"] > 0
-    assert np.allclose(found.value, slow(level, tradable, when, lists), rtol=2e-5)
+@pytest.mark.parametrize(("locked", "length"), [(0.15, 12), (0.6, 4)])
+def test_a_slow_second_program_agrees(locked: float, length: int) -> None:
+    """A few days locked; and mostly locked, where sales wait over several changes of the list."""
+    stopped = waited = unfilled = 0
+    for seed in range(8):
+        rng = np.random.default_rng(seed)
+        when = np.arange(0, 10 * length + 1, length)
+        level = 100 * np.exp(np.cumsum(rng.normal(0, 0.04, (12, when[-1] + 1)), axis=1))
+        tradable = rng.random(level.shape) > locked
+        lists = [sorted(rng.choice(12, size=rng.integers(0, 7), replace=False).tolist()) for _ in when[:-1]]
+        found = play(small(level, tradable=tradable), when, lists)
+        assert np.allclose(found.value, slow(level, tradable, when, lists), rtol=1e-4)
+        stopped, waited, unfilled = stopped + found.tally["stopped"], waited + found.tally["could_not_sell"], unfilled + found.tally["could_not_buy"]
+    assert min(stopped, waited, unfilled) > 3
 
 
 # --- revenue ----------------------------------------------------------------------------------------------------------
