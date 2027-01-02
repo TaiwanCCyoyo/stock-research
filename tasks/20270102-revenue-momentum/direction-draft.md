@@ -1,11 +1,11 @@
 ---
 schema: direction-draft.v1
 task_id: 20270102-revenue-momentum
-stage: discussing # discussing | agreed
+stage: agreed # discussing | agreed
 owner_purpose: "我的目的就是想要看看網路上的各種方法，自己回測，找找哪寫可能可以幫助賺錢"
 owner_purpose_source: "對話 2027-01-02：擁有者原話（「哪寫」照原文）。同一則還說，每週要檢討結論和網路不同，「是他們倖存者偏差，還是我們自己做不好」"
-owner_purpose_confirmed: null
-fake_headline_approved: null
+owner_purpose_confirmed: "https://github.com/TaiwanCCyoyo/stock-research/pull/290#issuecomment-8309686047" # 原話在對話；研究取捨依擁有者的分工由 Coda 與 Jean 決定，Jean 在此同意方向，不是擁有者新的確認
+fake_headline_approved: "https://github.com/TaiwanCCyoyo/stock-research/pull/290#issuecomment-8309686047" # Jean 依同一分工複審同意；擁有者沒有逐字勾選
 title: "營收在成長、股價也強的 40 檔，每月換一次，扣成本後有沒有贏 0050？"
 outcome_multiples: { primary: [], secondary: [] } # 主要數字是一年差幾個百分點，沒有倍數目標
 condition_thresholds: []
@@ -183,12 +183,12 @@ CMoney 說贏一倍、FinLab 說打平，不一定有人算錯：**0050 從它�
 
 ## ⑧ 要決定的選擇
 
-C1 到 C3 Jean 在[初審](https://github.com/TaiwanCCyoyo/stock-research/pull/290#issuecomment-8309624518)同意；C4 有條件同意，條件已寫進 ⑥ 和 ②，等複審。
+C1 到 C3 Jean 在[初審](https://github.com/TaiwanCCyoyo/stock-research/pull/290#issuecomment-8309624518)同意，C4 有條件同意；條件寫進 ⑥ 和 ② 以後，四項都在[複審](https://github.com/TaiwanCCyoyo/stock-research/pull/290#issuecomment-8309686047)同意。
 
-- C1 把題目從「創歷史新高」換成「營收動能 40 檔」 —— 不換，最可能的答案是花一輪力氣重算出別人已經有的「打平」，而且資料看不出歷史新高。
-- C2 成交量照原文的 500 張，不改成我們以前的日成交額 3 千萬元 —— 改了，輸的時候就分不出是方法不行，還是我們改壞了。
-- C3 有用的線用一年 5 個百分點 —— 它一年換十趟、跌得也不淺，贏太少不值得做。用 3 點，這段歷史根本看不出來。
-- C4 用截止日代替公告日，先數更正會換掉名單裡的幾檔，再用 P4 看答案怕不怕日期 —— 數出來超過線就停，不算報酬；P4 讓答案改變，就只能說「還不算驗證過」。
+- C1 決定：把題目從「創歷史新高」換成「營收動能 40 檔」 —— 不換，最可能的答案是花一輪力氣重算出別人已經有的「打平」，而且資料看不出歷史新高。
+- C2 決定：成交量照原文的 500 張，不改成我們以前的日成交額 3 千萬元 —— 改了，輸的時候就分不出是方法不行，還是我們改壞了。
+- C3 決定：有用的線用一年 5 個百分點 —— 它一年換十趟、跌得也不淺，贏太少不值得做。用 3 點，這段歷史根本看不出來。
+- C4 決定：用截止日代替公告日，先數更正會換掉名單裡的幾檔，再用 P4 看答案怕不怕日期 —— 數出來超過線就停，不算報酬；P4 讓答案改變，就只能說「還不算驗證過」。
 
 ## ⑨ 規模上限
 
