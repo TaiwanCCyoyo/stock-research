@@ -1,0 +1,57 @@
+{
+    "schema": "study-card.v2",
+    "task_id": "20270102-revenue-momentum",
+    "kind": "study",
+    "question": "營收在成長、股價也強的 40 檔，每月換一次，扣成本後有沒有贏 0050？",
+    "answer": "分不出來。平均一年比 0050 多 8.0 個百分點，但範圍是少 3.6 到多 19.5。拿掉 2020 年只多 4.7，最近三年都輸。挑股本身像是有加分，可是同一批能買的股票本來就輸 0050。",
+    "verdict": "mixed",
+    "data_period": {
+        "from": "2013-01-01",
+        "to": "2026-10-12"
+    },
+    "key_numbers": [
+        {
+            "label": "平均一年比 0050 多（百分點）",
+            "value": 7.98,
+            "unit": "percent",
+            "highlight": true,
+            "source_excerpt": "平均一年和 0050 差 +7.98 個百分點（範圍 −3.57 到 +19.53）"
+        },
+        {
+            "label": "年化報酬（0050 是 20.66%）",
+            "value": 28.5,
+            "unit": "percent",
+            "highlight": false,
+            "source_excerpt": "年化 +28.50%，0050 是 +20.66%"
+        },
+        {
+            "label": "拿掉 2020 年，一年多（百分點）",
+            "value": 4.7,
+            "unit": "percent",
+            "highlight": false,
+            "source_excerpt": "一年只多 4.7 個百分點"
+        },
+        {
+            "label": "算了幾個月",
+            "value": 139,
+            "unit": "count",
+            "highlight": false,
+            "source_excerpt": "共 139 個月"
+        }
+    ],
+    "limitation": "歷史早就看過，而且就是原作者挑規則用的那段；營收是最新版，公告日用截止日代替；股價和營收都幾乎沒有下市公司，結果多半偏好看；收在漲停的還是當成買得到；不能照著交易。",
+    "report": {
+        "web_report": "web-report/index.html",
+        "markdown": "report.md"
+    },
+    "account_run": null,
+    "delivery_state": "research_complete",
+    "scratch_run": null,
+    "provenance": {
+        "answer_source": "平均一年多 8.0 個百分點，範圍從輸 3.6 到贏 19.5，包含 0。",
+        "report_sha256": null,
+        "publication": null,
+        "shared_data": ["adjusted-daily-v1"],
+        "legacy_history_id": null
+    }
+}
