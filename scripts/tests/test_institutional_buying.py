@@ -529,7 +529,7 @@ def runner(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, made: Path) -> Any:
     monkeypatch.setattr(alignments, "ALIGNMENTS", len(table))
     monkeypatch.setattr(module, "producer_data_root", lambda: made)
     monkeypatch.setattr(market, "codes", lambda: (*LISTED, *COUNTER))
-    monkeypatch.setattr(flows, "read_only", partial(flows.read_only, idle=lambda: None))
+    monkeypatch.setattr(module, "assert_institutional_idle", lambda: None)
     monkeypatch.setattr("research_core.run_receipt.assert_producer_idle", lambda *_, **__: None)
     monkeypatch.setenv("STOCK_PRODUCER_DATA_ROOT", str(made))
     monkeypatch.setattr(module.steps, "merged_commits", partial(steps.merged_commits, fetch=False))
@@ -585,5 +585,5 @@ def test_another_file_or_a_missing_table_stops(runner: Any, tmp_path: Path, monk
     with pytest.raises(steps.StudyStop, match="institutional.sqlite"):
         runner.run_check(outcomes)
     outcomes.write_bytes(outcomes.read_bytes() + b" ")
-    with pytest.raises(steps.StudyStop, match="is not the published"):
+    with pytest.raises(ValueError, match="is not the published"):
         runner.run_check(outcomes)

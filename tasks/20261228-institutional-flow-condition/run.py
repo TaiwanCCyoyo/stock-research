@@ -31,6 +31,7 @@ import pandas as pd
 
 from research_core import study_steps_v1 as steps
 from research_core.evidence import read_json, validate_registry
+from research_core.institutional_flow_v1 import assert_institutional_idle
 from research_core.kit import alignments, market
 from research_core.producer_data import producer_data_root
 from research_core.run_receipt import REPO_ROOT, InputSpec, code_identity, fingerprint_inputs, write_run_receipt
@@ -78,7 +79,7 @@ def _read(folder: Path, unavailable: Sequence[str]) -> tuple[flows.Flows, flows.
         found = flows.read_flows(institutional, official, actions, market.codes(), market.calendar())
         return found, reports, _verified(folder, unavailable, institutional, found, reports)
 
-    return flows.read_only(_paths(), everything)
+    return flows.read_only(_paths(), everything, idle=assert_institutional_idle)
 
 
 # --- modes ----------------------------------------------------------------------------------------------------------------
@@ -92,7 +93,7 @@ def run_check(outcomes: Path) -> dict[str, Any]:
         reports = flows.read_reports(institutional, market.calendar())
         return reports, months.total_is(institutional, reports)
 
-    reports, total = flows.read_only(_paths()[:1], reports_of)
+    reports, total = flows.read_only(_paths()[:1], reports_of, idle=assert_institutional_idle)
     spans = {}
     for name in flows.MARKETS:
         for k, version in enumerate(flows.VERSIONS[name]):

@@ -18,7 +18,6 @@ import numpy as np
 import pandas as pd
 from numpy.typing import NDArray
 
-from research_core.institutional_flow_v1 import assert_institutional_idle
 from research_core.kit import market
 from research_core.kit.market import Bools, Floats
 from research_core.live_producer import ProducerChangedError, readonly_sqlite, stat_identity
@@ -199,7 +198,7 @@ def _numbers(part: pd.DataFrame, column: str) -> Floats:
     return np.asarray(part[column].astype("float64"), dtype=np.float64)
 
 
-def read_only(paths: Sequence[Path], read: Callable[..., Any], *, idle: Callable[[], None] = assert_institutional_idle) -> Any:
+def read_only(paths: Sequence[Path], read: Callable[..., Any], *, idle: Callable[[], None]) -> Any:
     """`read(*connections)` on the producer's files, refused while a writer may run and when one of them changed meanwhile."""
     idle()
     files = [path.with_name(path.name + end) for path in paths for end in ("", "-wal")]

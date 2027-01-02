@@ -14,7 +14,6 @@ import pandas as pd
 
 from research_core.kit import alignments, compare
 from research_core.kit.alignments import EDGES, compared, describe, fates, histograms, plain, signed, spread, still_losing, support
-from research_core.kit.alignments import require_published as require_published  # the runner and the tests read it here
 from research_core.study_steps_v1 import Study, StudyStop
 
 STUDY = Study(
@@ -51,7 +50,18 @@ def purchases(saved: pd.DataFrame) -> pd.DataFrame:
     """`kit.alignments.purchases` with `picked`, the group of each row by W1."""
     if strange := sorted(set(saved["w1"]) - set(GROUPS)):
         raise StudyStop(f"the saved table has values this study does not know: {strange}")
-    return alignments.purchases(saved).assign(picked=[GROUPS[int(flag)] for flag in saved["w1"]])
+    try:
+        return alignments.purchases(saved).assign(picked=[GROUPS[int(flag)] for flag in saved["w1"]])
+    except ValueError as error:
+        raise StudyStop(str(error)) from error
+
+
+def require_published(table: pd.DataFrame, published: Mapping[str, Mapping[str, Any]]) -> None:
+    """`kit.alignments.require_published`, as a stop of this study."""
+    try:
+        alignments.require_published(table, published)
+    except ValueError as error:
+        raise StudyStop(str(error)) from error
 
 
 def summarize(table: pd.DataFrame) -> dict[str, Any]:

@@ -20,7 +20,6 @@ from numpy.typing import NDArray
 
 from research_core.kit import compare
 from research_core.kit.trades import FUND_TAX, SLIPPAGE, growth
-from research_core.study_steps_v1 import StudyStop
 
 SHA256 = "883c625e85b6a9ac3555cac9cf37fd7d35baf52fb23e84d9d4da1ac1d7fe7252"  # pragma: allowlist secret (tasks/20261221-ma-bull-terrain/wp2.md)
 PUBLISHED = "tasks/20261221-ma-bull-terrain/wp2/full/summary.json"
@@ -38,10 +37,10 @@ def read(outcomes: Path, columns: Sequence[str] = COLUMNS) -> pd.DataFrame:
     """The saved rows, from exactly the bytes whose SHA-256 was published."""
     content = outcomes.read_bytes()
     if (found := hashlib.sha256(content).hexdigest()) != SHA256:
-        raise StudyStop(f"{outcomes}: SHA-256 {found} is not the published {SHA256}; stop and report, do not make the purchases again")
+        raise ValueError(f"{outcomes}: SHA-256 {found} is not the published {SHA256}; stop and report, do not make the purchases again")
     saved = pd.read_parquet(io.BytesIO(content), columns=list(columns))
     if len(saved) != ALIGNMENTS:
-        raise StudyStop(f"the saved table has {len(saved)} alignments, the report published {ALIGNMENTS}")
+        raise ValueError(f"the saved table has {len(saved)} alignments, the report published {ALIGNMENTS}")
     return saved
 
 
@@ -52,18 +51,18 @@ def purchases(saved: pd.DataFrame) -> pd.DataFrame:
     0050 before any cost; `gap_fund_costs` lets 0050 pay fees, tax and slippage too.
     """
     if saved.duplicated(["code", "t0"]).any():
-        raise StudyStop("the saved table repeats an alignment")
+        raise ValueError("the saved table repeats an alignment")
     if strange := sorted(set(saved["trade"]) - {*NOT_SETTLED, "settled"}):
-        raise StudyStop(f"the saved table has values this study does not know: {strange}")
+        raise ValueError(f"the saved table has values this study does not know: {strange}")
     date = cast(pd.Series, pd.to_datetime(saved["date"]))
     if not date.dt.year.eq(saved["year"]).all():
-        raise StudyStop("a saved year is not the year of its date")
+        raise ValueError("a saved year is not the year of its date")
     settled, beside = saved["trade"].eq("settled"), saved["comparable"].astype(bool)
     whole = settled & beside
     if (beside & ~settled).any() or not np.isfinite(saved.loc[whole, ["net", "bench", "excess"]].to_numpy(dtype=np.float64)).all():
-        raise StudyStop("a purchase said to be comparable has no result")
+        raise ValueError("a purchase said to be comparable has no result")
     if not np.allclose(saved.loc[whole, "net"] - saved.loc[whole, "bench"], saved.loc[whole, "excess"], rtol=0, atol=1e-12):
-        raise StudyStop("a saved excess is not the net return minus 0050")
+        raise ValueError("a saved excess is not the net return minus 0050")
     fate = saved["trade"].where(~settled, FUND_MISSING).where(~whole, COMPARED)
     net = 100 * ((1 + saved["net"]) * (1 - SLIPPAGE) / (1 + SLIPPAGE) - 1)
     costs = growth(1.0, 1.0, tax=FUND_TAX)
@@ -90,7 +89,7 @@ def require_published(table: pd.DataFrame, published: Mapping[str, Mapping[str, 
     want = {name: (int(group["comparable"]), float(group["excess_mean"])) for name, group in published.items() if group["comparable"]}
     wrong = sorted(name for name in {*have, *want} if name not in have or name not in want or not _same(have[name], want[name]))
     if wrong:
-        raise StudyStop(f"groups {wrong} differ from the published summary: {have} against {want}")
+        raise ValueError(f"groups {wrong} differ from the published summary: {have} against {want}")
 
 
 def fates(part: pd.DataFrame) -> dict[str, int]:
