@@ -1,0 +1,57 @@
+{
+    "schema": "study-card.v2",
+    "task_id": "20261228-institutional-flow-condition",
+    "kind": "study",
+    "question": "均線多頭排列加上法人前 60 天持續買超，照著買、扣掉成本，有沒有贏同期 0050？",
+    "answer": "沒有。平均每筆比同期 0050 少 0.88 個百分點，中位數少 1.89；照事先定的算法，估計範圍的上限是多 0.28，沒到 1 個百分點。和同一個月、成交額差不多、法人沒有持續買的比，只多 0.15 個百分點，看不出法人有幫忙挑。",
+    "verdict": "no_edge",
+    "data_period": {
+        "from": "2012-05-02",
+        "to": "2026-10-12"
+    },
+    "key_numbers": [
+        {
+            "label": "每筆減同期 0050（百分點）",
+            "value": -0.88,
+            "unit": "percent",
+            "highlight": true,
+            "source_excerpt": "平均每筆比同期 0050 差 −0.88 個百分點（範圍 −2.04 到 +0.28）"
+        },
+        {
+            "label": "比同月、差不多大的其他多頭排列（百分點）",
+            "value": 0.15,
+            "unit": "percent",
+            "highlight": false,
+            "source_excerpt": "只多 0.15 個百分點"
+        },
+        {
+            "label": "賠錢的占比",
+            "value": 61.4,
+            "unit": "percent",
+            "highlight": false,
+            "source_excerpt": "賠錢的占 61.40%"
+        },
+        {
+            "label": "可比的買賣",
+            "value": 7139,
+            "unit": "count",
+            "highlight": false,
+            "source_excerpt": "持續買 7,139 筆"
+        }
+    ],
+    "limitation": "歷史早就看過；只測 60 天這一種法人定義和平均抱 18 天的賣法；三大法人合計混了避險和 ETF 換股；沒有列當成 0 是每版抽一個月對出來的；每筆一樣重，不是帳戶報酬，不能照著交易。",
+    "report": {
+        "web_report": "web-report/index.html",
+        "markdown": "report.md"
+    },
+    "account_run": null,
+    "delivery_state": "research_complete",
+    "scratch_run": null,
+    "provenance": {
+        "answer_source": "和同一個月、成交額差不多、法人沒有持續買的比，只多 0.15 個百分點。",
+        "report_sha256": null,
+        "publication": null,
+        "shared_data": ["adjusted-daily-v1"],
+        "legacy_history_id": null
+    }
+}
