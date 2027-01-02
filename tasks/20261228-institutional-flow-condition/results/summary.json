@@ -1,0 +1,1363 @@
+{
+  "task": "20261228-institutional-flow-condition",
+  "definition": "institutional-buying.v1",
+  "run_id": "institutional-buying-20270102",
+  "generation": "2026-12-21-20261221T123054Z",
+  "cutoff": "2026-10-12",
+  "commit": "a97e7d6be4fa49b03b35031ac44c4c28c6f1e40e",
+  "merged_commits": {
+    "tasks/20261228-institutional-flow-condition/direction-draft.md": "91a744b5f9eed09398ebec9398f90a178035749a",
+    "tasks/20261228-institutional-flow-condition/runbook.md": "d5b5ca99288d51f4ea2cd5a0edf46cc1e8666c6c",
+    "tasks/20261228-institutional-flow-condition/run.py": "d5b5ca99288d51f4ea2cd5a0edf46cc1e8666c6c",
+    "research_core/studies/institutional_buying/flows.py": "d5b5ca99288d51f4ea2cd5a0edf46cc1e8666c6c",
+    "research_core/studies/institutional_buying/months.py": "d5b5ca99288d51f4ea2cd5a0edf46cc1e8666c6c",
+    "research_core/studies/institutional_buying/summary.py": "d5b5ca99288d51f4ea2cd5a0edf46cc1e8666c6c",
+    "research_core/kit/alignments.py": "d5b5ca99288d51f4ea2cd5a0edf46cc1e8666c6c",
+    "research_core/kit/compare.py": "41ed595ee72de1ff6b01cd49ca0c2fd31af59fd9",
+    "research_core/kit/trades.py": "69828410c2be5d039ab35fb6c3b59ab8dc171f17"
+  },
+  "wall_seconds": 190.7,
+  "headline": {
+    "answer": "short_of_useful",
+    "reasons": [],
+    "text": "在這段歷史、照這個買賣方法，加上法人持續買沒有贏到有用的程度：平均每筆比同期 0050 差 −0.88 個百分點（範圍 −2.04 到 +0.28），比同月其他多頭排列差 +0.15；中位數 −2.29%，賠錢的占 61.40%。只算上市 2012 到 2026 年、上櫃 2015 到 2026 年。"
+  },
+  "fates": {
+    "outside": {
+      "alignments": 11852,
+      "no_entry": 4,
+      "decided_before_entry": 15,
+      "unsettled": 0,
+      "fund_missing": 0,
+      "compared": 11833
+    },
+    "unverified": {
+      "alignments": 0,
+      "no_entry": 0,
+      "decided_before_entry": 0,
+      "unsettled": 0,
+      "fund_missing": 0,
+      "compared": 0
+    },
+    "unknown": {
+      "alignments": 42,
+      "no_entry": 0,
+      "decided_before_entry": 0,
+      "unsettled": 0,
+      "fund_missing": 0,
+      "compared": 42
+    },
+    "not_buying": {
+      "alignments": 59827,
+      "no_entry": 9,
+      "decided_before_entry": 64,
+      "unsettled": 0,
+      "fund_missing": 168,
+      "compared": 59586
+    },
+    "buying": {
+      "alignments": 7157,
+      "no_entry": 0,
+      "decided_before_entry": 3,
+      "unsettled": 0,
+      "fund_missing": 15,
+      "compared": 7139
+    }
+  },
+  "P1": {
+    "beside_fund": {
+      "mean": -0.8815975157462157,
+      "low": -2.0447403963492956,
+      "high": 0.281545364856864
+    },
+    "beside_fund_with_its_costs": {
+      "mean": -0.29087981177975375,
+      "low": -1.4489725504043525,
+      "high": 0.867212926844845
+    },
+    "buying": {
+      "trades": 7139,
+      "stocks": 1154,
+      "years": 15,
+      "net_mean": 0.3581077623048902,
+      "net_median": -2.2860914931759235,
+      "losing_share": 61.39515338282673,
+      "gap_mean": -0.8815975157462157,
+      "gap_median": -1.8894091371205892,
+      "ahead_share": 39.487323154503436,
+      "sessions_held": 18.262641826586357
+    },
+    "not_buying": {
+      "trades": 59586,
+      "stocks": 1808,
+      "years": 15,
+      "net_mean": 0.6015714270188669,
+      "net_median": -2.414662425421754,
+      "losing_share": 62.14043567280905,
+      "gap_mean": -0.9001157447136269,
+      "gap_median": -2.357865749317256,
+      "ahead_share": 38.60470580337663,
+      "sessions_held": 17.947571577216124
+    },
+    "unknown": {
+      "trades": 42,
+      "stocks": 28,
+      "years": 13,
+      "net_mean": -0.7106790743602553,
+      "net_median": -2.624102687056401,
+      "losing_share": 64.28571428571429,
+      "gap_mean": -1.7633404710918772,
+      "gap_median": -2.4103986828469868,
+      "ahead_share": 35.714285714285715,
+      "sessions_held": 18.88095238095238
+    },
+    "distribution": {
+      "edges": [
+        -30,
+        -28,
+        -26,
+        -24,
+        -22,
+        -20,
+        -18,
+        -16,
+        -14,
+        -12,
+        -10,
+        -8,
+        -6,
+        -4,
+        -2,
+        0,
+        2,
+        4,
+        6,
+        8,
+        10,
+        12,
+        14,
+        16,
+        18,
+        20,
+        22,
+        24,
+        26,
+        28,
+        30,
+        32,
+        34,
+        36,
+        38,
+        40
+      ],
+      "buying": {
+        "net": [
+          1,
+          1,
+          3,
+          6,
+          2,
+          10,
+          18,
+          51,
+          70,
+          135,
+          234,
+          399,
+          674,
+          968,
+          1142,
+          669,
+          144,
+          233,
+          367,
+          462,
+          401,
+          336,
+          278,
+          179,
+          126,
+          82,
+          47,
+          30,
+          25,
+          19,
+          11,
+          5,
+          5,
+          0,
+          2,
+          1,
+          3
+        ],
+        "gap": [
+          12,
+          5,
+          12,
+          14,
+          28,
+          36,
+          59,
+          66,
+          146,
+          208,
+          267,
+          440,
+          595,
+          762,
+          880,
+          790,
+          458,
+          424,
+          408,
+          377,
+          322,
+          252,
+          200,
+          128,
+          86,
+          57,
+          39,
+          26,
+          12,
+          8,
+          8,
+          6,
+          4,
+          1,
+          1,
+          1,
+          1
+        ]
+      },
+      "not_buying": {
+        "net": [
+          88,
+          33,
+          62,
+          101,
+          168,
+          243,
+          412,
+          607,
+          979,
+          1565,
+          2421,
+          3617,
+          5259,
+          7369,
+          8647,
+          5456,
+          1306,
+          1748,
+          2426,
+          2574,
+          2533,
+          2420,
+          2086,
+          1726,
+          1341,
+          1125,
+          823,
+          626,
+          505,
+          364,
+          234,
+          191,
+          130,
+          96,
+          81,
+          51,
+          173
+        ],
+        "gap": [
+          287,
+          139,
+          199,
+          307,
+          417,
+          549,
+          776,
+          1018,
+          1421,
+          2016,
+          2776,
+          3641,
+          4971,
+          5887,
+          6566,
+          5613,
+          3464,
+          2719,
+          2574,
+          2485,
+          2289,
+          2040,
+          1699,
+          1370,
+          1066,
+          842,
+          645,
+          466,
+          339,
+          288,
+          182,
+          123,
+          106,
+          66,
+          75,
+          40,
+          125
+        ]
+      }
+    }
+  },
+  "P2": {
+    "gap": 0.1458648273529048,
+    "cover": 1.0,
+    "enough": true,
+    "buying": {
+      "trades": 7139,
+      "stocks": 1154,
+      "years": 15
+    },
+    "not_buying": {
+      "trades": 59586,
+      "stocks": 1808,
+      "years": 15
+    },
+    "by_size": {
+      "30_million_or_more": {
+        "buying": {
+          "trades": 4430,
+          "stocks": 748,
+          "years": 15,
+          "net_mean": 0.4435749312141734,
+          "net_median": -2.513676449411145,
+          "losing_share": 60.8352144469526,
+          "gap_mean": -0.9458957598921837,
+          "gap_median": -2.2492161773918995,
+          "ahead_share": 39.2099322799097,
+          "sessions_held": 19.156207674943566
+        },
+        "not_buying": {
+          "trades": 25879,
+          "stocks": 1527,
+          "years": 15,
+          "net_mean": 0.2868921753210454,
+          "net_median": -3.5032721897125696,
+          "losing_share": 64.27218980640674,
+          "gap_mean": -1.331060942059487,
+          "gap_median": -3.496894058624289,
+          "ahead_share": 35.577108852737744,
+          "sessions_held": 18.162641524015612
+        }
+      },
+      "less": {
+        "buying": {
+          "trades": 2709,
+          "stocks": 867,
+          "years": 15,
+          "net_mean": 0.21834417490432764,
+          "net_median": -2.041369718740238,
+          "losing_share": 62.31081579918789,
+          "gap_mean": -0.7764512545551349,
+          "gap_median": -1.6151515725840504,
+          "ahead_share": 39.94093761535622,
+          "sessions_held": 16.80140273163529
+        },
+        "not_buying": {
+          "trades": 33707,
+          "stocks": 1640,
+          "years": 15,
+          "net_mean": 0.8431706305875001,
+          "net_median": -1.8771079394709012,
+          "losing_share": 60.503752929658525,
+          "gap_mean": -0.5692518065965143,
+          "gap_median": -1.689287679894802,
+          "ahead_share": 40.92918384905212,
+          "sessions_held": 17.782448749517904
+        }
+      }
+    }
+  },
+  "P3": {
+    "by_year": {
+      "buying": {
+        "2012": {
+          "trades": 226,
+          "mean": -0.2685720823141225
+        },
+        "2013": {
+          "trades": 546,
+          "mean": 0.6526592775863438
+        },
+        "2014": {
+          "trades": 446,
+          "mean": -0.3748802820888848
+        },
+        "2015": {
+          "trades": 432,
+          "mean": -0.5511435804247565
+        },
+        "2016": {
+          "trades": 582,
+          "mean": -1.6538662432994609
+        },
+        "2017": {
+          "trades": 713,
+          "mean": -0.27498591194131283
+        },
+        "2018": {
+          "trades": 433,
+          "mean": -0.03496508872289648
+        },
+        "2019": {
+          "trades": 553,
+          "mean": -1.4710296770561277
+        },
+        "2020": {
+          "trades": 265,
+          "mean": -3.8429523001054022
+        },
+        "2021": {
+          "trades": 349,
+          "mean": 0.22383324784245334
+        },
+        "2022": {
+          "trades": 466,
+          "mean": 0.4926074245889556
+        },
+        "2023": {
+          "trades": 781,
+          "mean": 0.7309787136089708
+        },
+        "2024": {
+          "trades": 700,
+          "mean": -2.8032170964895653
+        },
+        "2025": {
+          "trades": 495,
+          "mean": -2.888861268486135
+        },
+        "2026": {
+          "trades": 152,
+          "mean": -4.373690048589245
+        }
+      },
+      "not_buying": {
+        "2012": {
+          "trades": 1062,
+          "mean": -0.4904170099638358
+        },
+        "2013": {
+          "trades": 2682,
+          "mean": 1.2553028636819763
+        },
+        "2014": {
+          "trades": 2485,
+          "mean": -1.2595474653064622
+        },
+        "2015": {
+          "trades": 3246,
+          "mean": -0.35342441974721855
+        },
+        "2016": {
+          "trades": 3844,
+          "mean": -0.9816885572340079
+        },
+        "2017": {
+          "trades": 4732,
+          "mean": -0.019571240013139365
+        },
+        "2018": {
+          "trades": 3647,
+          "mean": -0.672047032519066
+        },
+        "2019": {
+          "trades": 4959,
+          "mean": -1.477372826127681
+        },
+        "2020": {
+          "trades": 5534,
+          "mean": -2.6385366950069984
+        },
+        "2021": {
+          "trades": 5805,
+          "mean": 0.47240657812146025
+        },
+        "2022": {
+          "trades": 4195,
+          "mean": 1.1779794882486794
+        },
+        "2023": {
+          "trades": 6048,
+          "mean": 0.3372005198741494
+        },
+        "2024": {
+          "trades": 5350,
+          "mean": -2.4996060654058088
+        },
+        "2025": {
+          "trades": 4426,
+          "mean": -3.3375253719713647
+        },
+        "2026": {
+          "trades": 1571,
+          "mean": -3.524141843018324
+        }
+      }
+    },
+    "without_the_best": {
+      "year": 2023,
+      "without_year": -1.0796821390753129,
+      "without_ten": -0.9314504826130856
+    }
+  },
+  "P4": {
+    "foreign": {
+      "beside_fund": {
+        "mean": -0.8561558771151134,
+        "low": -2.1080667135980966,
+        "high": 0.39575495936786975
+      },
+      "trades": 6641,
+      "stocks": 1109,
+      "years": 15,
+      "net_mean": 0.3843734260342582,
+      "net_median": -2.1763005847413086,
+      "losing_share": 61.22571901822015,
+      "gap_mean": -0.8561558771151134,
+      "gap_median": -1.783265893003827,
+      "ahead_share": 39.78316518596597,
+      "sessions_held": 18.007378406866437
+    },
+    "trust": {
+      "beside_fund": {
+        "mean": -1.6400575206048005,
+        "low": -3.3329568521785298,
+        "high": 0.052841810968928815
+      },
+      "trades": 630,
+      "stocks": 208,
+      "years": 15,
+      "net_mean": -0.12776877118683555,
+      "net_median": -2.5551014437210418,
+      "losing_share": 63.49206349206349,
+      "gap_mean": -1.6400575206048005,
+      "gap_median": -2.238620612861003,
+      "ahead_share": 36.19047619047619,
+      "sessions_held": 19.25079365079365
+    }
+  },
+  "reports": {
+    "twse-12-a": {
+      "month": "2012-06",
+      "passed": true,
+      "because": null,
+      "stocks": 211,
+      "same": 211,
+      "share": 1.0,
+      "in_neither_report": 13,
+      "listed_every_day": {
+        "stocks": 506,
+        "same": 506
+      },
+      "different": [],
+      "examples": [
+        {
+          "code": "1103",
+          "daily": {
+            "foreign_buy": 2700138,
+            "foreign_sell": 484442,
+            "trust_buy": 105685,
+            "trust_sell": 14000,
+            "dealer_buy": 37000,
+            "dealer_sell": 69358
+          },
+          "monthly": {
+            "foreign_buy": 2700138,
+            "foreign_sell": 484442,
+            "trust_buy": 105685,
+            "trust_sell": 14000,
+            "dealer_buy": 37000,
+            "dealer_sell": 69358
+          },
+          "missing_days": [
+            "2012-06-11"
+          ],
+          "shares_traded_then": [
+            1197465
+          ],
+          "in_the_raw_file_of_the_first_one": false
+        },
+        {
+          "code": "1108",
+          "daily": {
+            "foreign_buy": 20000,
+            "foreign_sell": 52000,
+            "trust_buy": 0,
+            "trust_sell": 0,
+            "dealer_buy": 1000,
+            "dealer_sell": 2000
+          },
+          "monthly": {
+            "foreign_buy": 20000,
+            "foreign_sell": 52000,
+            "trust_buy": 0,
+            "trust_sell": 0,
+            "dealer_buy": 1000,
+            "dealer_sell": 2000
+          },
+          "missing_days": [
+            "2012-06-01",
+            "2012-06-06",
+            "2012-06-07",
+            "2012-06-11",
+            "2012-06-15",
+            "2012-06-18",
+            "2012-06-19",
+            "2012-06-20",
+            "2012-06-25",
+            "2012-06-29"
+          ],
+          "shares_traded_then": [
+            521094,
+            289034,
+            434083,
+            229100,
+            408680,
+            332320,
+            232003,
+            323000,
+            427000,
+            268077
+          ],
+          "in_the_raw_file_of_the_first_one": false
+        },
+        {
+          "code": "1109",
+          "daily": {
+            "foreign_buy": 35000,
+            "foreign_sell": 59000,
+            "trust_buy": 7000,
+            "trust_sell": 140000,
+            "dealer_buy": 0,
+            "dealer_sell": 0
+          },
+          "monthly": {
+            "foreign_buy": 35000,
+            "foreign_sell": 59000,
+            "trust_buy": 7000,
+            "trust_sell": 140000,
+            "dealer_buy": 0,
+            "dealer_sell": 0
+          },
+          "missing_days": [
+            "2012-06-06",
+            "2012-06-11",
+            "2012-06-15",
+            "2012-06-19",
+            "2012-06-20",
+            "2012-06-25",
+            "2012-06-29"
+          ],
+          "shares_traded_then": [
+            79000,
+            11222,
+            27000,
+            16003,
+            27000,
+            11216,
+            49669
+          ],
+          "in_the_raw_file_of_the_first_one": false
+        }
+      ]
+    },
+    "twse-16-b": {
+      "month": "2015-01",
+      "passed": true,
+      "because": null,
+      "stocks": 177,
+      "same": 177,
+      "share": 1.0,
+      "in_neither_report": 11,
+      "listed_every_day": {
+        "stocks": 603,
+        "same": 603
+      },
+      "different": [],
+      "examples": [
+        {
+          "code": "1109",
+          "daily": {
+            "foreign_buy": 75000,
+            "foreign_sell": 129000,
+            "trust_buy": 0,
+            "trust_sell": 0,
+            "dealer_buy": 2000,
+            "dealer_sell": 0
+          },
+          "monthly": {
+            "foreign_buy": 75000,
+            "foreign_sell": 129000,
+            "trust_buy": 0,
+            "trust_sell": 0,
+            "dealer_buy": 2000,
+            "dealer_sell": 0
+          },
+          "missing_days": [
+            "2015-01-23",
+            "2015-01-27",
+            "2015-01-28"
+          ],
+          "shares_traded_then": [
+            34121,
+            118060,
+            19000
+          ],
+          "in_the_raw_file_of_the_first_one": false
+        },
+        {
+          "code": "1110",
+          "daily": {
+            "foreign_buy": 158000,
+            "foreign_sell": 395000,
+            "trust_buy": 0,
+            "trust_sell": 0,
+            "dealer_buy": 9000,
+            "dealer_sell": 6000
+          },
+          "monthly": {
+            "foreign_buy": 158000,
+            "foreign_sell": 395000,
+            "trust_buy": 0,
+            "trust_sell": 0,
+            "dealer_buy": 9000,
+            "dealer_sell": 6000
+          },
+          "missing_days": [
+            "2015-01-09",
+            "2015-01-30"
+          ],
+          "shares_traded_then": [
+            18500,
+            20000
+          ],
+          "in_the_raw_file_of_the_first_one": false
+        },
+        {
+          "code": "1203",
+          "daily": {
+            "foreign_buy": 71000,
+            "foreign_sell": 127819,
+            "trust_buy": 0,
+            "trust_sell": 80000,
+            "dealer_buy": 16000,
+            "dealer_sell": 2000
+          },
+          "monthly": {
+            "foreign_buy": 71000,
+            "foreign_sell": 127819,
+            "trust_buy": 0,
+            "trust_sell": 80000,
+            "dealer_buy": 16000,
+            "dealer_sell": 2000
+          },
+          "missing_days": [
+            "2015-01-09"
+          ],
+          "shares_traded_then": [
+            131112
+          ],
+          "in_the_raw_file_of_the_first_one": false
+        }
+      ]
+    },
+    "twse-19-c": {
+      "month": "2018-02",
+      "passed": true,
+      "because": null,
+      "stocks": 208,
+      "same": 208,
+      "share": 1.0,
+      "in_neither_report": 10,
+      "listed_every_day": {
+        "stocks": 644,
+        "same": 644
+      },
+      "different": [],
+      "examples": [
+        {
+          "code": "1108",
+          "daily": {
+            "foreign_buy": 31000,
+            "foreign_sell": 336000,
+            "trust_buy": 0,
+            "trust_sell": 0,
+            "dealer_buy": 7000,
+            "dealer_sell": 11000
+          },
+          "monthly": {
+            "foreign_buy": 31000,
+            "foreign_sell": 336000,
+            "trust_buy": 0,
+            "trust_sell": 0,
+            "dealer_buy": 7000,
+            "dealer_sell": 11000
+          },
+          "missing_days": [
+            "2018-02-02",
+            "2018-02-05"
+          ],
+          "shares_traded_then": [
+            70187,
+            93875
+          ],
+          "in_the_raw_file_of_the_first_one": false
+        },
+        {
+          "code": "1109",
+          "daily": {
+            "foreign_buy": 89000,
+            "foreign_sell": 74000,
+            "trust_buy": 0,
+            "trust_sell": 0,
+            "dealer_buy": 8000,
+            "dealer_sell": 13000
+          },
+          "monthly": {
+            "foreign_buy": 89000,
+            "foreign_sell": 74000,
+            "trust_buy": 0,
+            "trust_sell": 0,
+            "dealer_buy": 8000,
+            "dealer_sell": 13000
+          },
+          "missing_days": [
+            "2018-02-01",
+            "2018-02-21",
+            "2018-02-26"
+          ],
+          "shares_traded_then": [
+            13500,
+            164550,
+            149017
+          ],
+          "in_the_raw_file_of_the_first_one": false
+        },
+        {
+          "code": "1110",
+          "daily": {
+            "foreign_buy": 4000,
+            "foreign_sell": 67000,
+            "trust_buy": 0,
+            "trust_sell": 0,
+            "dealer_buy": 0,
+            "dealer_sell": 1000
+          },
+          "monthly": {
+            "foreign_buy": 4000,
+            "foreign_sell": 67000,
+            "trust_buy": 0,
+            "trust_sell": 0,
+            "dealer_buy": 0,
+            "dealer_sell": 1000
+          },
+          "missing_days": [
+            "2018-02-01",
+            "2018-02-02",
+            "2018-02-08",
+            "2018-02-21",
+            "2018-02-22",
+            "2018-02-27"
+          ],
+          "shares_traded_then": [
+            81000,
+            60000,
+            29000,
+            20000,
+            13000,
+            14500
+          ],
+          "in_the_raw_file_of_the_first_one": false
+        }
+      ]
+    },
+    "tpex-16-old": {
+      "month": "2015-01",
+      "passed": true,
+      "because": null,
+      "stocks": 311,
+      "same": 311,
+      "share": 1.0,
+      "in_neither_report": 135,
+      "listed_every_day": {
+        "stocks": 167,
+        "same": 167
+      },
+      "different": [],
+      "examples": [
+        {
+          "code": "1256",
+          "daily": {
+            "foreign_buy": 2000,
+            "foreign_sell": 22000,
+            "trust_buy": 7000,
+            "trust_sell": 10000,
+            "dealer_buy": 8000,
+            "dealer_sell": 4000
+          },
+          "monthly": {
+            "foreign_buy": 2000,
+            "foreign_sell": 22000,
+            "trust_buy": 7000,
+            "trust_sell": 10000,
+            "dealer_buy": 8000,
+            "dealer_sell": 4000
+          },
+          "missing_days": [
+            "2015-01-08",
+            "2015-01-09",
+            "2015-01-12",
+            "2015-01-14",
+            "2015-01-15",
+            "2015-01-16",
+            "2015-01-26"
+          ],
+          "shares_traded_then": [
+            21000,
+            12000,
+            36000,
+            25000,
+            9000,
+            23000,
+            22000
+          ],
+          "in_the_raw_file_of_the_first_one": false
+        },
+        {
+          "code": "1259",
+          "daily": {
+            "foreign_buy": 3000,
+            "foreign_sell": 0,
+            "trust_buy": 0,
+            "trust_sell": 0,
+            "dealer_buy": 0,
+            "dealer_sell": 0
+          },
+          "monthly": {
+            "foreign_buy": 3000,
+            "foreign_sell": 0,
+            "trust_buy": 0,
+            "trust_sell": 0,
+            "dealer_buy": 0,
+            "dealer_sell": 0
+          },
+          "missing_days": [
+            "2015-01-05",
+            "2015-01-06",
+            "2015-01-07",
+            "2015-01-08",
+            "2015-01-09",
+            "2015-01-12",
+            "2015-01-13",
+            "2015-01-15",
+            "2015-01-16",
+            "2015-01-19",
+            "2015-01-20",
+            "2015-01-21",
+            "2015-01-22",
+            "2015-01-23",
+            "2015-01-26",
+            "2015-01-27",
+            "2015-01-28",
+            "2015-01-29",
+            "2015-01-30"
+          ],
+          "shares_traded_then": [
+            77000,
+            48000,
+            60000,
+            75000,
+            23000,
+            16000,
+            45000,
+            5000,
+            10000,
+            9000,
+            5000,
+            20000,
+            1000,
+            10000,
+            7000,
+            4000,
+            7000,
+            28000,
+            15000
+          ],
+          "in_the_raw_file_of_the_first_one": false
+        },
+        {
+          "code": "1336",
+          "daily": {
+            "foreign_buy": 0,
+            "foreign_sell": 59000,
+            "trust_buy": 0,
+            "trust_sell": 0,
+            "dealer_buy": 0,
+            "dealer_sell": 0
+          },
+          "monthly": {
+            "foreign_buy": 0,
+            "foreign_sell": 59000,
+            "trust_buy": 0,
+            "trust_sell": 0,
+            "dealer_buy": 0,
+            "dealer_sell": 0
+          },
+          "missing_days": [
+            "2015-01-12",
+            "2015-01-13",
+            "2015-01-15",
+            "2015-01-16",
+            "2015-01-19",
+            "2015-01-20",
+            "2015-01-21",
+            "2015-01-22",
+            "2015-01-23",
+            "2015-01-26",
+            "2015-01-27",
+            "2015-01-28",
+            "2015-01-29",
+            "2015-01-30"
+          ],
+          "shares_traded_then": [
+            99000,
+            169000,
+            93000,
+            123000,
+            100000,
+            46000,
+            13000,
+            28000,
+            106000,
+            84000,
+            123000,
+            1242000,
+            936000,
+            314000
+          ],
+          "in_the_raw_file_of_the_first_one": false
+        }
+      ]
+    },
+    "tpex-24-current": {
+      "month": "2018-03",
+      "passed": true,
+      "because": null,
+      "stocks": 449,
+      "same": 449,
+      "share": 1.0,
+      "in_neither_report": 69,
+      "listed_every_day": {
+        "stocks": 177,
+        "same": 177
+      },
+      "different": [],
+      "examples": [
+        {
+          "code": "1259",
+          "daily": {
+            "foreign_buy": 50001,
+            "foreign_sell": 120000,
+            "trust_buy": 0,
+            "trust_sell": 11000,
+            "dealer_buy": 0,
+            "dealer_sell": 0
+          },
+          "monthly": {
+            "foreign_buy": 50001,
+            "foreign_sell": 120000,
+            "trust_buy": 0,
+            "trust_sell": 11000,
+            "dealer_buy": 0,
+            "dealer_sell": 0
+          },
+          "missing_days": [
+            "2018-03-09",
+            "2018-03-12",
+            "2018-03-13",
+            "2018-03-14",
+            "2018-03-15",
+            "2018-03-16",
+            "2018-03-19",
+            "2018-03-20",
+            "2018-03-22",
+            "2018-03-23",
+            "2018-03-27",
+            "2018-03-28",
+            "2018-03-29",
+            "2018-03-30",
+            "2018-03-31"
+          ],
+          "shares_traded_then": [
+            5000,
+            6000,
+            1000,
+            14000,
+            1000,
+            1000,
+            2000,
+            0,
+            4000,
+            3000,
+            6000,
+            2000,
+            8000,
+            1000,
+            5000
+          ],
+          "in_the_raw_file_of_the_first_one": false
+        },
+        {
+          "code": "1264",
+          "daily": {
+            "foreign_buy": 52000,
+            "foreign_sell": 53000,
+            "trust_buy": 0,
+            "trust_sell": 17000,
+            "dealer_buy": 0,
+            "dealer_sell": 0
+          },
+          "monthly": {
+            "foreign_buy": 52000,
+            "foreign_sell": 53000,
+            "trust_buy": 0,
+            "trust_sell": 17000,
+            "dealer_buy": 0,
+            "dealer_sell": 0
+          },
+          "missing_days": [
+            "2018-03-05"
+          ],
+          "shares_traded_then": [
+            6000
+          ],
+          "in_the_raw_file_of_the_first_one": false
+        },
+        {
+          "code": "1268",
+          "daily": {
+            "foreign_buy": 0,
+            "foreign_sell": 1000,
+            "trust_buy": 0,
+            "trust_sell": 0,
+            "dealer_buy": 1000,
+            "dealer_sell": 17000
+          },
+          "monthly": {
+            "foreign_buy": 0,
+            "foreign_sell": 1000,
+            "trust_buy": 0,
+            "trust_sell": 0,
+            "dealer_buy": 1000,
+            "dealer_sell": 17000
+          },
+          "missing_days": [
+            "2018-03-19",
+            "2018-03-21",
+            "2018-03-22",
+            "2018-03-23",
+            "2018-03-28",
+            "2018-03-31"
+          ],
+          "shares_traded_then": [
+            52000,
+            50000,
+            35000,
+            35000,
+            41000,
+            39000
+          ],
+          "in_the_raw_file_of_the_first_one": false
+        }
+      ]
+    }
+  },
+  "counts": {
+    "states": {
+      "outside": {
+        "alignments": 11852,
+        "stocks": 1260,
+        "years": 6
+      },
+      "unverified": {
+        "alignments": 0,
+        "stocks": 0,
+        "years": 0
+      },
+      "unknown": {
+        "alignments": 42,
+        "stocks": 28,
+        "years": 13
+      },
+      "not_buying": {
+        "alignments": 59827,
+        "stocks": 1808,
+        "years": 15
+      },
+      "buying": {
+        "alignments": 7157,
+        "stocks": 1155,
+        "years": 15
+      }
+    },
+    "unknown_share": 0.0006266225046996687,
+    "why_unknown": {
+      "no quote in one market on every day": 42,
+      "no whole report on a day": 0,
+      "a row from the other market": 0,
+      "the share count changed": 0,
+      "no volume": 0,
+      "an empty total": 0
+    },
+    "years": {
+      "TWSE": [
+        2012,
+        2026
+      ],
+      "TPEx": [
+        2015,
+        2026
+      ]
+    },
+    "by_year": {
+      "2010": {
+        "outside": 2180,
+        "unverified": 0,
+        "unknown": 0,
+        "not_buying": 0,
+        "buying": 0
+      },
+      "2011": {
+        "outside": 2718,
+        "unverified": 0,
+        "unknown": 0,
+        "not_buying": 0,
+        "buying": 0
+      },
+      "2012": {
+        "outside": 2893,
+        "unverified": 0,
+        "unknown": 3,
+        "not_buying": 1063,
+        "buying": 226
+      },
+      "2013": {
+        "outside": 1866,
+        "unverified": 0,
+        "unknown": 6,
+        "not_buying": 2685,
+        "buying": 546
+      },
+      "2014": {
+        "outside": 1894,
+        "unverified": 0,
+        "unknown": 5,
+        "not_buying": 2487,
+        "buying": 446
+      },
+      "2015": {
+        "outside": 301,
+        "unverified": 0,
+        "unknown": 6,
+        "not_buying": 3248,
+        "buying": 432
+      },
+      "2016": {
+        "outside": 0,
+        "unverified": 0,
+        "unknown": 3,
+        "not_buying": 3850,
+        "buying": 582
+      },
+      "2017": {
+        "outside": 0,
+        "unverified": 0,
+        "unknown": 4,
+        "not_buying": 4736,
+        "buying": 713
+      },
+      "2018": {
+        "outside": 0,
+        "unverified": 0,
+        "unknown": 0,
+        "not_buying": 3653,
+        "buying": 433
+      },
+      "2019": {
+        "outside": 0,
+        "unverified": 0,
+        "unknown": 3,
+        "not_buying": 4963,
+        "buying": 553
+      },
+      "2020": {
+        "outside": 0,
+        "unverified": 0,
+        "unknown": 0,
+        "not_buying": 5547,
+        "buying": 266
+      },
+      "2021": {
+        "outside": 0,
+        "unverified": 0,
+        "unknown": 7,
+        "not_buying": 5812,
+        "buying": 349
+      },
+      "2022": {
+        "outside": 0,
+        "unverified": 0,
+        "unknown": 1,
+        "not_buying": 4197,
+        "buying": 466
+      },
+      "2023": {
+        "outside": 0,
+        "unverified": 0,
+        "unknown": 1,
+        "not_buying": 6052,
+        "buying": 781
+      },
+      "2024": {
+        "outside": 0,
+        "unverified": 0,
+        "unknown": 1,
+        "not_buying": 5359,
+        "buying": 700
+      },
+      "2025": {
+        "outside": 0,
+        "unverified": 0,
+        "unknown": 1,
+        "not_buying": 4599,
+        "buying": 511
+      },
+      "2026": {
+        "outside": 0,
+        "unverified": 0,
+        "unknown": 1,
+        "not_buying": 1576,
+        "buying": 153
+      }
+    },
+    "days_taken_as_zero": {
+      "share_of_known_days": 0.052874567060790634,
+      "alignments_with_none": 47345,
+      "share_of_buying_days": 0.004173070653439523
+    }
+  }
+}
