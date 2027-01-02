@@ -491,6 +491,26 @@
                 "cutoff": "2026-10-12"
             },
             "note": "Exploratory, no test: the first daily bounce from a dense volume zone with the stop under it (#285), after costs, per planned loss. The place helps when purchases beat bounces of the same week from a low in no zone by 0.15 or more on average, each minus 0050 over its own days, with a 99% range (the signal year is the only independent piece) above zero and look-alikes for at least half; a range wholly below 0.15 says it does not; anything else cannot be told. Beside 0050 is told first and apart. Already seen: all prices of the window, and the weekly version of the rule (#284). Not seen: any purchase of this one."
+        },
+        {
+            "id": "20261228-institutional-flow-condition-exposure-institutional-buying-20270102",
+            "kind": "exposure",
+            "scope": "taiwan-price-strategy",
+            "state": "viewed",
+            "window": {
+                "start": "2010-01-04",
+                "end": "2026-10-12"
+            },
+            "recorded_on": "2027-01-02",
+            "source": "tasks/20261228-institutional-flow-condition/direction-draft.md",
+            "run": {
+                "task": "20261228-institutional-flow-condition",
+                "definition": "institutional-buying.v1",
+                "run_id": "institutional-buying-20270102",
+                "generation": "2026-12-21-20261221T123054Z",
+                "cutoff": "2026-10-12"
+            },
+            "note": "Exploratory, no test: the saved purchases of all 78,878 first days of a bull alignment (20261221-ma-bull-terrain, outcomes.parquet), split by whether the three institutions had been buying for the 60 sessions before (at least 36 days and 5% of the shares traded). Main number: that group's average net return after slippage minus 0050, with a 99% range that takes the signal year as the only independent piece; worth confirming needs 1 point or more, a range above zero and better than the other alignments of the same month and size; below 1 point throughout is short of useful; anything else cannot be told. Already seen: all prices of the window, the average against 0050 of all alignments, of the six support groups and of the squeezed ones. Not seen in this repository: what the purchases made split by institutional buying. Dates after 2026-10-12 are not read."
         }
     ]
 }
