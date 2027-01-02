@@ -9,6 +9,7 @@ least 99% of these stocks must, or a missing row of that version stays unknown. 
 from __future__ import annotations
 
 import json
+import math
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from sqlite3 import Connection
@@ -197,9 +198,11 @@ def _market_of() -> dict[str, str]:
     return {version: name for name, versions in VERSIONS.items() for version in versions}
 
 
-def _number(value: object) -> int:
-    return int(str(value).replace(",", "").strip() or 0)
+def _number(value: object) -> float:
+    """A plain share count, zero only where a zero is written. Blank, negative or anything else is NaN: it equals no daily sum, so that stock differs."""
+    text = str(value).replace(",", "").strip()
+    return float(text) if text.isascii() and text.isdigit() else math.nan
 
 
-def _plain(row: pd.Series) -> dict[str, int]:
-    return {str(name): int(value) for name, value in row.items()}
+def _plain(row: pd.Series) -> dict[str, int | None]:
+    return {str(name): None if pd.isna(value) else int(value) for name, value in row.items()}

@@ -359,6 +359,24 @@ def test_equal_net_amounts_alone_do_not_pass(made: Path, tmp_path: Path) -> None
     assert not found["passed"] and found["share"] < 0.99 and [one["code"] for one in found["different"]] == ["1101"]
 
 
+@pytest.mark.parametrize("amount", ["", " ", "-5", "--"])
+def test_an_amount_that_is_not_written_is_no_zero(made: Path, tmp_path: Path, amount: str) -> None:
+    """One of the two dealer columns says 0 in every daily row, so a blank read as zero would pass."""
+    with sqlite3.connect(tmp_path / "institutional.sqlite") as copy, sqlite3.connect(made / "institutional.sqlite") as source:
+        source.backup(copy)
+        copy.execute("UPDATE institutional_daily SET dealer_hedge_buy = 0 WHERE code = '1101' AND date LIKE '2015-01%'")
+        copy.commit()
+        grid, reports = read(made)
+        payload = json.loads((made / "months" / "twse-16-b_2015-01.json").read_text(encoding="utf-8"))
+        place = payload["fields"].index("自營商買進股數(避險)")
+        for written, passed in (("0", True), (amount, False)):
+            payload["data"][0][place] = written
+            (tmp_path / "twse-16-b_2015-01.json").write_text(json.dumps(payload), encoding="utf-8")
+            found = months.compare("twse-16-b", pd.Timestamp("2015-01-01"), tmp_path, copy, grid, reports, made)
+            assert found["passed"] is passed
+        assert [(one["code"], one["monthly"]["dealer_buy"]) for one in found["different"]] == [("1101", None)]
+
+
 def test_what_cannot_be_checked_is_not_passed_and_what_is_not_understood_stops(made: Path, tmp_path: Path) -> None:
     def net_only(table: Any) -> None:
         keep = [k for k, name in enumerate(table["fields"]) if k < 2 or "買賣超" in name]
