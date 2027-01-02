@@ -8,7 +8,7 @@ in every other case the state is unknown, never "not buying". No price is read: 
 
 from __future__ import annotations
 
-from collections.abc import Callable, Collection, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from sqlite3 import Connection
@@ -90,7 +90,7 @@ def judge(flows: Flows, reports: Reports, code: Sequence[str], day: NDArray[np.i
     window = np.clip(day[:, None] + np.arange(-WINDOW, 0), 0, None)
     here = row[:, None]
     now = flows.quoted[row, day]
-    first = np.array([reports.days.searchsorted(pd.Timestamp(START[name])) for name in MARKETS])
+    first = np.array([int((reports.days < pd.Timestamp(START[name])).sum()) for name in MARKETS])
     own = np.isin(now, (1, 2))
     place = np.where(own, now, 1) - 1
     outside = day - WINDOW < np.where(own, first[place], first.min())
@@ -172,11 +172,11 @@ def read_flows(institutional: Connection, official: Connection, actions: Connect
     ):  # noqa: S608
         listed[row, day] = mark
         for name, column in NETS.items():
-            nets[name][row, day] = pd.to_numeric(part[column]).to_numpy(dtype=np.float64, na_value=np.nan)
+            nets[name][row, day] = _numbers(part, column)
     quotes = "SELECT market, date, code, volume FROM official_daily_price NOT INDEXED WHERE date BETWEEN ? AND ? AND LENGTH(code) = 4"
     for part, row, day, mark in _pieces(official, quotes, span, index, days):
         np.add.at(quoted, (row, day), mark)  # 1 and 2 together give 3: both markets, so neither
-        volume[row, day] = pd.to_numeric(part["volume"]).to_numpy(dtype=np.float64, na_value=np.nan)
+        volume[row, day] = _numbers(part, "volume")
     marks = ", ".join("?" * len(SHARE_COUNT_EVENTS))
     events = pd.read_sql_query(f"SELECT code, ex_date FROM corporate_actions WHERE event_type IN ({marks})", actions, params=sorted(SHARE_COUNT_EVENTS))  # noqa: S608
     row, day = index.get_indexer(pd.Index(events["code"].astype(str))), days.searchsorted(pd.DatetimeIndex(pd.to_datetime(events["ex_date"])))
@@ -189,9 +189,14 @@ def _pieces(connection: Connection, query: str, span: Sequence[str], index: pd.I
     """The rows of the wanted stocks and sessions, with their places on the grid and the number of their market."""
     for part in pd.read_sql_query(query, connection, params=list(span), chunksize=CHUNK):
         row, day = index.get_indexer(pd.Index(part["code"])), days.get_indexer(pd.DatetimeIndex(pd.to_datetime(part["date"])))
-        mark = part["market"].map({name: k + 1 for k, name in enumerate(MARKETS)}).fillna(0).to_numpy(dtype=np.int8)
+        mark = (pd.Index(MARKETS).get_indexer(pd.Index(part["market"])) + 1).astype(np.int8)
         keep = (row >= 0) & (day >= 0) & (mark > 0)
         yield cast(pd.DataFrame, part.loc[keep]), row[keep], day[keep], mark[keep]
+
+
+def _numbers(part: pd.DataFrame, column: str) -> Floats:
+    """An empty cell is NaN, also in a piece where the whole column is empty."""
+    return np.asarray(part[column].astype("float64"), dtype=np.float64)
 
 
 def read_only(paths: Sequence[Path], read: Callable[..., Any], *, idle: Callable[[], None] = assert_institutional_idle) -> Any:
@@ -214,9 +219,9 @@ def read_only(paths: Sequence[Path], read: Callable[..., Any], *, idle: Callable
     return found
 
 
-def days_of(dates: pd.Series) -> NDArray[np.int64]:
+def days_of(dates: Iterable[Any]) -> NDArray[np.int64]:
     """The place of each date on the calendar."""
-    place = market.calendar().get_indexer(pd.DatetimeIndex(pd.to_datetime(dates)))
+    place = market.calendar().get_indexer(pd.DatetimeIndex(list(dates)))
     if (place < 0).any():
         raise StudyStop("an alignment on a day that is no session")
     return np.asarray(place, dtype=np.int64)

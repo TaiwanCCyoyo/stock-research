@@ -13,7 +13,7 @@ import math
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from sqlite3 import Connection
-from typing import Any
+from typing import Any, cast
 
 import numpy as np
 import pandas as pd
@@ -39,8 +39,7 @@ def chosen(reports: Reports) -> dict[str, pd.Timestamp | None]:
     found: dict[str, pd.Timestamp | None] = {}
     for name in MARKETS:
         for k, version in enumerate(VERSIONS[name]):
-            whole = pd.Series(reports.version[name] == k).groupby(month).all()
-            months = whole.index[whole.to_numpy()]
+            months = [one for one in month.unique() if (reports.version[name][month == one] == k).all()]
             found[version] = months[1].to_timestamp() if len(months) > 1 else None
     return found
 
@@ -85,8 +84,9 @@ def compare(version: str, month: pd.Timestamp | None, folder: Path, institutiona
         return {"code": code, "daily": _plain(daily.loc[code]), "monthly": _plain(beside.loc[code])}
 
     def example(row: int) -> dict[str, Any]:
+        code = flows.codes[row]
         gone = [int(k) for k in inside[~here[row]]]
-        return {**beside_each_other(codes[row]), **_missing_day(codes[row], name, gone, institutional, flows, reports, root)}
+        return {**beside_each_other(code), **_missing_day(code, name, gone, institutional, flows, reports, root)}
 
     return {
         "month": f"{month:%Y-%m}", "passed": share is not None and share >= ENOUGH, "because": None if asked.any() else "no stock to compare",
@@ -109,7 +109,7 @@ def total_is(institutional: Connection, reports: Reports) -> dict[str, Any]:
                 share = {
                     column: float((rows[column] + rest).eq(rows["three_institutions_net"]).mean())
                     for column in ("foreign_total_net", "foreign_excl_dealer_net")
-                    if rows[column].notna().any()
+                    if bool(rows[column].notna().any())
                 }
                 found.setdefault(version, {})[day] = {"rows": len(rows), "adds_up_with": share}
     return found
@@ -130,8 +130,8 @@ def read_month(payload: Mapping[str, Any], label: str) -> pd.DataFrame | None:
     if missing := [name for name in GROSS if not places.get(name)]:
         raise StudyStop(f"{label}: cannot tell which columns hold {missing}; its columns are {list(fields)}")
     code = next(k for k, name in enumerate(fields) if "代號" in name)
-    rows = [[str(row[code]).strip(), *(sum(_number(row[k]) for k in places[name]) for name in GROSS)] for row in table["data"]]
-    found = pd.DataFrame(rows, columns=["code", *GROSS]).set_index("code")
+    amounts = {name: [sum(_number(row[k]) for k in places[name]) for row in table["data"]] for name in GROSS}
+    found = pd.DataFrame(amounts, index=pd.Index([str(row[code]).strip() for row in table["data"]]))
     if found.index.duplicated().any():
         raise StudyStop(f"{label} lists a stock twice")
     return found
@@ -173,7 +173,8 @@ def _daily(institutional: Connection, version: str, name: str, days: Sequence[st
     )
     if rows.drop(columns="code").isna().to_numpy().any():
         raise StudyStop(f"{version}: the daily reports of {days[0][:7]} have an empty amount")
-    return pd.DataFrame({gross: rows[columns].sum(axis=1) for gross, columns in wanted.items()}).groupby(rows["code"].astype(str)).sum().astype(np.int64)
+    sums = pd.DataFrame({gross: rows[columns].sum(axis=1) for gross, columns in wanted.items()})
+    return cast(pd.DataFrame, sums.groupby(rows["code"].astype(str)).sum())
 
 
 def _missing_day(code: str, name: str, gone: Sequence[int], institutional: Connection, flows: Flows, reports: Reports, root: Path) -> dict[str, Any]:

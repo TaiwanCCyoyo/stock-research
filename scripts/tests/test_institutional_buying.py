@@ -25,7 +25,7 @@ from research_core.studies.institutional_buying.summary import STUDY
 REPO = Path(__file__).resolve().parents[2]
 RUNNER = REPO / "tasks/20261228-institutional-flow-condition/run.py"
 DAYS = market.calendar()
-T0 = int(DAYS.get_loc(pd.Timestamp("2016-06-01")))
+T0 = list(DAYS).index(pd.Timestamp("2016-06-01"))
 KEEPS = 0.999 / 1.001
 
 # --- was it being bought? ---------------------------------------------------------------------------------------------
@@ -127,7 +127,7 @@ def test_a_split_on_the_first_day_of_the_window_changes_nothing_inside_it() -> N
 
 def test_before_the_first_report_is_outside_not_unknown() -> None:
     grid, reports = one_stock()
-    first = int(DAYS.get_loc(pd.Timestamp("2012-05-02")))
+    first = list(DAYS).index(pd.Timestamp("2012-05-02"))
     assert state(grid, reports, first + 59)["state"] == state(grid, reports, 10)["state"] == "outside"
     assert state(grid, reports, first + 60)["state"] == "not_buying"
     grid.quoted[:] = 2  # the same stock over the counter: its reports start in December 2014
@@ -228,8 +228,9 @@ def made(tmp_path_factory: pytest.TempPathFactory) -> Path:
     with sqlite3.connect(root / "official_daily.sqlite") as connection:
         pd.concat([*quotes, quotes[0].assign(code="0050")]).to_sql("official_daily_price", connection, index=False)
     with sqlite3.connect(root / "corporate_actions.sqlite") as connection:
-        events = [("1103", "2016-05-02", "CASH_DIVIDEND"), ("1103", "2016-05-10", "CAPITAL_REDUCTION"), ("9999", "2016-05-02", "ETF_SPLIT")]
-        pd.DataFrame(events, columns=["code", "ex_date", "event_type"]).to_sql("corporate_actions", connection, index=False)
+        kinds = ["CASH_DIVIDEND", "CAPITAL_REDUCTION", "ETF_SPLIT"]
+        events = {"code": ["1103", "1103", "9999"], "ex_date": ["2016-05-02", "2016-05-10", "2016-05-02"], "event_type": kinds}
+        pd.DataFrame(events).to_sql("corporate_actions", connection, index=False)
     (root / "months").mkdir()
     (root / "raw").mkdir()
     with sqlite3.connect(root / "institutional.sqlite") as connection:
@@ -335,7 +336,7 @@ def test_with_every_row_there_it_is_the_earlier_definition(made: Path) -> None:
     )
     days = np.arange(60, len(DAYS))
     ours = flows.judge(grid, reports, ["2330"] * len(days), days, list(COLUMNS))
-    assert ours["state"].map({"outside": -1, "not_buying": 0, "buying": 1}).tolist() == theirs["INST"].iloc[60:].tolist()
+    assert [{"outside": -1, "not_buying": 0, "buying": 1}[one] for one in ours["state"]] == theirs["INST"].iloc[60:].tolist()
     inside = ours["state"].ne("outside").to_numpy()
     assert (ours.loc[inside, "trust"].to_numpy() == theirs["trust_net_state"].iloc[60:].to_numpy()[inside]).all()
     assert set(ours["state"]) == {"outside", "not_buying", "buying"}
@@ -372,7 +373,7 @@ def test_an_amount_that_is_not_written_is_no_zero(made: Path, tmp_path: Path, am
         for written, passed in (("0", True), (amount, False)):
             payload["data"][0][place] = written
             (tmp_path / "twse-16-b_2015-01.json").write_text(json.dumps(payload), encoding="utf-8")
-            found = months.compare("twse-16-b", pd.Timestamp("2015-01-01"), tmp_path, copy, grid, reports, made)
+            found = months.compare("twse-16-b", months.chosen(reports)["twse-16-b"], tmp_path, copy, grid, reports, made)
             assert found["passed"] is passed
         assert [(one["code"], one["monthly"]["dealer_buy"]) for one in found["different"]] == [("1101", None)]
 
@@ -389,7 +390,7 @@ def test_what_cannot_be_checked_is_not_passed_and_what_is_not_understood_stops(m
         checked(made, "twse-16-b", lambda table: table["data"].clear(), tmp_path)
     grid, reports = read(made)
     with sqlite3.connect(made / "institutional.sqlite") as connection, pytest.raises(steps.StudyStop, match="--unavailable twse-12-a"):
-        months.compare("twse-12-a", pd.Timestamp("2012-06-01"), tmp_path / "nowhere", connection, grid, reports, made)
+        months.compare("twse-12-a", months.chosen(reports)["twse-12-a"], tmp_path / "nowhere", connection, grid, reports, made)
 
 
 def test_the_official_total_leaves_out_the_foreign_dealers(made: Path) -> None:
